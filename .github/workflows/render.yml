@@ -1,0 +1,71 @@
+# Render a composition on many free GitHub runners at once, then join the slices into one mp4.
+# Run: Actions tab -> render -> Run workflow (or: gh workflow run render.yml -f composition=BridgeShort)
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      composition: { description: "Composition id", default: "BridgeShort" }
+      chunks: { description: "Machines in parallel (1-20)", default: "10" }
+      props: { description: "inputProps JSON", default: "{}" }
+      scale: { description: "Output scale (1 = full size)", default: "1" }
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      idx: ${{ steps.m.outputs.idx }}
+    steps:
+      - id: m
+        run: echo "idx=$(node -e 'console.log(JSON.stringify([...Array(+process.argv[1]).keys()]))' ${{ inputs.chunks }})" >> "$GITHUB_OUTPUT"
+
+  slice:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: ${{ fromJSON(needs.plan.outputs.idx) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: render slice
+        env: { PROPS: "${{ inputs.props }}", SCALE: "${{ inputs.scale }}" }
+        run: node scripts/render-chunk.mjs "${{ inputs.composition }}" ${{ matrix.idx }} ${{ inputs.chunks }} "out/chunk-$(printf %03d ${{ matrix.idx }}).mp4"
+      - uses: actions/upload-artifact@v4
+        with: { name: "chunk-${{ matrix.idx }}", path: out/chunk-*.mp4, if-no-files-found: ignore, retention-days: 1 }
+
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - env: { PROPS: "${{ inputs.props }}" }
+        run: node scripts/render-chunk.mjs "${{ inputs.composition }}" audio 1 out/audio.aac
+      - uses: actions/upload-artifact@v4
+        with: { name: audio, path: out/audio.aac, retention-days: 1 }
+
+  join:
+    needs: [slice, audio]
+    if: ${{ !cancelled() && needs.slice.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: chunk-*, path: parts, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: audio, path: parts }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: join
+        run: |
+          cd parts
+          ls chunk-*.mp4 | sort | sed "s/.*/file '&'/" > list.txt
+          ffmpeg -hide_banner -f concat -safe 0 -i list.txt -c copy video.mp4
+          if [ -s audio.aac ]; then ffmpeg -hide_banner -i video.mp4 -i audio.aac -map 0:v -map 1:a -c copy -shortest ../"${{ inputs.composition }}".mp4
+          else mv video.mp4 ../"${{ inputs.composition }}".mp4; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ inputs.composition }}", path: "${{ inputs.composition }}.mp4", retention-days: 14 }
