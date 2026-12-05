@@ -1,0 +1,304 @@
+// MotionDemo in a real 3D room (three.js, like the bridge short): same narration, shots, poses and timing as the
+// 2D MotionDemo, but the room is modelled (walls, wainscot, door, rug), lit by a real spot lamp with shadow maps (the
+// character card casts its own silhouette), a warm doorway light, cool hemisphere fill, a fake volumetric cone + dust,
+// world ink lines (InkPass), lens blur, emissive bloom and neutral tone mapping. Captions, sound rings and the white
+// flash stay 2D on top.
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { AbsoluteFill, Audio, getInputProps, staticFile, useCurrentFrame } from "remotion";
+import { ThreeCanvas } from "@remotion/three";
+import { useThree } from "@react-three/fiber";
+import { EffectComposer } from "@react-three/postprocessing";
+import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
+import { Pen, bodyFront, FrontOpts } from "../bridge/toon";
+import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease } from "../bridge/life";
+import { InkPass, NOINK } from "../bridge/ink";
+import { LensBlur, GrainEffect } from "../bridge/lensblur";
+import { SU } from "../bridge/cast";
+import { W, H, FPS } from "./kit";
+import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
+
+export const MOTION3D_FRAMES = MOTION_FRAMES;
+
+// ---------------- painted textures ----------------
+const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
+const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  draw(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+};
+const plaster = () => canvasTex(512, 512, (g) => {
+  g.fillStyle = "#8c7266"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.03)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
+}, [3, 2]);
+const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
+  const h = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    const k = 0.85 + 0.3 * rnd(r * 7);
+    g.fillStyle = base; g.fillRect(0, r * h, 512, h);
+    g.fillStyle = `rgba(${k > 1 ? "255,230,200" : "30,15,10"},${Math.abs(k - 1) * 0.5})`; g.fillRect(0, r * h, 512, h);
+    for (let i = 0; i < 6; i++) { g.strokeStyle = "rgba(40,20,10,0.12)"; g.lineWidth = 2; g.beginPath(); const y = r * h + h * rnd(r * 13 + i); g.moveTo(0, y); g.bezierCurveTo(170, y + 4, 340, y - 4, 512, y + 2); g.stroke(); }
+    g.fillStyle = "#2a1810"; g.fillRect(0, r * h, 512, 3);
+    const off = 512 * rnd(r * 3); g.fillRect(off, r * h, 3, h);
+  }
+}, rep);
+const rugTop = () => canvasTex(1024, 1024, (g) => {
+  for (let i = 5; i >= 0; i--) {
+    g.fillStyle = i % 2 ? "#9c6a3c" : "#c99a62"; g.beginPath(); g.arc(512, 512, 90 + 84 * i, 0, 7); g.fill();
+    g.strokeStyle = "rgba(60,30,15,0.35)"; g.lineWidth = 4; g.stroke();
+  }
+  g.strokeStyle = "#241726"; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.stroke();
+});
+const dotTex = () => canvasTex(64, 64, (g) => {
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,240,200,1)"); r.addColorStop(1, "rgba(255,240,200,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+});
+
+// ---------------- the room ----------------
+const DOWN = new THREE.Vector3(0, -1, 0);
+const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 4.8;
+const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
+const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+  b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; b.receiveShadow = true; parent.add(b);
+  return b;
+};
+const CARD_K = 2;   // character canvas pixels per design unit
+class Room {
+  root = new THREE.Group();
+  spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
+  hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
+  constructor() {
+    const R = this.root;
+    const wallM = lam({ map: plaster() }), woodM = lam({ map: woodPlanks("#6e4a32", 6, [2, 1]) }), trimM = lam({ color: "#5a3a26" });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: woodPlanks("#7a5236", 8, [4, 4]) }));
+    floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; R.add(floor);
+    // back wall with a door opening, wainscot and panels
+    const z0 = WALL_Z - 0.2, dl = DOOR_X - DOOR_W / 2, dr = DOOR_X + DOOR_W / 2;
+    box(R, wallM, -8, dl, 0, WALL_H, z0, WALL_Z); box(R, wallM, dr, 8, 0, WALL_H, z0, WALL_Z); box(R, wallM, dl, dr, DOOR_H, WALL_H, z0, WALL_Z);
+    const wz = WALL_Z + 0.05;
+    box(R, woodM, -8, dl - 0.14, 0, 1.15, WALL_Z, wz); box(R, woodM, dr + 0.14, 8, 0, 1.15, WALL_Z, wz);
+    box(R, trimM, -8, dl - 0.14, 1.15, 1.22, WALL_Z, wz + 0.04); box(R, trimM, dr + 0.14, 8, 1.15, 1.22, WALL_Z, wz + 0.04);
+    for (let x = -7.6; x < 7.6; x += 0.9) if (x + 0.6 < dl - 0.2 || x > dr + 0.2) box(R, trimM, x, x + 0.6, 0.2, 0.95, wz, wz + 0.05);
+    // door frame (jambs + lintel stand proud of the wall) and the glowing room beyond
+    box(R, trimM, dl - 0.14, dl, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08); box(R, trimM, dr, dr + 0.14, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08);
+    box(R, trimM, dl - 0.14, dr + 0.14, DOOR_H, DOOR_H + 0.14, z0, WALL_Z + 0.08);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, DOOR_H), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.35, 0.8) }));
+    glow.position.set(DOOR_X, DOOR_H / 2, z0 - 0.4); R.add(glow);
+    const doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); doorLight.position.set(DOOR_X, 1.5, WALL_Z - 0.1); R.add(doorLight);
+    // rug: a thin disc, so the ink pass outlines its edge
+    const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#6a4228" }), lam({ map: rugTop() }), lam({ color: "#6a4228" })]);
+    rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
+    // light: cool fill + warm hanging lamp (spot with a shadow map that also sees the NOINK character card)
+    R.add(new THREE.HemisphereLight("#a49ac4", "#4a3640", 1.3));
+    this.spot = new THREE.SpotLight("#ffd9a0", 60, 14, 0.7, 0.5, 2);
+    this.spot.castShadow = true; this.spot.shadow.mapSize.set(2048, 2048); this.spot.shadow.bias = -0.0004; this.spot.shadow.normalBias = 0.02;
+    this.spot.shadow.camera.layers.enable(NOINK); 
+    R.add(this.spot, this.spot.target, this.fill);
+    this.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.4, 3.2) })); R.add(this.bulb);
+    this.cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 3, 6), new THREE.MeshBasicMaterial({ color: "#140d0a" })); R.add(this.cord);
+    // fake volumetric cone: additive, fades toward the floor and at the grazing edges
+    this.coneMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uA: { value: 0.07 } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform float uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ float e = pow(abs(dot(vN, vV)), 1.6); gl_FragColor = vec4(vec3(1.0,0.86,0.62) * uA * e * (0.2 + 0.8*vUv.y*vUv.y), 1.0); }`,
+    });
+    const coneH = 3.3, coneGeo = new THREE.ConeGeometry(Math.tan(0.5) * coneH, coneH, 48, 1, true); coneGeo.translate(0, -coneH / 2, 0);
+    this.cone = new THREE.Mesh(coneGeo, this.coneMat); this.cone.layers.set(NOINK); R.add(this.cone);
+    const dp = new Float32Array(70 * 3);
+    this.dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(dp, 3)),
+      new THREE.PointsMaterial({ map: dotTex(), size: 0.035, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: "#ffe2b0" }));
+    this.dust.layers.set(NOINK); this.dust.frustumCulled = false; R.add(this.dust);
+    // the hero: one lit card redrawn every frame. Normals tilt up at the top so the overhead lamp lights the head
+    // more than the legs (the flat drawing gets a top-down form gradient for free).
+    const geo = new THREE.PlaneGeometry(600 * SU, 1000 * SU, 1, 8); geo.translate(0, (975 - 500) * SU, 0);
+    const uv = geo.attributes.uv, nr = geo.attributes.normal;
+    for (let i = 0; i < nr.count; i++) { const n = new THREE.Vector3(0, 0.55 + 0.9 * (uv.getY(i) - 0.45), 0.8).normalize(); nr.setXYZ(i, n.x, n.y, n.z); }
+    this.heroCv = document.createElement("canvas"); this.heroCv.width = 600 * CARD_K; this.heroCv.height = 1000 * CARD_K;
+    this.heroTex = new THREE.CanvasTexture(this.heroCv); this.heroTex.colorSpace = THREE.SRGBColorSpace; this.heroTex.anisotropy = 8;
+    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.hero.layers.set(NOINK); R.add(this.hero);
+    // cast shadow: the figure's own silhouette (card alpha) laid flat on the floor from the soles, pointing away from
+    // the lamp and stretched by its height (a shadow-mapped card is edge-on to an overhead light, so it casts a sliver)
+    const shMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide,
+      uniforms: { map: { value: this.heroTex }, uOp: { value: 0.6 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform sampler2D map; uniform float uOp; varying vec2 vUv;
+        void main(){ float a = texture2D(map, vUv).a; float fade = mix(1.0, 0.45, vUv.y); gl_FragColor = vec4(0.07, 0.05, 0.13, a * uOp * fade); }`,
+    });
+    const flat = new THREE.Mesh(geo, shMat); flat.rotation.x = -Math.PI / 2; flat.renderOrder = 2; flat.layers.set(NOINK);
+    this.shadowCard = new THREE.Group(); this.shadowCard.add(flat); R.add(this.shadowCard);
+    // memory cards (unlit paper cut-outs)
+    for (let i = 0; i < 3; i++) {
+      const t = canvasTex(180, 200, (g) => card(g, 90, 100, 1, i, 0));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42 * 200 / 180), new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }));
+      m.layers.set(NOINK); m.visible = false; R.add(m); this.cards.push(m);
+    }
+  }
+  lamp(x: number, z: number, flick: number, t: number, tx = x, tz = z, y = 3.2) {
+    this.spot.position.set(x, y, z); this.spot.target.position.set(tx, 0.4, tz); this.spot.intensity = 75 * flick;
+    this.bulb.position.set(x, y, z); this.cord.position.set(x, y + 1.5, z);
+    this.cone.position.set(x, y, z); this.cone.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(tx - x, 0.4 - y, tz - z).normalize()); this.coneMat.uniforms.uA.value = 0.07 * flick; this.fill.position.set(tx, 2.6, tz + 1.8); this.fill.intensity = 6 * flick;
+    (this.bulb.material as THREE.MeshBasicMaterial).color.setRGB(5 * flick, 4.4 * flick, 3.2 * flick);
+    const p = this.dust.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const h = (rnd(i) * 3 + t * (0.05 + 0.08 * rnd(i + 50))) % 3, r = Math.tan(0.5) * h * Math.sqrt(rnd(i + 9)) * 0.85, a = rnd(i + 3) * 6.283 + 0.2 * Math.sin(t * 0.5 + i);
+      p.setXYZ(i, x + r * Math.cos(a), y - 0.2 - h, z + r * Math.sin(a));
+    }
+    p.needsUpdate = true;
+  }
+  pose(x: number, y: number, z: number, opts: FrontOpts, cam: THREE.Vector3) {
+    const g = this.heroCv.getContext("2d")!;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.heroCv.width, this.heroCv.height); g.setTransform(CARD_K, 0, 0, CARD_K, 0, 0);
+    bodyFront(new Pen(g), HERO, opts); this.heroTex.needsUpdate = true;
+    this.hero.position.set(x, y, z); this.hero.rotation.y = Math.atan2(cam.x - x, cam.z - z);
+    const L = this.spot.position, dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
+    this.shadowCard.position.set(x, Math.hypot(x, z + 0.2) < 2.3 ? 0.034 : 0.006, z); this.shadowCard.rotation.y = Math.atan2(-dx, -dz);
+    this.shadowCard.scale.set(1, 1, Math.min(1.5, Math.max(0.3, r / Math.max(0.4, L.y - 2.1)))); // flat card's local y -> world -z: scale.z of the group stretches it
+    ((this.shadowCard.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uOp.value = 0.6 * Math.max(0.2, 1 - y * 3);
+  }
+}
+
+// ---------------- shots ----------------
+type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number };
+const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
+  const e = EXPR.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR.swaps), id = idle(t, 2);
+  room.cards.forEach((c) => (c.visible = false));
+  let st: ShotState;
+  if (s === 0) {
+    const p = ease(t / 3), cx = -1.0;
+    st = { cam: [cx, 1.25, 7.4 - 0.7 * p], look: [cx, 1.15, 0], cInf: 3 };
+    room.lamp(-0.5, -0.9, 1, t, -1.1, 0);
+    const walk = Math.min(1, t / 1.25), x = -2.2 + 1.2 * (1 - (1 - walk) ** 2), confused = spring((t - 1.69) / 0.45);
+    camObj.position.set(...st.cam);
+    room.pose(x, 0, 0, {
+      mode: walk < 1 ? "stroll" : "stand", phase: (t * 1.6) % 1, expr: e, blink, facing: walk < 1 ? 0.5 : 0.5 * (1 - confused),
+      look: t < 1.69 ? 0.6 : -0.7, headTilt: id.headTilt + 9 * confused, tilt: walk < 1 ? 0 : id.tilt, squash: id.squash, face: { browLR: [5 * confused, 0] },
+    }, camObj.position);
+  } else if (s === 1) {
+    const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
+    st = { cam: [cx, 1.32, 2.5 - 0.2 * p], look: [cx, 1.24, 0], cInf: 9 };
+    room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
+    const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
+    camObj.position.set(...st.cam);
+    room.pose(-1.0, 0, 0, {
+      mode: "stand", expr: e, blink: wink ? 0 : blink, look: 0.75, headTilt: -7 * tiltIn + id.headTilt * 0.5, squash: id.squash + wobble(t, 3.72, 0.05, 5),
+      face: { browLR: [0, 7 * tiltIn], wink },
+    }, camObj.position);
+  } else if (s === 2) {
+    const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
+    st = { cam: [cx, 1.3, 6.6 - 0.35 * p], look: [cx, 1.25, 0], cInf: 3.5 };
+    room.lamp(1.15, -0.9, 1, t, 0.55, 0);
+    camObj.position.set(...st.cam);
+    room.pose(0.55, 0, 0, {
+      mode: "stand", expr: e, blink, facing: 0.35, look: 0.7, headTilt: id.headTilt + 5, tilt: id.tilt, squash: id.squash,
+      hands: gesture("chin", Math.max(0, spring((t - 4.8) / 0.45)), t),
+    }, camObj.position);
+    [5.34, 5.77, 6.25].forEach((tc, i) => {
+      const c = room.cards[i], k = spring((t - tc) / 0.35) * 0.9;
+      c.visible = k > 0.01; c.scale.setScalar(Math.max(0.01, k));
+      c.position.set(1.45 + i * 0.5, 3.05 + (i % 2 ? 0 : 0.2), WALL_Z + 0.35); c.rotation.set(0, 0, -((i - 1) * 0.12 + 0.03 * Math.sin(t * 3 + i)));
+    });
+  } else {
+    const [sx, sy] = shake(t, HIT, 34), kick = t > HIT ? 0.18 * Math.exp(-6 * (t - HIT)) : 0, p = push(t, 7.5, HIT, 0, 1);
+    st = { cam: [DOOR_X + sx * 0.002, 1.25 + sy * 0.002, 3.4 - 0.55 * p - kick], look: [DOOR_X + sx * 0.0015, 1.3 + sy * 0.0015, -2.45], cInf: 5 };
+    const flick = t > HIT && t < HIT + 0.35 ? 0.5 + 0.5 * Math.round(Math.sin(t * 90) * 0.5 + 0.5) : 1;
+    room.lamp(DOOR_X + 0.3, -3.4, flick, t, DOOR_X, -2.45, 2.3);
+    const j = jolt(t, HIT), startled = t > HIT && t < 9.6, dazed = t >= 9.6;
+    const hands = startled ? gesture("hands_up", Math.max(0, spring((t - HIT) / 0.25)), t) : dazed ? gesture("limp", Math.min(1, (t - 9.6) / 0.3), t) : undefined;
+    camObj.position.set(...st.cam);
+    room.pose(DOOR_X, -j.hop * 1.1 * SU, -2.45, {
+      mode: "stand", expr: e, blink, look: dazed ? 0 : 0.2, headTilt: dazed ? 8 * Math.sin((t - 9.6) * 3) : id.headTilt, tilt: dazed ? 3 * Math.sin((t - 9.6) * 3 + 1) : id.tilt,
+      squash: id.squash + j.squash, hands, face: { sweat: dazed ? 1 : 0 },
+    }, camObj.position);
+    for (let i = 0; i < 3; i++) {
+      const c = room.cards[i], k = Math.max(0, t - HIT);
+      c.visible = k < 0.6; c.scale.setScalar(0.8);
+      c.position.set(DOOR_X - 0.5 + i * 0.5 + (i - 1) * 7 * k * k + (k ? 0 : 0.02 * Math.sin(t * 2 + i)), 3.05 - (i % 2) * 0.15 + 3 * k, -2.3 + 1.5 * k);
+      c.rotation.set(0, 0, -((i - 1) * 0.12 + k * (i - 1) * 9));
+    }
+  }
+  return st;
+};
+
+const makeBloom = () => {
+  const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.45, luminanceThreshold: 1.0, luminanceSmoothing: 0.2, mipmapBlur: true, levels: 6, radius: 0.65 });
+  const mip = b.mipmapBlurPass, setSize = mip.setSize.bind(mip);
+  mip.setSize = (w: number, h: number) => setSize(Math.round((1920 * w) / Math.max(h, 1)), 1920);
+  return b;
+};
+const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
+
+const Inner: React.FC<{ s: number }> = ({ s }) => {
+  const f = useCurrentFrame(), t = f / FPS;
+  const { camera, scene } = useThree();
+  const room = useMemo(() => new Room(), []);
+  const fx = useMemo(() => ({
+    ink: new InkPass(scene, camera as THREE.PerspectiveCamera),
+    lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
+    bloom: makeBloom(),
+    tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
+    grain: new GrainEffect({ amount: 0.022, cellPx: 1.5 }),
+  }), [camera, scene]);
+  useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
+  const post = useMemo(() => (
+    <EffectComposer multisampling={4}>
+      <primitive object={fx.ink} dispose={null} />
+      <primitive object={fx.lens.pre} dispose={null} />
+      <primitive object={fx.lens.main} dispose={null} />
+      <primitive object={fx.bloom} dispose={null} />
+      <primitive object={fx.tone} dispose={null} />
+      <primitive object={fx.grain} dispose={null} />
+    </EffectComposer>
+  ), [fx]);
+  const cam = camera as THREE.PerspectiveCamera;
+  const st = animate(room, s, t, f, cam);
+  cam.position.set(...st.cam); cam.lookAt(...st.look);
+  cam.getWorldDirection(fwd);
+  fx.lens.focus = Math.max(0.3, tmp.copy(room.hero.position).setY(1.3).sub(cam.position).dot(fwd));
+  fx.lens.cInf = st.cInf;
+  fx.grain.seed = f;
+  return (<><primitive object={room.root} dispose={null} />{post}</>);
+};
+
+const dpr = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
+const View: React.FC<{ s: number; alpha: number }> = ({ s, alpha }) => (
+  <AbsoluteFill style={{ opacity: alpha }}>
+    <ThreeCanvas width={W} height={H} {...(dpr() ? { dpr: dpr() } : {})} shadows gl={{ antialias: false, stencil: false, toneMappingExposure: 1.0 }}
+      camera={{ fov: 40, near: 0.1, far: 60 }}>
+      <Inner s={s} />
+    </ThreeCanvas>
+  </AbsoluteFill>
+);
+
+const Overlay: React.FC<{ s: number; t: number }> = ({ s, t }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const g = ref.current!.getContext("2d")!;
+    g.clearRect(0, 0, W, H);
+    if (s === 3) rings(g, 540, 560, t - HIT);
+    if (s === 3 && t > HIT && t < HIT + 0.3) { g.fillStyle = `rgba(255,250,235,${0.65 * (1 - (t - HIT) / 0.3)})`; g.fillRect(0, 0, W, H); }
+    popWord(g, t);
+  }, [s, t]);
+  return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0 }} />;
+};
+
+export const MotionDemo3D: React.FC = () => {
+  const f = useCurrentFrame(), t = f / FPS;
+  let s = 0; for (let i = 0; i < SHOTS.length; i++) if (t >= SHOTS[i]) s = i;
+  const dissolve = (s === 1 || s === 3) && t < SHOTS[s] + XF;
+  return (
+    <AbsoluteFill style={{ background: "#1a1420" }}>
+      {dissolve ? <View key="base" s={s - 1} alpha={1} /> : null}
+      <View key={dissolve ? "over" : "base"} s={s} alpha={dissolve ? (t - SHOTS[s]) / XF : 1} />
+      <Overlay s={s} t={t} />
+      <Audio src={staticFile("motion/voice.wav")} />
+    </AbsoluteFill>
+  );
+};

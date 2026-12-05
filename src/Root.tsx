@@ -7,6 +7,10 @@ import { TurnDemo, TURN_W, TURN_H, TURN_FRAMES } from "./videos/castsheet/TurnDe
 import { LifeDemo, LIFE_W, LIFE_H, LIFE_FRAMES } from "./videos/castsheet/LifeDemo";
 import { GestureDemo, GEST_W, GEST_H, GEST_FRAMES } from "./videos/castsheet/GestureDemo";
 import { OrderDemo, ORDER_W, ORDER_H, ORDER_FRAMES } from "./videos/castsheet/OrderDemo";
+import { EmuPreview, EMU_FRAMES } from "./videos/preview/EmuPreview";
+import { EurekaPreview, EUREKA_FRAMES } from "./videos/preview/EurekaPreview";
+import { MotionDemo, MOTION_FRAMES } from "./videos/preview/MotionDemo";
+import { MotionDemo3D, MOTION3D_FRAMES } from "./videos/preview/MotionDemo3D";
 
 export const Root: React.FC = () => (
   <>
@@ -17,5 +21,9 @@ export const Root: React.FC = () => (
     <Composition id="LifeDemo" component={LifeDemo} durationInFrames={LIFE_FRAMES} fps={30} width={LIFE_W} height={LIFE_H} />
     <Composition id="GestureDemo" component={GestureDemo} durationInFrames={GEST_FRAMES} fps={30} width={GEST_W} height={GEST_H} />
     <Composition id="OrderDemo" component={OrderDemo} durationInFrames={ORDER_FRAMES} fps={30} width={ORDER_W} height={ORDER_H} />
+    <Composition id="EmuPreview" component={EmuPreview} durationInFrames={EMU_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="EurekaPreview" component={EurekaPreview} durationInFrames={EUREKA_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="MotionDemo" component={MotionDemo} durationInFrames={MOTION_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="MotionDemo3D" component={MotionDemo3D} durationInFrames={MOTION3D_FRAMES} fps={30} width={1080} height={1920} />
   </>
 );

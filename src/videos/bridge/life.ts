@@ -57,6 +57,24 @@ export const GESTURES: Record<string, (t: number) => { L?: H; R?: H }> = {
   chin: () => ({ R: { x: 6, y: 0.03, over: true }, L: { x: 8, y: 0.5, front: true } }),
   hands_up: (t) => ({ L: { x: -88, y: -0.95 + 0.05 * Math.sin(t * 10) }, R: { x: 88, y: -0.95 + 0.05 * Math.sin(t * 10 + 1) } }),
   offer: () => ({ R: { x: 72, y: 0.42, front: true } }),
+  hold_up: (t) => ({ R: { x: 74, y: -1.0 + 0.04 * Math.sin(t * 6) } }),          // show something held high (sign, note)
+  limp: () => ({ L: { x: -38, y: 1.18 }, R: { x: 38, y: 1.18 } }),              // arms hang dead (dozing, defeated)
+};
+
+/** camera helpers for a 2D shot: eased push-in, decaying shake, flash */
+export const ease = smooth;
+export const push = (t: number, t0: number, t1: number, z0: number, z1: number) => z0 + (z1 - z0) * smooth((t - t0) / (t1 - t0));
+export const shake = (t: number, t0: number, amp: number, dur = 0.45): [number, number] => {
+  if (t < t0 || t > t0 + dur) return [0, 0];
+  const k = amp * (1 - (t - t0) / dur) ** 2;
+  return [k * Math.sin(t * 91 + 1.3), k * Math.cos(t * 77)];
+};
+/** startle: a quick squash down (anticipation) then a hop up with a stretched head that wobbles back.
+ *  hop in design units (negative = up), squash for the head. */
+export const jolt = (t: number, t0: number) => {
+  const pre = t > t0 - 0.1 && t < t0 ? -0.12 * Math.sin(((t - (t0 - 0.1)) / 0.1) * Math.PI / 2) : 0;
+  const hop = t >= t0 ? -110 * Math.exp(-7 * (t - t0)) * Math.abs(Math.cos(8 * (t - t0))) : 0;
+  return { hop, squash: pre + wobble(t, t0, 0.3, 4.5) };
 };
 const mixH = (a: H, b: H, w: number): H => ({ x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w, over: w > 0.5 ? b.over : a.over, front: w > 0.5 ? b.front : a.front });
 /** blend a gesture in by weight w (0 = arms at rest, 1 = full gesture); w can overshoot via spring for a lively arrival */

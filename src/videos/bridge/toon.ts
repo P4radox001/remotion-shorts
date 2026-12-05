@@ -227,7 +227,7 @@ const DEF_LIGHT = rad(-120);
 
 // ---------------- faces ----------------
 export type Expr = "neutral" | "stern" | "grin" | "laugh" | "whistle" | "nervous" | "shock" | "relief" | "relief_open" | "dazed"
-  | "pained" | "smile" | "smile_closed" | "lick";
+  | "pained" | "smile" | "smile_closed" | "lick" | "smug";
 type EyeK = "dot" | "small" | "lid" | "slit" | "happy" | "dash" | "squeeze" | "shock" | "shockHalf" | "spiral";
 type MouthK = "dash" | "frown" | "smirk" | "smile" | "smileWide" | "grin" | "laugh" | "o" | "O" | "wave" | "teeth" | "lick";
 /** eyes [back, front], brows [inner, outer] offsets in u (+ = down), mouth kind */
@@ -246,6 +246,7 @@ const FACE: Record<Expr, { eye: [EyeK, EyeK]; brow: [number, number]; mouth: Mou
   smile: { eye: ["dot", "dot"], brow: [0, -1], mouth: "smirk" },
   smile_closed: { eye: ["happy", "happy"], brow: [0, -1], mouth: "smile" },
   lick: { eye: ["dot", "dot"], brow: [0, -1], mouth: "lick" },
+  smug: { eye: ["lid", "lid"], brow: [1, -1], mouth: "smirk" },   // pair with face.browLR to cock one brow
 };
 const halfLid = (k: EyeK): EyeK => (k === "dot" || k === "small" ? "lid" : k === "lid" ? "slit" : k === "shock" ? "shockHalf" : k);
 const eyeKind = (k: EyeK, lid: number): EyeK =>
@@ -324,14 +325,14 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     // partial turn: the far eye slides toward the centre and narrows (foreshortening)
     const far = turnDepth && fs && side !== fs ? turnDepth * Math.abs(facing) : 0;
     const x = fx + side * ex * (1 - 0.3 * far);
-    const kind = eyeKind(F.eye[(fs ? side === fs : side > 0) ? 1 : 0], lid);
+    const kind = fxs.wink === side ? "happy" : eyeKind(F.eye[(fs ? side === fs : side > 0) ? 1 : 0], lid);
     if (far) {
       const [px, py] = p.P(x, ey), g = p.g;
       g.save(); g.translate(px, py); g.scale(1 - 0.45 * far, 1); g.translate(-px, -py);
       eye(p, kind, x, ey, u, side, look, skin);
       g.restore();
     } else eye(p, kind, x, ey, u, side, look, skin);
-    const [dI, dO] = F.brow, by = ey - (brim ? 17 : 20) * u - (fxs.brow ?? 0) * u;
+    const [dI, dO] = F.brow, by = ey - (brim ? 17 : 20) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * u, 9 * u, 3 * u, 200, 340, 4 * u);
     else taper(p, [x - side * 8.5 * u, by + dI * u], [x + side * 8.5 * u, by + dO * u], 5 * u, 2.5 * u);
   }
@@ -483,7 +484,15 @@ export type FrontOpts = {
  *  over = drawn in front of the head (face palm, scratch); front = in front of the torso */
 export type Hand = { x: number; y: number; over?: boolean; front?: boolean };
 /** brow: raise in u; blush/sweat/vein 0..1 */
-export type FaceFx = { brow?: number; blush?: number; sweat?: number; vein?: number };
+export type FaceFx = { brow?: number; blush?: number; sweat?: number; vein?: number;
+  /** shut one eye: -1 = screen-left eye, 1 = screen-right eye */ wink?: number;
+  /** extra raise per brow in u [screen-left, screen-right] (cocked brow) */ browLR?: [number, number] };
+/** where a front character's hand target lands in design units (stand pose, before body tilt), for props held in the hand */
+export const handPoint = (o: Outfit, h: Hand, seed = 1, facing = 0): [number, number] => {
+  const Bd = BUILD[o.build ?? "adult"], H = headBlob(seed, Bd.a, facing), HH = 2 * H.b, u = (2 * H.a) / 100;
+  const chin = 975 - Bd.legs * HH - Bd.torso * HH;
+  return [300 + h.x * u, chin + h.y * HH];
+};
 /** two-bone arm from shoulder S to hand H, segment length L; the elbow bends out and down from the body */
 const ikArm = (S: P2, H: P2, L: number, side: number): [P2, P2, P2] => {
   const dx = H[0] - S[0], dy = H[1] - S[1], len = Math.hypot(dx, dy) || 1, d = clamp(len, 1, 2 * L - 0.01);
