@@ -30,7 +30,7 @@ const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 };
 const plaster = () => canvasTex(512, 512, (g) => {
-  g.fillStyle = "#8c7266"; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = "#9a8478"; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.03)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
 }, [3, 2]);
 const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
@@ -58,7 +58,7 @@ const dotTex = () => canvasTex(64, 64, (g) => {
 
 // ---------------- the room ----------------
 const DOWN = new THREE.Vector3(0, -1, 0);
-const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 4.8;
+const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 9;
 const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
 const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
@@ -92,7 +92,7 @@ class Room {
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#6a4228" }), lam({ map: rugTop() }), lam({ color: "#6a4228" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
     // light: cool fill + warm hanging lamp (spot with a shadow map that also sees the NOINK character card)
-    R.add(new THREE.HemisphereLight("#a49ac4", "#4a3640", 1.3));
+    R.add(new THREE.HemisphereLight("#9ea0c0", "#4a3a40", 1.3));
     this.spot = new THREE.SpotLight("#ffd9a0", 60, 14, 0.7, 0.5, 2);
     this.spot.castShadow = true; this.spot.shadow.mapSize.set(2048, 2048); this.spot.shadow.bias = -0.0004; this.spot.shadow.normalBias = 0.02;
     this.spot.shadow.camera.layers.enable(NOINK); 
@@ -141,10 +141,10 @@ class Room {
       m.layers.set(NOINK); m.visible = false; R.add(m); this.cards.push(m);
     }
   }
-  lamp(x: number, z: number, flick: number, t: number, tx = x, tz = z, y = 3.2) {
+  lamp(x: number, z: number, flick: number, t: number, tx = x, tz = z, y = 3.2, fillK = 1) {
     this.spot.position.set(x, y, z); this.spot.target.position.set(tx, 0.4, tz); this.spot.intensity = 75 * flick;
     this.bulb.position.set(x, y, z); this.cord.position.set(x, y + 1.5, z);
-    this.cone.position.set(x, y, z); this.cone.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(tx - x, 0.4 - y, tz - z).normalize()); this.coneMat.uniforms.uA.value = 0.07 * flick; this.fill.position.set(tx, 2.6, tz + 1.8); this.fill.intensity = 6 * flick;
+    this.cone.position.set(x, y, z); this.cone.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(tx - x, 0.4 - y, tz - z).normalize()); this.coneMat.uniforms.uA.value = 0.07 * flick; this.fill.position.set(tx, 2.6, tz + 1.8); this.fill.intensity = 6 * fillK * flick;
     (this.bulb.material as THREE.MeshBasicMaterial).color.setRGB(5 * flick, 4.4 * flick, 3.2 * flick);
     const p = this.dust.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -209,7 +209,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     const [sx, sy] = shake(t, HIT, 34), kick = t > HIT ? 0.18 * Math.exp(-6 * (t - HIT)) : 0, p = push(t, 7.5, HIT, 0, 1);
     st = { cam: [DOOR_X + sx * 0.002, 1.25 + sy * 0.002, 3.4 - 0.55 * p - kick], look: [DOOR_X + sx * 0.0015, 1.3 + sy * 0.0015, -2.45], cInf: 5 };
     const flick = t > HIT && t < HIT + 0.35 ? 0.5 + 0.5 * Math.round(Math.sin(t * 90) * 0.5 + 0.5) : 1;
-    room.lamp(DOOR_X + 0.3, -3.4, flick, t, DOOR_X, -2.45, 2.3);
+    room.lamp(DOOR_X + 0.3, -3.4, flick, t, DOOR_X, -2.45, 2.3, 2.8);
     const j = jolt(t, HIT), startled = t > HIT && t < 9.6, dazed = t >= 9.6;
     const hands = startled ? gesture("hands_up", Math.max(0, spring((t - HIT) / 0.25)), t) : dazed ? gesture("limp", Math.min(1, (t - 9.6) / 0.3), t) : undefined;
     camObj.position.set(...st.cam);
@@ -244,7 +244,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
     lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
     bloom: makeBloom(),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
-    grain: new GrainEffect({ amount: 0.022, cellPx: 1.5 }),
+    grain: new GrainEffect({ amount: 0.014, cellPx: 1.5 }),
   }), [camera, scene]);
   useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
   const post = useMemo(() => (
