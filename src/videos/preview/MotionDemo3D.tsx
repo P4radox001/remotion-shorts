@@ -10,7 +10,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { Pen, bodyFront, FrontOpts } from "../bridge/toon";
+import { Pen, bodyFront, FrontOpts, handPoint, Outfit } from "../bridge/toon";
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
@@ -19,6 +19,7 @@ import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
 
 export const MOTION3D_FRAMES = MOTION_FRAMES;
+const HERO3D: Outfit = { ...HERO, skin: "#f3ece4" };   // pale skin, our own hair / jacket
 
 // ---------------- painted textures ----------------
 const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
@@ -153,12 +154,35 @@ class Room {
     }
     p.needsUpdate = true;
   }
-  pose(x: number, y: number, z: number, opts: FrontOpts, cam: THREE.Vector3) {
+  pose(x: number, y: number, z: number, opts0: FrontOpts, cam: THREE.Vector3, t: number) {
+    // never quite still: the head keeps wandering a little (turn + tilt), the body follows at 40 %
+    const hw = 0.17 * Math.sin(t * 1.1 + 0.7) + 0.07 * Math.sin(t * 2.7 + 2), f0 = opts0.facing ?? 0;
+    const opts: FrontOpts = { ...opts0, facing: f0 + 0.4 * hw, headFacing: (opts0.headFacing ?? f0) + hw, headTilt: (opts0.headTilt ?? 0) + 2.5 * Math.sin(t * 0.8 + 1), look: (opts0.look ?? 0) + 0.4 * hw };
+    const yaw = Math.atan2(cam.x - x, cam.z - z);
+    this.hero.position.set(x, y, z); this.hero.rotation.y = yaw;
+    // light direction in the card's own 2D space (canvas angle the light comes FROM): feeds the drawing's painted
+    // crescents and the extra form shading below
+    const [cx0, chin] = handPoint(HERO3D, { x: 0, y: 0 }, 1, opts.facing ?? 0), [rx] = handPoint(HERO3D, { x: 100, y: 0 }, 1, opts.facing ?? 0);
+    const R = (rx - cx0) / 2, [hcx, hcy] = handPoint(HERO3D, { x: 0, y: -0.5 }, 1, opts.facing ?? 0);
+    const L = this.spot.position, lx = (L.x - x) * Math.cos(yaw) - (L.z - z) * Math.sin(yaw), ly = L.y - (y + (975 - hcy) * SU);
+    const ang = Math.atan2(-ly, lx), ux = Math.cos(ang), uy = Math.sin(ang);
     const g = this.heroCv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.heroCv.width, this.heroCv.height); g.setTransform(CARD_K, 0, 0, CARD_K, 0, 0);
-    bodyFront(new Pen(g), HERO, opts); this.heroTex.needsUpdate = true;
-    this.hero.position.set(x, y, z); this.hero.rotation.y = Math.atan2(cam.x - x, cam.z - z);
-    const L = this.spot.position, dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
+    bodyFront(new Pen(g), HERO3D, { ...opts, light: ang });
+    g.save(); g.globalCompositeOperation = "source-atop";
+    g.save(); g.beginPath(); g.arc(hcx, hcy, R * 1.25, 0, 7); g.clip();                 // head: lit toward the lamp, cool falloff at the far rim
+    const sx = hcx + ux * 0.4 * R, sy = hcy + uy * 0.4 * R, hg = g.createRadialGradient(sx, sy, 0.05 * R, sx, sy, 1.55 * R);
+    hg.addColorStop(0, "rgba(255,247,232,0.32)"); hg.addColorStop(0.4, "rgba(255,247,232,0)"); hg.addColorStop(0.68, "rgba(84,74,120,0.1)"); hg.addColorStop(1, "rgba(66,56,104,0.55)");
+    g.fillStyle = hg; g.fillRect(0, 0, 600, 1000); g.restore();
+    g.beginPath(); g.rect(0, chin + 6, 600, 1000); g.clip();                             // body: across the light + darker toward the feet
+    let bg = g.createLinearGradient(300 + ux * 120, 0, 300 - ux * 120, 0);
+    bg.addColorStop(0, "rgba(255,240,215,0.14)"); bg.addColorStop(0.5, "rgba(255,240,215,0)"); bg.addColorStop(1, "rgba(60,50,100,0.32)");
+    g.fillStyle = bg; g.fillRect(0, 0, 600, 1000);
+    bg = g.createLinearGradient(0, chin, 0, 975); bg.addColorStop(0, "rgba(40,30,70,0)"); bg.addColorStop(1, "rgba(40,30,70,0.38)");
+    g.fillStyle = bg; g.fillRect(0, 0, 600, 1000);
+    g.restore();
+    this.heroTex.needsUpdate = true;
+    const dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
     this.shadowCard.position.set(x, Math.hypot(x, z + 0.2) < 2.3 ? 0.034 : 0.006, z); this.shadowCard.rotation.y = Math.atan2(-dx, -dz);
     this.shadowCard.scale.set(1, 1, Math.min(1.5, Math.max(0.3, r / Math.max(0.4, L.y - 2.1)))); // flat card's local y -> world -z: scale.z of the group stretches it
     ((this.shadowCard.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uOp.value = 0.6 * Math.max(0.2, 1 - y * 3);
@@ -180,7 +204,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(x, 0, 0, {
       mode: walk < 1 ? "stroll" : "stand", phase: (t * 1.6) % 1, expr: e, blink, facing: walk < 1 ? 0.5 : 0.5 * (1 - confused),
       look: t < 1.69 ? 0.6 : -0.7, headTilt: id.headTilt + 9 * confused, tilt: walk < 1 ? 0 : id.tilt, squash: id.squash, face: { browLR: [5 * confused, 0] },
-    }, camObj.position);
+    }, camObj.position, t);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
     st = { cam: [cx, 1.32, 2.5 - 0.2 * p], look: [cx, 1.24, 0], cInf: 9 };
@@ -190,7 +214,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(-1.0, 0, 0, {
       mode: "stand", expr: e, blink: wink ? 0 : blink, look: 0.75, headTilt: -7 * tiltIn + id.headTilt * 0.5, squash: id.squash + wobble(t, 3.72, 0.05, 5),
       face: { browLR: [0, 7 * tiltIn], wink },
-    }, camObj.position);
+    }, camObj.position, t);
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
     st = { cam: [cx, 1.3, 6.6 - 0.35 * p], look: [cx, 1.25, 0], cInf: 3.5 };
@@ -199,7 +223,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(0.55, 0, 0, {
       mode: "stand", expr: e, blink, facing: 0.35, look: 0.7, headTilt: id.headTilt + 5, tilt: id.tilt, squash: id.squash,
       hands: gesture("chin", Math.max(0, spring((t - 4.8) / 0.45)), t),
-    }, camObj.position);
+    }, camObj.position, t);
     [5.34, 5.77, 6.25].forEach((tc, i) => {
       const c = room.cards[i], k = spring((t - tc) / 0.35) * 0.9;
       c.visible = k > 0.01; c.scale.setScalar(Math.max(0.01, k));
@@ -216,7 +240,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(DOOR_X, -j.hop * 1.1 * SU, -2.45, {
       mode: "stand", expr: e, blink, look: dazed ? 0 : 0.2, headTilt: dazed ? 8 * Math.sin((t - 9.6) * 3) : id.headTilt, tilt: dazed ? 3 * Math.sin((t - 9.6) * 3 + 1) : id.tilt,
       squash: id.squash + j.squash, hands, face: { sweat: dazed ? 1 : 0 },
-    }, camObj.position);
+    }, camObj.position, t);
     for (let i = 0; i < 3; i++) {
       const c = room.cards[i], k = Math.max(0, t - HIT);
       c.visible = k < 0.6; c.scale.setScalar(0.8);
