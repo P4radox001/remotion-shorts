@@ -8,6 +8,7 @@ on:
       chunks: { description: "Machines in parallel (1-20)", default: "10" }
       props: { description: "inputProps JSON", default: "{}" }
       scale: { description: "Output scale (1 = full size)", default: "1" }
+      audio: { description: "Render the soundtrack (no = silent video, saves a whole machine)", default: "yes" }
 
 jobs:
   plan:
@@ -38,6 +39,7 @@ jobs:
         with: { name: "chunk-${{ matrix.idx }}", path: out/chunk-*.mp4, if-no-files-found: ignore, retention-days: 1 }
 
   audio:
+    if: ${{ inputs.audio == 'yes' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
