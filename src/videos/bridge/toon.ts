@@ -33,6 +33,8 @@ export type Outfit = {
   inkK?: number;
   /** suit tie colour; a mask worn over the whole head (front view) */
   tie?: string; mask?: "clown";
+  /** suit pocket square colour; head height multiplier (1.15 = egg head) */
+  square?: string; headTall?: number;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -256,6 +258,8 @@ export const blobPts = (cx: number, cy: number, B: Blob, n = 72): P2[] => {
   return pts;
 };
 
+/** egg head option: taller (o.headTall x height), narrower chin; the body keeps its base proportions */
+const tallHead = (H: Blob, o: Outfit): Blob => (o.headTall ? { ...H, b: H.b * o.headTall, egg: H.egg - 0.06 } : H);
 /** measured head: H/W 0.94, slightly pointed crown (1.75), fuller jaw (2.3), chin taper -0.12, 8 % bulge to the facing side */
 export const headBlob = (seed: number, a = 118, facing = 0): Blob => ({
   a, b: a * (0.94 + 0.08 * (rnd(seed, 1) - 0.5)),
@@ -645,8 +649,13 @@ const glassesSide = (p: Pen, kind: "round" | "square" | "shades", hx: number, hy
 /** clown mask over the whole head (front view): orange tufts, white face, blue diamond eyes, red nose, big red grin */
 const clownMask = (p: Pen, hp: P2[], cx: number, cy: number, W: number, H: Blob, facing: number, light: number, ow: number, thick: number) => {
   const a = H.a, b = H.b, fx = cx + 9 * (W / 100) * facing, ORANGE = "#f08a24", u = (W / 100) * 1.4;   // u: painted features, big
-  for (const sd of [-1, 1]) for (const [dx, dy, r] of [[1.0, -0.42, 0.26], [1.12, -0.12, 0.27], [1.02, 0.18, 0.22]] as const)
-    p.ell(cx + sd * dx * a, cy + dy * b, r * a, r * a * 0.92, ORANGE, ow * 0.8);                       // tufts stick out past the face
+  const star = (x: number, y: number, r: number, rot: number): P2[] =>                                 // 7-point tuft, soft points
+    Array.from({ length: 56 }, (_, i) => { const k = i / 56, rr = r * (0.62 + 0.38 * Math.pow(Math.abs(Math.cos(Math.PI * 7 * k)), 3)), t = rot + 2 * Math.PI * k; return [x + rr * Math.cos(t), y + rr * Math.sin(t)] as P2; });
+  for (const sd of [-1, 1]) {                                                                         // tufts stick out past the face
+    const x = cx + sd * 1.1 * a, y = cy - 0.3 * b;
+    p.poly(star(x, y, 0.4 * a, sd * 0.3), ORANGE, ow * 0.8);
+    p.poly(star(x + sd * 0.04 * a, y, 0.17 * a, sd * 0.3 + 0.2), mul(ORANGE, [0.85, 0.75, 0.7]), 0);   // darker core
+  }
   p.shadedFill(hp, "#fbfaf6", mul("#fbfaf6", SH_SKIN), light, a);
   p.inkRing(hp, ow, thick);
   for (const sd of [-1, 1]) {
@@ -689,7 +698,13 @@ const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta:
         p.poly([[x - 5 * u, chin - 3 * u], [x + 5 * u, chin - 3 * u], [x + 3.5 * u, chin + 0.07 * HH], [x - 3.5 * u, chin + 0.07 * HH]], o.tie, lw);
         p.poly([[x - 3.5 * u, chin + 0.07 * HH], [x + 3.5 * u, chin + 0.07 * HH], [x + 7 * u, chin + 0.36 * HH], [x, chin + 0.43 * HH], [x - 7 * u, chin + 0.36 * HH]], o.tie, lw);
       }
-      lapels(shade(j, 0.78), 0.46); btns([0.56, 0.72]); break;
+      lapels(shade(j, 0.78), 0.46); btns([0.56, 0.72]);
+      if (o.square) {   // pocket square peeking out of the chest pocket (screen-left), zigzag top
+        const px = tcx - 27 * u + 2 * u * f, py = chin + 0.26 * HH, s = 1.6 * u;
+        p.poly([[px - 8 * s, py], [px - 6 * s, py - 5 * s], [px - 3 * s, py - 1.5 * s], [px, py - 6 * s], [px + 3 * s, py - 1.5 * s], [px + 6 * s, py - 5 * s], [px + 8 * s, py]], o.square, 1.6 * u);
+        p.stroke([[px - 10 * s, py], [px + 10 * s, py]], 1.8 * u, shade(j, 0.6));
+      }
+      break;
     }
     case "sweater":
       p.ell(tcx + 2 * u * f, chin + 0.01 * HH, 19 * u, 7 * u, dk, 1.4 * u, 0, 180);
@@ -838,7 +853,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     light = DEF_LIGHT, facing = 0, seed = 1, squash = 0, talk = 0, hatLag = 0, hands, face, turnDepth = 0 } = opts;
   const hf = opts.headFacing ?? facing;
   const Bd = buildOf(o), skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
-  const H = headBlob(seed, Bd.a, hf), W = 2 * H.a, HH = 2 * H.b, u = W / 100;
+  const H0 = headBlob(seed, Bd.a, hf), W = 2 * H0.a, HH = 2 * H0.b, u = W / 100, H = tallHead(H0, o);   // body sized by the base head
   const tall = (1 + Bd.torso + Bd.legs) * HH, sole = 975;
   // body bob 5 % (march) / 3 % (stroll) of the height, lowest at contact (phase 0 and 0.5)
   const bob = mode === "march" ? 0.025 * tall * Math.cos(2 * two * phase) : mode === "stroll" ? 0.015 * tall * Math.cos(2 * two * phase) : 0;
@@ -1035,8 +1050,8 @@ const SWING_HIP = 733;
 export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", blink = false, stomp = 1, pose = 0, stride = 1, light = DEF_LIGHT, seed = 1, squash = 0, hatLag = 0 } = opts;
   const Bd = buildOf(o), skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
-  const H: Blob = { ...headBlob(seed, Bd.a, 1), asym: 0.12, rot: rad(3 + 3 * (rnd(seed, 7) - 0.5)) };
-  const W = 2 * H.a, HH = 2 * H.b, u = W / 100, sole = 975, ankY = sole - 4 * u;
+  const H0: Blob = { ...headBlob(seed, Bd.a, 1), asym: 0.12, rot: rad(3 + 3 * (rnd(seed, 7) - 0.5)) };
+  const W = 2 * H0.a, HH = 2 * H0.b, u = W / 100, sole = 975, ankY = sole - 4 * u, H = tallHead(H0, o);
   const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
   const legLen = (Bd.legs + 0.12) * HH - 4 * u, l1 = legLen / 2, l2 = legLen / 2;
   const nearCol = mix(o.pants, INK, 0.55), farCol = mix(o.pants, INK, 0.75), [footCol, footW, footK] = footOf(o, u);

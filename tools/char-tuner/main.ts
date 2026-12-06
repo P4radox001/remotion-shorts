@@ -26,6 +26,9 @@ const CTLS: Ctl[] = [
   ["tieOn", "เนคไท (เสื้อสูท)", "check"],
   ["tie", "สีเนคไท", "color"],
   ["mask", "หน้ากาก", "select", ["none", "clown"]],
+  ["squareOn", "ผ้าเช็ดหน้า (เสื้อสูท)", "check"],
+  ["square", "สีผ้าเช็ดหน้า", "color"],
+  ["headTall", "หัวสูง (ทรงไข่)", "range", [1, 1.4, 0.01]],
   ["beardOn", "เครา", "check"],
   ["cheeks", "แก้มแดง", "check"],
   ["freckles", "กระ", "check"],
@@ -100,6 +103,7 @@ const fill = () => {
   set("top", o.top ?? "shirt"); set("jacket", o.jacket); set("topCol", o.topCol ?? "#f3ead8"); set("pants", o.pants); set("boots", o.boots);
   set("dressOn", !!o.dress); set("dress", o.dress ?? "#c25a7a"); set("glasses", o.glasses ?? "none"); set("beardOn", !!o.beard);
   set("tieOn", !!o.tie); set("tie", o.tie ?? "#d6302a"); set("mask", o.mask ?? "none");
+  set("squareOn", !!o.square); set("square", o.square ?? "#f2c230"); set("headTall", o.headTall ?? 1);
   set("cheeks", o.cheeks); set("freckles", o.freckles); set("faceK", o.faceK ?? 1); set("browK", o.browK ?? 1); set("inkK", o.inkK ?? 1); set("armW", o.armW ?? 5.2);
   const b = (base.body ?? {}) as Record<string, number>;
   set("torso", b.torso ?? (base.build === "kid" ? 0.85 : 1.1)); set("legs", b.legs ?? (base.build === "kid" ? 1.0 : 1.4)); set("egg", b.egg ?? 0.12);
@@ -111,7 +115,7 @@ const read = (): Outfit => {
     ...base, build: v("build") as Outfit["build"], hairStyle: v("hairStyle") as Outfit["hairStyle"], hair: v("hair"), skin: v("skin"),
     top: v("top") as Outfit["top"], jacket: v("jacket"), topCol: v("topCol"), pants: v("pants"), boots: v("boots"),
     dress: c("dressOn") ? v("dress") : undefined, glasses: v("glasses") === "none" ? undefined : (v("glasses") as Outfit["glasses"]),
-    tie: c("tieOn") ? v("tie") : undefined, mask: v("mask") === "none" ? undefined : (v("mask") as Outfit["mask"]),
+    tie: c("tieOn") ? v("tie") : undefined, square: c("squareOn") ? v("square") : undefined, headTall: n("headTall") === 1 ? undefined : n("headTall"), mask: v("mask") === "none" ? undefined : (v("mask") as Outfit["mask"]),
     beard: c("beardOn") ? (base.beard ?? v("hair")) : undefined, cheeks: c("cheeks"), freckles: c("freckles"),
     faceK: n("faceK"), browK: n("browK"), inkK: n("inkK"), armW: n("armW"),
     body: { ...(base.body ?? {}), torso: n("torso"), legs: n("legs"), egg: n("egg") },
