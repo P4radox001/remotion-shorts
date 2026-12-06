@@ -1,7 +1,8 @@
 // "The Plant" (21 s test story on the engine): every office has a plant nobody waters... except the night cleaner.
 // Built only from engine pieces: look3d (room, plant, two-tone), moods3d (normal -> lonely -> eerie -> normal),
 // inserts3d (calendar flip, phone screen, ghostify), shots3d (insert, top-down), card3d (characters), people.ts (cast),
-// captions.ts (pop words). Narration: Fish Audio via Speko, phrases placed on the old beat times.
+// captions.ts (pop words). Narration: Fish Audio via Speko, one non-stop take; the scene is time-warped onto it (story time `tw`).
+// Sound: public/plant/mix.wav = voice + music bed + SFX (scripts/plant_audio.py). Shot changes are 8-frame dissolves.
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame } from "remotion";
@@ -24,14 +25,24 @@ import { person } from "../bridge/people";
 import { capWords, chunkWords, Word } from "../bridge/captions";
 
 const FPS = 30, W = 1080, H = 1920;
-export const PLANT_FRAMES = Math.round(21.3 * FPS);
-// Fish Audio "Energetic Male" (via Speko) cut into 7 phrases, each placed at the old phrase start; word times from transcription
+export const PLANT_FRAMES = Math.round(12.8 * FPS);
+// Fish Audio "Energetic Male" take, played from 0.1 s without gaps (reference: narration never stops); word times from transcription
 const WORDS: Word[] = [[0.1, "Every"], [0.5, "office"], [0.9, "has"], [1.0, "a"], [1.1, "plant."],
-  [3.11, "Nobody"], [3.51, "remembers"], [4.01, "to"], [4.21, "water"], [4.61, "it."],
-  [6.31, "Everyone"], [6.81, "thinks"], [7.11, "someone"], [7.51, "else"], [7.81, "does."],
-  [9.79, "Nobody"], [10.19, "ever"], [10.59, "asks."],
-  [12.62, "But"], [12.82, "every"], [13.12, "night,"], [13.72, "at"], [13.92, "nine,"],
-  [15.4, "the"], [15.5, "cleaner"], [16.0, "does."], [17.84, "For"], [17.94, "eleven"], [18.54, "years."]];
+  [1.8, "Nobody"], [2.2, "remembers"], [2.7, "to"], [2.9, "water"], [3.3, "it."],
+  [3.8, "Everyone"], [4.3, "thinks"], [4.6, "someone"], [5.0, "else"], [5.3, "does."],
+  [5.9, "Nobody"], [6.3, "ever"], [6.7, "asks."],
+  [7.3, "But"], [7.5, "every"], [7.8, "night,"], [8.4, "at"], [8.6, "nine,"],
+  [9.2, "the"], [9.3, "cleaner"], [9.8, "does."], [10.4, "For"], [10.5, "eleven"], [11.1, "years."]];
+// story time: the scene was staged on a 21.3 s clock; phrase starts are pinned to where the voice says them now
+const TW_NEW = [0, 0.1, 1.8, 3.8, 5.9, 7.3, 9.2, 10.4, 12.8], TW_OLD = [0, 0.1, 3.11, 6.31, 9.79, 12.62, 15.4, 17.84, 21.3];
+const lerpKnots = (x: number, a: number[], b: number[]) => {
+  if (x <= a[0]) return b[0];
+  for (let i = 1; i < a.length; i++) if (x <= a[i]) return b[i - 1] + ((x - a[i - 1]) / (a[i] - a[i - 1])) * (b[i] - b[i - 1]);
+  return b[b.length - 1] + (x - a[a.length - 1]) * ((b[b.length - 1] - b[b.length - 2]) / (a[a.length - 1] - a[a.length - 2]));
+};
+const tw = (tn: number) => lerpKnots(tn, TW_NEW, TW_OLD);
+const twInv = (to: number) => lerpKnots(to, TW_OLD, TW_NEW);
+const DISSOLVE = 8;   // frames; the outgoing shot keeps playing on top and fades out
 const CHUNKS = chunkWords(WORDS);
 const SHOTS = [0, 3.0, 6.2, 9.6, 12.4, 15.2];
 const YEARS = 17.84;
@@ -144,7 +155,8 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
     o.wilt(1);
     walk(o.cleaner, CLEANER, DOOR_X, -1.7, -2.0, 12.6, 15.2, 6, "neutral");
     o.cleaner.group.position.z = -2.0 - 1.3 * (1 - clamp01((t - 12.6) / 0.9));   // steps out of the doorway first
-    return { st: { cam: [-1.3, 1.25, 2.4], look: [1.0, 1.15, -2.6], cInf: 5 }, mood: ["eerie", "eerie", 0] };
+    const k4 = 0.12 * ease(clamp01((t - 12.4) / 2.8)), c4: [number, number, number] = [-1.3 + 2.3 * k4, 1.25 - 0.1 * k4, 2.4 - 5.0 * k4];
+    return { st: { cam: c4, look: [1.0, 1.15, -2.6], cInf: 5 }, mood: ["eerie", "eerie", 0] };
   }
   // watering; on "For eleven years" the room fades to a pale drawing and only the plant and the cleaner keep their colour
   const pour = spring((t - 15.5) / 0.4), years = clamp01((t - YEARS) / 0.6);
@@ -168,8 +180,8 @@ const makeBloom = () => {
 const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
 const shotAt = (t: number) => { let s = 0; for (let i = 0; i < SHOTS.length; i++) if (t >= SHOTS[i]) s = i; return s; };
 
-const Inner: React.FC = () => {
-  const f = useCurrentFrame(), t = f / FPS, s = shotAt(t);
+const Inner: React.FC<{ shot?: number }> = ({ shot }) => {
+  const f = useCurrentFrame(), t = tw(f / FPS), s = shot ?? shotAt(t);
   const { camera, scene } = useThree();
   const o = useMemo(() => new Office(), []);
   const fx = useMemo(() => ({
@@ -196,19 +208,32 @@ const Inner: React.FC = () => {
 
 const Captions: React.FC<{ t: number }> = ({ t }) => {
   const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => { const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H); capWords(g, CHUNKS, t); }, [t]);
+  useLayoutEffect(() => { const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H); capWords(g, CHUNKS, t); }, [t]);   // voice time, not story time
   return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0 }} />;
 };
 
+/** shot change i starts at new time twInv(SHOTS[i]); during the next DISSOLVE frames the old shot is drawn on top, fading out */
+const dissolveAt = (f: number): { from: number; k: number } | null => {
+  for (let i = 1; i < SHOTS.length; i++) { const f0 = Math.round(twInv(SHOTS[i]) * FPS); if (f >= f0 && f < f0 + DISSOLVE) return { from: i - 1, k: (f - f0 + 0.5) / DISSOLVE }; }
+  return null;
+};
+const GL = { antialias: false, stencil: false, toneMappingExposure: 1.12 } as const;
 export const PlantStory: React.FC = () => {
-  const f = useCurrentFrame();
+  const f = useCurrentFrame(), dz = dissolveAt(f);
   return (
     <AbsoluteFill style={{ background: "#1a1420" }}>
-      <ThreeCanvas width={W} height={H} shadows gl={{ antialias: false, stencil: false, toneMappingExposure: 1.12 }} camera={{ fov: 40, near: 0.05, far: 60 }}>
+      <ThreeCanvas width={W} height={H} shadows gl={GL} camera={{ fov: 40, near: 0.05, far: 60 }}>
         <Inner />
       </ThreeCanvas>
+      {dz && (
+        <AbsoluteFill style={{ opacity: 1 - ease(dz.k) }}>
+          <ThreeCanvas width={W} height={H} shadows gl={GL} camera={{ fov: 40, near: 0.05, far: 60 }}>
+            <Inner shot={dz.from} />
+          </ThreeCanvas>
+        </AbsoluteFill>
+      )}
       <Captions t={f / FPS} />
-      <Audio src={staticFile("plant/voice.wav")} />
+      <Audio src={staticFile("plant/mix.wav")} />
     </AbsoluteFill>
   );
 };
