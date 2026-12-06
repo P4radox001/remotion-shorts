@@ -21,7 +21,7 @@ import { calendar, phone, messagesScreen, sign, ghostify } from "../bridge/inser
 import { ShotState, topDown, insert } from "../bridge/shots3d";
 import { Card3D } from "../bridge/card3d";
 import { person } from "../bridge/people";
-import { popWords, Word } from "../bridge/captions";
+import { capWords, chunkWords, Word } from "../bridge/captions";
 
 const FPS = 30, W = 1080, H = 1920;
 export const PLANT_FRAMES = Math.round(21.3 * FPS);
@@ -32,6 +32,7 @@ const WORDS: Word[] = [[0.1, "Every"], [0.4, "office"], [0.81, "has"], [1.05, "a
   [9.79, "Nobody"], [10.29, "ever"], [10.59, "asks."],
   [12.62, "But"], [12.79, "every"], [13.09, "night,"], [13.89, "at"], [14.03, "nine,"],
   [15.4, "the"], [15.51, "cleaner"], [15.94, "does."], [17.84, "For"], [18.1, "eleven"], [18.52, "years."]];
+const CHUNKS = chunkWords(WORDS);
 const SHOTS = [0, 3.0, 6.2, 9.6, 12.4, 15.2];
 const YEARS = 17.84;
 const WALL_Z = -3, DOOR_X = 1.9, DOOR_W = 1.1, DOOR_H = 2.5;
@@ -195,7 +196,7 @@ const Inner: React.FC = () => {
 
 const Captions: React.FC<{ t: number }> = ({ t }) => {
   const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => { const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H); popWords(g, WORDS, t, 540, 1420); }, [t]);
+  useLayoutEffect(() => { const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H); capWords(g, CHUNKS, t); }, [t]);
   return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0 }} />;
 };
 
