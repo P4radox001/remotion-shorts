@@ -57,12 +57,12 @@ export const CastReel: React.FC = () => {
       if (b.o?.wave !== undefined) opts.wave = 0.5 + 0.5 * Math.sin(t * 9);
       if (b.o?.mode === "stroll") opts.phase = (t * 1.1) % 1;
       if (b.o?.tilt !== undefined) { opts.tilt = b.o.tilt + id.tilt; opts.headTilt = (b.o.headTilt ?? 0) + 3 * Math.sin(t * 3); }
-      const K = close ? 1.25 : 0.9, cx = W / 2 + (ci ? 1 : -1) * (close ? 270 : 250), oy = close ? 420 : 520;
+      const K = close ? 1.9 : 1.05, cx = W / 2 + (ci ? 1 : -1) * (close ? 265 : 250), oy = close ? 200 : 470;
       g.save(); g.translate(cx - 300 * K, oy); g.scale(K, K);
       bodyFront(new Pen(g), c.o, opts);
       g.restore();
       g.fillStyle = "#2a2230"; g.font = "bold 56px sans-serif"; g.textAlign = "center";
-      g.fillText(c.name, cx, close ? 1560 : 1560);
+      if (!close) g.fillText(c.name, cx, 1640);
     });
     g.fillStyle = "#2a2230"; g.font = "bold 110px sans-serif"; g.textAlign = "center";
     g.fillText(label, W / 2, 300);
