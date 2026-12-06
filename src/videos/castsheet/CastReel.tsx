@@ -1,23 +1,35 @@
-// Cast reel: Ben and Kit side by side, 12 poses then 12 expressions in close-up. 2D canvas, idle life, blinks hide swaps,
-// hands spring from the rest pose to each beat's target.
-import React, { useLayoutEffect, useRef } from "react";
+// Cast reel: Ben and Kit in the PlantStory office (lit 3D set, cast shadows, ink pass, lens blur, grade), 12 poses then
+// 12 expressions with the camera pushed in. Hands blend from the last pose to the next with a spring, a small dip
+// anticipates every change, blinks hide the expression swaps, idle sway keeps them alive.
+import React, { useEffect, useMemo } from "react";
+import * as THREE from "three";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { Pen, bodyFront, Expr, FrontOpts } from "../bridge/toon";
-import { idle, spring, wobble, blinkAt } from "../bridge/life";
+import { ThreeCanvas } from "@remotion/three";
+import { useThree } from "@react-three/fiber";
+import { EffectComposer } from "@react-three/postprocessing";
+import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
+import { bodyFront, Expr, FrontOpts } from "../bridge/toon";
+import { idle, spring, wobble, blinkAt, ease } from "../bridge/life";
 import { person } from "../bridge/people";
+import { InkPass } from "../bridge/ink";
+import { LensBlur, GrainEffect } from "../bridge/lensblur";
+import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
+import { applyMood } from "../bridge/moods3d";
+import { Office } from "../stories/PlantStory";
 
 const FPS = 30, W = 1080, H = 1920;
 type Hand = { x: number; y: number; front?: boolean };
-type Beat = { name: string; expr: Expr; hands?: { L?: Hand; R?: Hand }; o?: Partial<FrontOpts> };
+type Hands = { L: Hand; R: Hand };
+type Beat = { name: string; expr: Expr; hands?: Partial<Hands>; o?: Partial<FrontOpts> };
 const POSES: Beat[] = [
   { name: "Stand", expr: "smile" },
   { name: "Wave", expr: "grin", o: { wave: 0 } },
-  { name: "Cheer", expr: "laugh", hands: { L: { x: -48, y: -0.55 }, R: { x: 48, y: -0.55 } } },
-  { name: "Point", expr: "stern", hands: { R: { x: 75, y: 0.15 } } },
-  { name: "Hands on hips", expr: "smug", hands: { L: { x: -40, y: 0.7 }, R: { x: 40, y: 0.7 } } },
+  { name: "Cheer", expr: "laugh", hands: { L: { x: -62, y: -0.95 }, R: { x: 62, y: -0.95 } } },
+  { name: "Point", expr: "stern", hands: { R: { x: 80, y: 0.2 } } },
+  { name: "Hands on hips", expr: "smug", hands: { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } },
   { name: "Think", expr: "neutral", hands: { R: { x: 12, y: -0.02, front: true } }, o: { look: 0.6 } },
   { name: "Facepalm", expr: "pained", hands: { R: { x: 4, y: -0.45, front: true } } },
-  { name: "Shrug", expr: "nervous", hands: { L: { x: -55, y: 0.2 }, R: { x: 55, y: 0.2 } } },
+  { name: "Shrug", expr: "nervous", hands: { L: { x: -58, y: 0.25 }, R: { x: 58, y: 0.25 } } },
   { name: "Walk", expr: "whistle", o: { mode: "stroll", facing: 0.4 } },
   { name: "Sit", expr: "smile", o: { mode: "sit" } },
   { name: "Shock", expr: "shock", o: { mode: "fall" } },
@@ -25,53 +37,90 @@ const POSES: Beat[] = [
 ];
 const EXPRS: [Expr, string][] = [["neutral", "Neutral"], ["smile", "Smile"], ["grin", "Grin"], ["laugh", "Laugh"], ["stern", "Stern"], ["smug", "Smug"],
   ["nervous", "Nervous"], ["shock", "Shock"], ["pained", "Pained"], ["dazed", "Dizzy"], ["whistle", "Whistle"], ["relief", "Relief"]];
-const POSE_S = 1.6, EXPR_S = 1.0, T_POSE = POSES.length * POSE_S;
+const POSE_S = 1.6, EXPR_S = 1.1, T_POSE = POSES.length * POSE_S;
 export const REEL_FRAMES = Math.round((T_POSE + EXPRS.length * EXPR_S) * FPS);
-const CAST = [{ name: "Ben", o: person(9), seed: 9 }, { name: "Kit", o: person(5), seed: 5 }];
-const REST: Record<"L" | "R", Hand> = { L: { x: -49, y: 1.04 }, R: { x: 49, y: 1.04 } };
-const lerpH = (a: Hand, b: Hand, k: number): Hand => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, front: b.front });
+const BEN = person(9), KIT = person(5);
+const REST: Hands = { L: { x: -49, y: 1.04 }, R: { x: 49, y: 1.04 } };
+const SWAPS = [...POSES.map((_, k) => Math.round(k * POSE_S * FPS)), ...EXPRS.map((_, k) => Math.round((T_POSE + k * EXPR_S) * FPS))];
+const lerpH = (a: Hand, b: Hand, k: number): Hand => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, front: k > 0.5 ? b.front : a.front });
+const handsOf = (b?: Beat): Hands => ({ L: b?.hands?.L ?? REST.L, R: b?.hands?.R ?? REST.R });
+const plain = (b?: Beat) => !b?.o?.mode && b?.o?.wave === undefined;   // poses whose hands can blend
 
-export const CastReel: React.FC = () => {
+/** pose options for one character at reel time t (lag delays the reaction a little: overlap between the two) */
+const poseAt = (t: number, f: number, seed: number, lag: number): FrontOpts => {
+  const close = t >= T_POSE;
+  const i = close ? Math.min(EXPRS.length - 1, Math.floor((t - T_POSE) / EXPR_S)) : Math.floor(t / POSE_S);
+  const t0 = close ? T_POSE + i * EXPR_S : i * POSE_S, tt = t - t0 - lag;
+  const b: Beat = close ? { name: "", expr: EXPRS[i][0] } : POSES[i], prev = close ? undefined : POSES[i - 1];
+  const id = idle(t, seed), laugh = b.expr === "laugh";
+  // anticipation: dip just before the change, then a springy settle
+  const next = close ? T_POSE + (i + 1) * EXPR_S : (i + 1) * POSE_S, pre = next - t - lag;
+  const dip = pre > 0 && pre < 0.12 ? -0.06 * Math.sin((1 - pre / 0.12) * Math.PI / 2) : 0;
+  let hands: Partial<Hands> | undefined;
+  if (plain(b) && !close) {
+    const k = spring(Math.max(0, tt) / 0.4), from = plain(prev) ? handsOf(prev) : REST, to = handsOf(b);
+    hands = { L: lerpH(from.L, to.L, k), R: lerpH(from.R, to.R, k) };
+  }
+  const opts: FrontOpts = {
+    mode: "stand", expr: b.expr, seed, look: id.look, tilt: id.tilt + (laugh ? 3 * Math.sin(t * 9) : 0),
+    headTilt: id.headTilt + (laugh ? 6 * Math.sin(t * 9) : 0) + wobble(tt, 0, 4, 2.5), squash: id.squash + dip + wobble(tt, 0, 0.05, 4),
+    blink: b.expr === "shock" ? 0 : blinkAt(f, seed, SWAPS), hands, ...b.o,
+  };
+  if (b.o?.wave !== undefined) opts.wave = 0.5 + 0.5 * Math.sin(t * 8);
+  if (b.o?.mode === "stroll") opts.phase = (t * 1.1) % 1;
+  if (b.o?.tilt !== undefined) { opts.tilt = b.o.tilt * ease(tt / 0.5) + id.tilt; opts.headTilt = (b.o.headTilt ?? 0) * ease(tt / 0.5) + 4 * Math.sin(t * 3); }
+  if (b.o?.look !== undefined) opts.look = b.o.look;
+  return opts;
+};
+const labelAt = (t: number) => (t >= T_POSE ? EXPRS[Math.min(EXPRS.length - 1, Math.floor((t - T_POSE) / EXPR_S))][1] : POSES[Math.floor(t / POSE_S)].name);
+
+const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
+const Inner: React.FC = () => {
   const f = useCurrentFrame(), t = f / FPS;
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const g = ref.current!.getContext("2d")!;
-    g.fillStyle = "#eef3f8"; g.fillRect(0, 0, W, H);
-    const close = t >= T_POSE;
-    const i = close ? Math.min(EXPRS.length - 1, Math.floor((t - T_POSE) / EXPR_S)) : Math.floor(t / POSE_S);
-    const t0 = close ? T_POSE + i * EXPR_S : i * POSE_S, lt = t - t0;
-    const swaps = [...POSES.map((_, k) => Math.round(k * POSE_S * FPS)), ...EXPRS.map((_, k) => Math.round((T_POSE + k * EXPR_S) * FPS))];
-    const label = close ? EXPRS[i][1] : POSES[i].name;
-    CAST.forEach((c, ci) => {
-      const lag = ci * 0.08, tt = lt - lag;                       // Kit follows a beat later (overlap)
-      const id = idle(t, c.seed);
-      const b: Beat = close ? { name: "", expr: EXPRS[i][0] } : POSES[i];
-      const k = spring(tt / 0.35);
-      const hands = b.hands ? { L: b.hands.L && lerpH(REST.L, b.hands.L, k), R: b.hands.R && lerpH(REST.R, b.hands.R, k) } : undefined;
-      const laugh = b.expr === "laugh";
-      const opts: FrontOpts = {
-        mode: "stand", expr: b.expr, seed: c.seed, look: id.look, tilt: id.tilt + (laugh ? 3 * Math.sin(t * 9) : 0),
-        headTilt: id.headTilt + (laugh ? 6 * Math.sin(t * 9) : 0), squash: id.squash + wobble(tt, 0, 0.06, 4),
-        blink: b.expr === "shock" ? 0 : blinkAt(f, c.seed, swaps), hands, ...b.o,
-      };
-      if (b.o?.wave !== undefined) opts.wave = 0.5 + 0.5 * Math.sin(t * 9);
-      if (b.o?.mode === "stroll") opts.phase = (t * 1.1) % 1;
-      if (b.o?.tilt !== undefined) { opts.tilt = b.o.tilt + id.tilt; opts.headTilt = (b.o.headTilt ?? 0) + 3 * Math.sin(t * 3); }
-      const K = close ? 1.9 : 1.05, cx = W / 2 + (ci ? 1 : -1) * (close ? 265 : 250), oy = close ? 200 : 470;
-      g.save(); g.translate(cx - 300 * K, oy); g.scale(K, K);
-      bodyFront(new Pen(g), c.o, opts);
-      g.restore();
-      g.fillStyle = "#2a2230"; g.font = "bold 56px sans-serif"; g.textAlign = "center";
-      if (!close) g.fillText(c.name, cx, 1640);
-    });
-    g.fillStyle = "#2a2230"; g.font = "bold 110px sans-serif"; g.textAlign = "center";
-    g.fillText(label, W / 2, 300);
-    g.font = "44px sans-serif"; g.fillStyle = "#6a6070";
-    g.fillText(close ? "EXPRESSIONS" : "POSES", W / 2, 180);
-  }, [f, t]);
+  const { camera, scene } = useThree();
+  const o = useMemo(() => { const of = new Office(); of.wilt(0); of.cal.set(3, 0); of.ana.group.visible = false; of.cleaner.group.visible = false; return of; }, []);
+  const fx = useMemo(() => ({
+    ink: new InkPass(scene, camera as THREE.PerspectiveCamera), lens: new LensBlur({ maxCoC: 20, nearScale: 1.2 }),
+    tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade: new GradeEffect(GRADE_ROOM, 1), grain: new GrainEffect({ amount: 0.012, cellPx: 1.5 }),
+  }), [camera, scene]);
+  useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
+  const post = useMemo(() => (
+    <EffectComposer multisampling={4}>
+      <primitive object={fx.ink} dispose={null} /><primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />
+      <primitive object={fx.tone} dispose={null} /><primitive object={fx.grade} dispose={null} /><primitive object={fx.grain} dispose={null} />
+    </EffectComposer>
+  ), [fx]);
+  const cam = camera as THREE.PerspectiveCamera;
+  // camera: medium two-shot for the poses, a slow push to a chest-up two-shot for the expressions
+  const k = ease((t - T_POSE + 0.4) / 0.8), drift = 0.06 * Math.sin(t * 0.4);
+  const cpos: [number, number, number] = [-0.32 + drift, 1.25 + 0.2 * k, 4.6 - 2.2 * k], look: [number, number, number] = [-0.32, 1.0 + 0.42 * k, 0.2];
+  cam.position.set(...cpos);
+  o.ben.place(-0.78, 0.25, cam.position); o.kit.place(0.14, 0.25, cam.position);
+  o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
+  o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 80 }, "normal", "normal", 0);
+  o.spot.position.set(-0.4, 3.3, 1.2); o.spot.target.position.set(-0.32, 0.6, 0.2);   // key light on the pair
+  cam.lookAt(...look); cam.getWorldDirection(fwd);
+  fx.lens.focus = Math.max(0.3, tmp.set(...look).sub(cam.position).dot(fwd)); fx.lens.cInf = 6; fx.grain.seed = f;
+  return (<><primitive object={o.root} dispose={null} />{post}</>);
+};
+
+const Label: React.FC<{ t: number }> = ({ t }) => (
+  <div style={{ position: "absolute", top: 120, width: "100%", textAlign: "center", fontFamily: "sans-serif", color: "#fff", textShadow: "0 4px 12px rgba(0,0,0,0.6)" }}>
+    <div style={{ fontSize: 40, letterSpacing: 6, opacity: 0.85 }}>{t >= T_POSE ? "EXPRESSIONS" : "POSES"}</div>
+    <div style={{ fontSize: 110, fontWeight: 800 }}>{labelAt(t)}</div>
+  </div>
+);
+
+const GL = { antialias: false, stencil: false, toneMappingExposure: 1.12 } as const;
+export const CastReel: React.FC = () => {
+  const f = useCurrentFrame();
   return (
-    <AbsoluteFill>
-      <canvas ref={ref} width={W} height={H} />
+    <AbsoluteFill style={{ background: "#1a1420" }}>
+      <ThreeCanvas width={W} height={H} shadows gl={GL} camera={{ fov: 40, near: 0.05, far: 60 }}>
+        <Inner />
+      </ThreeCanvas>
+      <Label t={f / FPS} />
     </AbsoluteFill>
   );
 };

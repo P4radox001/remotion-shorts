@@ -958,7 +958,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   // rifle at the order: butt by the right hip, held by the hanging right hand, muzzle past the crown
   const R0: P2 = [300 + 47 * u, torsoBot + 0.12 * HH], R1: P2 = [300 + 64 * u, crown - 0.32 * HH];
   const rifle = !!o.rifle && !hands?.R && (mode === "march" || mode === "stand" || mode === "stroll");
-  type Arm = { pts: [P2, P2, P2]; front: boolean; over?: boolean };
+  type Arm = { pts: [P2, P2, P2]; front: boolean; over?: boolean; ik?: boolean };
   const arms: Arm[] = [];
   if (mode === "sit") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.1 * T.a + 6 * u), sh(side)[1] + 0.4 * HH], [tcx + side * (1.2 * T.a + 10 * u), torsoBot + 0.04 * HH]], front: false });
   else if (mode === "fall") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.15 * T.a + 12 * u), sh(side)[1] - 0.25 * HH], [tcx + side * (1.3 * T.a + 24 * u), sh(side)[1] - 0.68 * HH]], front: false });
@@ -982,9 +982,11 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   }
   if (hands && mode !== "sit" && mode !== "fall") ([["L", -1, 0], ["R", 1, 1]] as const).forEach(([k, side, i]) => {
     const h = hands[k];
-    if (h) arms[i] = { pts: ikArm(sh(side), [300 + h.x * u, chin + h.y * HH], 0.56 * HH, side), front: !!h.front, over: !!h.over };
+    if (h) arms[i] = { pts: ikArm(sh(side), [300 + h.x * u, chin + h.y * HH], 0.56 * HH, side), front: !!h.front, over: !!h.over, ik: true };
   });
-  const drawArm = (a: Arm) => { limb(p, curve(a.pts[0], a.pts[1], a.pts[2]), armW, armCol, o.limbs?.arm); handAt(p, a.pts[2][0], a.pts[2][1], u, !!o.limbs, a.pts[2][0] >= 300 ? -1 : 1); };
+  // IK arms bend at a real elbow (a smooth curve through a far elbow bulged into a hoop); other arms keep the soft curve
+  const elbow = ([S, E, Hd]: [P2, P2, P2]): P2[] => [S, ...curve(lerp2(S, E, 0.78), E, lerp2(E, Hd, 0.22), 6), Hd];
+  const drawArm = (a: Arm) => { limb(p, a.ik ? elbow(a.pts) : curve(a.pts[0], a.pts[1], a.pts[2]), armW, armCol, o.limbs?.arm); handAt(p, a.pts[2][0], a.pts[2][1], u, !!o.limbs, a.pts[2][0] >= 300 ? -1 : 1); };
   // behind the body: rifle, sword, arms
   if (rifle) {
     p.band([R0, R1], "#7a4b2a", 5 * u, 1.5 * u, "round");
