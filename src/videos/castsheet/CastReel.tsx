@@ -93,12 +93,13 @@ const Inner: React.FC = () => {
   const cam = camera as THREE.PerspectiveCamera;
   // camera: medium two-shot for the poses, a slow push to a chest-up two-shot for the expressions
   const k = ease((t - T_POSE + 0.4) / 0.8), drift = 0.06 * Math.sin(t * 0.4);
-  const cpos: [number, number, number] = [-0.32 + drift, 1.25 + 0.2 * k, 4.6 - 2.2 * k], look: [number, number, number] = [-0.32, 1.0 + 0.42 * k, 0.2];
+  const cpos: [number, number, number] = [-0.32 + drift, 1.2 + 0.18 * k, 5.8 - 2.4 * k], look: [number, number, number] = [-0.32, 0.95 + 0.25 * k, 0.2];
   cam.position.set(...cpos);
-  o.ben.place(-0.78, 0.25, cam.position); o.kit.place(0.14, 0.25, cam.position);
+  const gap = 0.46 - 0.15 * k;   // they step together for the close two-shot
+  o.ben.place(-0.32 - gap, 0.25, cam.position); o.kit.place(-0.32 + gap, 0.25, cam.position);
   o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
   o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
-  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 80 }, "normal", "normal", 0);
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 40 }, "normal", "normal", 0);
   o.spot.position.set(-0.4, 3.3, 1.2); o.spot.target.position.set(-0.32, 0.6, 0.2);   // key light on the pair
   cam.lookAt(...look); cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.set(...look).sub(cam.position).dot(fwd)); fx.lens.cInf = 6; fx.grain.seed = f;
