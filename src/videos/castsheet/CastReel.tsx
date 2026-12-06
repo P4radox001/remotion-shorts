@@ -11,7 +11,7 @@ import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { bodyFront, Expr, FrontOpts } from "../bridge/toon";
 import { idle, spring, wobble, blinkAt, ease } from "../bridge/life";
 import { person } from "../bridge/people";
-import { InkPass } from "../bridge/ink";
+import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { applyMood } from "../bridge/moods3d";
@@ -83,6 +83,7 @@ const Inner: React.FC = () => {
     // key from the upper left (matches the painted light, -120 deg) so the cast shadows fall back-right onto the floor and desks
     of.spot.position.set(-2.4, 3.4, 1.8); of.spot.target.position.set(-0.32, 0.5, 0.0); of.spot.angle = 0.7; of.spot.penumbra = 0.6;
     of.spot.shadow.radius = 4; of.spot.shadow.camera.near = 0.5; of.spot.shadow.camera.far = 12;
+    of.spot.shadow.camera.layers.enable(NOINK);   // the cards live on the NOINK layer: without this the shadow map skips them
     return of; }, []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera), lens: new LensBlur({ maxCoC: 20, nearScale: 1.2 }),
@@ -104,7 +105,8 @@ const Inner: React.FC = () => {
   o.ben.place(-0.32 - gap, 0.25, cam.position); o.kit.place(-0.32 + gap, 0.25, cam.position);
   o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
   o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
-  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 70 }, "normal", "normal", 0);
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 110 }, "normal", "normal", 0);
+  o.hemi.intensity *= 0.55;   // less fill so the key light's shadows read
   cam.lookAt(...look); cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.set(...look).sub(cam.position).dot(fwd)); fx.lens.cInf = 6; fx.grain.seed = f;
   return (<><primitive object={o.root} dispose={null} />{post}</>);
