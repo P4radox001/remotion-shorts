@@ -10,7 +10,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { Pen, bodyFront, FrontOpts, handPoint, Outfit } from "../bridge/toon";
+import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit } from "../bridge/toon";
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
@@ -154,10 +154,10 @@ class Room {
     }
     p.needsUpdate = true;
   }
-  pose(x: number, y: number, z: number, opts0: FrontOpts, cam: THREE.Vector3, t: number) {
+  pose(x: number, y: number, z: number, opts0: FrontOpts, cam: THREE.Vector3, t: number, side?: SideOpts) {
     // never quite still: the head keeps wandering a little (turn + tilt), the body follows at 40 %
     const hw = 0.17 * Math.sin(t * 1.1 + 0.7) + 0.07 * Math.sin(t * 2.7 + 2), f0 = opts0.facing ?? 0;
-    const opts: FrontOpts = { ...opts0, facing: f0 + 0.4 * hw, headFacing: (opts0.headFacing ?? f0) + hw, headTilt: (opts0.headTilt ?? 0) + 2.5 * Math.sin(t * 0.8 + 1), look: (opts0.look ?? 0) + 0.4 * hw };
+    const opts: FrontOpts = side ? { ...opts0, facing: 1 } : { ...opts0, facing: f0 + 0.4 * hw, headFacing: (opts0.headFacing ?? f0) + hw, headTilt: (opts0.headTilt ?? 0) + 2.5 * Math.sin(t * 0.8 + 1), look: (opts0.look ?? 0) + 0.4 * hw };
     const yaw = Math.atan2(cam.x - x, cam.z - z);
     this.hero.position.set(x, y, z); this.hero.rotation.y = yaw;
     // light direction in the card's own 2D space (canvas angle the light comes FROM): feeds the drawing's painted
@@ -168,7 +168,7 @@ class Room {
     const ang = Math.atan2(-ly, lx), ux = Math.cos(ang), uy = Math.sin(ang);
     const g = this.heroCv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.heroCv.width, this.heroCv.height); g.setTransform(CARD_K, 0, 0, CARD_K, 0, 0);
-    bodyFront(new Pen(g), HERO3D, { ...opts, light: ang });
+    if (side) bodySide(new Pen(g), HERO3D, { ...side, light: ang }); else bodyFront(new Pen(g), HERO3D, { ...opts, light: ang });
     g.save(); g.globalCompositeOperation = "source-atop";
     g.save(); g.beginPath(); g.arc(hcx, hcy, R * 1.25, 0, 7); g.clip();                 // head: lit toward the lamp, cool falloff at the far rim
     const sx = hcx + ux * 0.4 * R, sy = hcy + uy * 0.4 * R, hg = g.createRadialGradient(sx, sy, 0.05 * R, sx, sy, 1.55 * R);
@@ -201,18 +201,20 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.lamp(-0.5, -0.9, 1, t, -1.1, 0);
     // walk in from off-screen left: steady pace, then the last step brakes; the stride phase comes from the distance
     // covered (feet never slide) and the walk is 2.5 cycles long, so it ends on a contact with both feet down
-    const X0 = -3.3, D = 2.2, T = 1.5, TD = 0.42, v = D / (T - TD / 2), STRIDE = D / 2.5;
+    // side-view walk in from off-screen left (bodySide: the stance foot stays planted on the floor). The stride phase
+    // comes from the distance covered, so the braking last step slows the legs with the body; 2 full cycles end on a
+    // contact. On the stop he turns to the camera (front view), settles, then gets confused.
+    const STRIDE_K = 0.7, CYCLE = 2 * 370 * STRIDE_K * SU, D = 2 * CYCLE, X0 = -1.0 - D, T = 1.5, TD = 0.42, v = D / (T - TD / 2);
     const u = Math.max(0, t - (T - TD)), dist = t >= T ? D : t < T - TD ? v * t : v * (T - TD) + v * (u - (u * u) / (2 * TD));
-    const speed = t >= T ? 0 : t < T - TD ? 1 : 1 - u / TD, walking = t < T, phase = (dist / STRIDE) % 1;
-    const bounce = 0.035 * speed * Math.sin(2 * Math.PI * phase) ** 2;                 // up on the passing pose
+    const walking = t < T, phase = (dist / CYCLE) % 1;
     const settle = wobble(t, T, 0.07, 4.5), confused = spring((t - 1.69) / 0.45);
-    const face = walking ? 0.75 : 0.75 - 0.25 * spring((t - T) / 0.4) - 0.5 * confused;
+    const face = 0.75 - 0.25 * spring((t - T) / 0.4) - 0.5 * confused;
     camObj.position.set(...st.cam);
-    room.pose(X0 + dist, bounce, 0, {
-      mode: walking ? "stroll" : "stand", phase, lift: 95, expr: e, blink, facing: face,
-      look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused - 3 * speed * Math.sin(4 * Math.PI * phase),
-      tilt: walking ? 5 * speed : id.tilt - 25 * settle, squash: id.squash - settle, face: { browLR: [5 * confused, 0] },
-    }, camObj.position, t);
+    const front: FrontOpts = {
+      mode: "stand", expr: e, blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
+      tilt: id.tilt - 25 * settle, squash: id.squash - settle, face: { browLR: [5 * confused, 0] },
+    };
+    room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
     st = { cam: [cx, 1.32, 2.5 - 0.2 * p], look: [cx, 1.24, 0], cInf: 9 };
