@@ -33,7 +33,7 @@ export const person = (seed: number, over: Partial<Outfit> = {}): Outfit => {
     jacket, pants, boots: pick(SHOES, seed, 12), hat: "hair", hair, hairStyle, top, topCol, dress, skin: pick(SKIN_TONES, seed, 13),
     build: kid ? "kid" : stout ? "stout" : "adult",
     arms: "#1e1820", armW: 5.2, inkK: 1.25, limbs: { arm: "#3a2b30", leg: "#3a2b30" },   // dark tubes: ink rim + a slightly lighter core (reference look)
-    faceK: 1.2 + 0.15 * rr(seed, 14), browK: 0.8 + 0.6 * rr(seed, 15),
+    faceK: 1.2 + 0.15 * rr(seed, 14), browK: 0.85 + 0.3 * rr(seed, 15),
     body: kid ? undefined : { torso: 1.05 + 0.15 * rr(seed, 16), legs: 1.3 + 0.2 * rr(seed, 17), egg: 0.1 + 0.12 * rr(seed, 18) },
     glasses: rr(seed, 19) < 0.25 ? pick(["round", "square", "shades"] as const, seed, 20) : undefined,
     beard: !kid && !dress && rr(seed, 21) < (old ? 0.4 : 0.15) ? shade(hair, 0.95) : undefined,

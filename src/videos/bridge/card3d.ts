@@ -12,9 +12,10 @@ const EMI = 1.0;   // 0.45 gave 0.79, 0.7 gave 0.81
 // first barely helped: so the ink is copied onto an UNLIT layer just in front of the card and keeps its own colour
 // tolerance 20: takes the ink, black limbs (#1e1820) and near-black hair (#1e1a22, #2e2230) but not dark brown (#3a2a22),
 // which the shift would turn olive, so brown stays on the lit card
-const INK_RGB = [0x24, 0x17, 0x26], INK_TOL = 20 * 20;
+const INK_RGB = [0x27, 0x1c, 0x22], INK_TOL = 20 * 20;   // = toon INK
 // the post grade still saturates dark tones (#241726 came out rgb 46,10,53): pre-compensated so it lands near #2f1d28
-const INK_OUT = [49, 42, 46];
+// [49,42,46] landed at #2e162d (too purple, g -20): g raised and r/b lowered to land near #2a1f27
+const INK_OUT = [45, 51, 40];
 // every near-ink pixel goes to the unlit layer SHIFTED by the same pre-compensation (not flattened to one colour), so
 // dark hair keeps its painted shading, highlight strands and its own hue instead of turning into a flat ink blob
 const INK_OFF = [INK_OUT[0] - INK_RGB[0], INK_OUT[1] - INK_RGB[1], INK_OUT[2] - INK_RGB[2]];

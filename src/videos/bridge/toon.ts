@@ -3,7 +3,7 @@
 // seeded side bulge + tilt), bean torsos, single-stroke limbs with ink-dot hands, a thick-thin plum outline weighted
 // away from the light, soft painted crescents, deadpan lidded eyes, no blush, no catchlights.
 // Design space 600 x 1000 units (soles at y = 975); the canvas transform scales it.
-export const INK = "#241726";
+export const INK = "#271c22";   // brown-black, less purple (reference ink reads ~#2a1f27)
 export const SKIN = "#ffe2c2";
 const WHITE = "#ffffff";
 const MOUTH = "#5a1e28";
@@ -374,9 +374,9 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
       eye(p, kind, x, ey, fu, side, look, skin);
       g.restore();
     } else eye(p, kind, x, ey, fu, side, look, skin);
-    const [dI, dO] = F.brow, by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
+    const [dI, dO] = F.brow, by = ey - ((brim ? 12 : 13) + 6 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-    else taper(p, [x - side * 8.5 * fu, by + dI * fu], [x + side * 8.5 * fu, by + dO * fu], 5 * fu * (fk > 1 ? 1.15 : 1) * bk, 2.5 * fu * bk);
+    else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
@@ -400,7 +400,7 @@ const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: nu
   eye(p, kind, ex, ey, fu, 1, 0.6, skin);
   const by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u, [dI, dO] = F.brow;
   if (kind === "shock" || kind === "shockHalf") p.arc(ex, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - fu + dO * fu], 5 * fu * bk, 2.5 * fu * bk);
+  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - 2 * fu + dO * fu], 3.6 * fu * bk, 1.2 * fu * bk);
   p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);
   mouth(p, F.mouth, hx + 33 * u, hy + (21 + 5 * (fk - 1)) * u, fu, 0.62);
   if (moustache) taper(p, [hx + 41 * u, hy + 13.5 * u], [hx + 25 * u, hy + (stout ? 11.5 : 16) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
@@ -555,7 +555,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : 0.82 * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
@@ -567,17 +567,16 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   };
   const fill = (pts: P2[], c = col, w = ow) => { if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35); p.poly(pts, null, w); };
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
-  const scallop = (t: number) => (Math.round(t * 10) % 2 ? 4 * u : 0);
   switch (st) {
     case "buzz": fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.3), ow * 0.6); break;
-    case "side": { const c = cap(0.44); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 16 * u)); part(cx - s * 18 * u); break; }
+    case "side": { const c = cap(0.31); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 10 * u)); part(cx - s * 18 * u); break; }
     case "spiky": {
-      const c = cap(0.4), out: P2[] = [], step = Math.max(3, Math.round(c.length / 9));
+      const c = cap(0.3), out: P2[] = [], step = Math.max(3, Math.round(c.length / 9));
       c.forEach((q, i) => { out.push(q); if (i % step === Math.floor(step / 2) && i > 1 && i < c.length - 2) out.push([cx + (q[0] - cx) * 1.28, hc + (q[1] - hc) * 1.28]); });
-      if (out.length > 3) fill(edge(out, scallop)); break;
+      if (out.length > 3) fill(edge(out, (t) => 1 * u + 2.5 * u * Math.sin(Math.PI * t))); break;
     }
     case "curly": case "afro": {
-      const c = cap(st === "afro" ? 0.32 : 0.42, 1.0); if (c.length < 3) break;
+      const c = cap(st === "afro" ? 0.3 : 0.31, 1.0); if (c.length < 3) break;
       const ds: [number, number, number][] = [], step = Math.max(2, Math.round(c.length / 11)), r = (st === "afro" ? 13 : 11) * u;
       c.forEach((q, i) => { if (i % step === 0) ds.push([cx + (q[0] - cx) * 1.03, hc + (q[1] - hc) * 1.03, r]); });
       const [x0, y0] = c[c.length - 1], [x1, y1] = c[0];
@@ -586,11 +585,11 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       for (let i = 0; i < 3; i++) { const q = c[Math.floor(((i + 1) * c.length) / 4)]; p.arc(cx + (q[0] - cx) * 0.9, hc + (q[1] - hc) * 0.9, 5 * u, 4 * u, 200, 340, 1.4 * u, dark); }
       break;
     }
-    case "bob": { const c = cap(0.4); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
-    case "long": case "wavy": { const c = cap(0.42); if (c.length > 2) fill(edge(c, st === "wavy" ? (t) => 4 * u * Math.sin(t * Math.PI * 3) : (t) => (s > 0 ? t : 1 - t) * 14 * u)); break; }
+    case "bob": { const c = cap(0.3); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
+    case "long": case "wavy": { const c = cap(0.31); if (c.length > 2) fill(edge(c, st === "wavy" ? (t) => 4 * u * Math.sin(t * Math.PI * 3) : (t) => (s > 0 ? t : 1 - t) * 14 * u)); break; }
     case "ponytail": case "bun": case "pigtails": {
-      const c = cap(0.4); if (c.length < 3) break;
-      fill(edge(c, st === "ponytail" ? scallop : () => 2 * u)); if (st !== "ponytail" && !side) part(cx); break;
+      const c = cap(0.3); if (c.length < 3) break;
+      fill(edge(c, (t) => 1 * u + 2.5 * u * Math.sin(Math.PI * t))); if (!side) part(cx); break;   // smooth hairline + part
     }
     case "mohawk": {
       fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.55), ow * 0.5);
