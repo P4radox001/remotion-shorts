@@ -155,7 +155,7 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
     // the glue up close: tiny sticky bubbles, the sheet touches each at one point, holds... then lets go
     mi.g.visible = true; mi.lift(ease(ramp(t, v(14.2), v(14.9))) - 0.12 * ease(ramp(t, v(13.0), v(13.4))) * (1 - ramp(t, v(13.6), v(14.1))));
     const p = ease(lt / 6.5);
-    return { st: insert([0.35, 0.8, -0.8], 1.05 - 0.3 * p, [0.2, 0.32, 1], 0, 12, 0.03), mood: ["normal", "normal", 0] };
+    return { st: insert([-0.05, 0.8, -0.82], 1.05 - 0.3 * p, [0.2, 0.32, 1], 0, 12, 0.03), mood: ["normal", "normal", 0] };
   }
   if (s === "nobody") {
     // he shows everyone; shrugs. "For years": the calendar tears and tears behind him
@@ -270,7 +270,7 @@ const Inner: React.FC = () => {
     const o = new Office(); o.wilt(0); o.cal.set(3, 0); o.ph.group.visible = false;
     for (const c of [o.ana, o.ben, o.kit]) c.lit();
     o.spot.shadow.camera.layers.enable(NOINK);   // cards live on NOINK: let the shadow map see them
-    const n = new Notes(), mi = new Micro(); mi.g.position.set(0.35, 0.775, -0.8);
+    const n = new Notes(), mi = new Micro(); mi.g.position.set(-0.05, 0.775, -0.82);
     const signs: Record<string, THREE.Object3D> = { y1968: sign("1968", "", 0.42, "#2f5fa8"), y1980: sign("1980", "", 0.55, "#c0392b"), press: sign("PRESS 'N\nPEEL", "1977", 0.62, "#2f8a5f"), boise: sign("BOISE,\nIDAHO", "1978", 0.62, "#8a4f2f") };
     signs.y1968.position.set(0.1, 1.95, -2.94); signs.y1980.position.set(-0.3, 2.35, -2.94); signs.press.position.set(-1.45, 1.75, -2.94); signs.boise.position.set(-0.3, 2.3, -2.94);
     const hookPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.29), lam({ color: "#f6f3ea", side: THREE.DoubleSide })); hookPaper.castShadow = true;
