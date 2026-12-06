@@ -725,12 +725,19 @@ const topSideIn = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta
 // ---------------- bodies ----------------
 export type Arms = [P2[], P2[]];
 /** limb stroke: plain (default) or an inked tube with a lighter core (Outfit.limbs) */
-const limb = (p: Pen, pts: P2[], w: number, col: string, core?: string) => { if (!core) { p.stroke(pts, w, col); return; } p.stroke(pts, w, INK); p.stroke(pts, w * 0.48, core); };
-/** hand: ink dot (default) or a small mitten with the thumb up (side = which way the thumb points) */
-const handAt = (p: Pen, x: number, y: number, u: number, mitt: boolean, side = 1) => {
-  if (!mitt) { p.dot(x, y, 5.5 * u); return; }
-  p.ell(x, y, 5.4 * u, 4.6 * u, INK, 0); p.ell(x + side * 3.4 * u, y - 3.8 * u, 2 * u, 3 * u, INK, 0);
+const limb = (p: Pen, pts: P2[], w: number, col: string, core?: string) => {
+  if (!core) { p.stroke(pts, w, col); return; }
+  p.stroke(pts, w, INK); p.stroke(pts, w * 0.58, core);                      // dark tube: ink rim, slightly lighter core
+  if (Pen.gloss > 0) p.stroke(pts.map(([x, y]): P2 => [x - 0.14 * w, y - 0.1 * w]), w * 0.16, `rgba(255,240,235,${(0.35 * Pen.gloss).toFixed(3)})`);   // sheen line
 };
+/** hand: ink dot (default), or with tube limbs a round dark ball with a thin rim and a specular dot (side unused) */
+const handAt = (p: Pen, x: number, y: number, u: number, mitt: boolean, _side = 1) => {
+  if (!mitt) { p.dot(x, y, 5.5 * u); return; }
+  p.dot(x, y, 6.2 * u, INK); p.dot(x - 0.4 * u, y - 0.4 * u, 4.6 * u, "#3a2b30");
+  if (Pen.gloss > 0) { p.dot(x - 2.2 * u, y - 2.4 * u, 1.6 * u, `rgba(255,245,240,${(0.85 * Pen.gloss).toFixed(3)})`); p.dot(x - 1.6 * u, y - 1.8 * u, 3 * u, `rgba(255,245,240,${(0.18 * Pen.gloss).toFixed(3)})`); }
+};
+/** feet: with tube limbs a small dark nub like the legs (no coloured boots), else the outfit's boots */
+const footOf = (o: Outfit, u: number): [string, number, number] => (o.limbs ? [o.limbs.leg, 6.5 * u, 0.55] : [o.boots, 7.5 * u, 1]);
 const buildOf = (o: Outfit) => ({ ...BUILD[o.build ?? "adult"], ...(o.body ?? {}) });
 /** held prop; for the hammer the number is the strike 0 (raised) .. 1 (struck) */
 export type Prop = null | "icecream" | "shako" | ["hammer", number];
@@ -792,7 +799,8 @@ const squashHead = (p: Pen, s: number, cx: number, cy: number, draw: () => void)
   g.restore();
 };
 
-const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
+const footStroke = (p: Pen, a: P2, b0: P2, w: number, col: string, k = 1) => {
+  const b: P2 = [a[0] + (b0[0] - a[0]) * k, a[1] + (b0[1] - a[1]) * k];   // k < 1: a short nub
   if (col !== INK) p.stroke([a, b], w + 3, INK);
   p.stroke([a, b], w, col);
 };
@@ -809,15 +817,15 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const torsoBot = mode === "sit" ? sole - 0.2 * HH : sole - Bd.legs * HH + bob;
   const chin = torsoBot - Bd.torso * HH, hc = chin - H.b, crown = hc - H.b, hipY = torsoBot - 0.12 * HH;
   const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
-  const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), footCol = o.boots;
-  const legW = 5.8 * u, footW = 7.5 * u, armW = (o.armW ?? 5.2) * u;
+  const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), [footCol, footW, footK] = footOf(o, u);
+  const legW = 5.8 * u, armW = (o.armW ?? 5.2) * u;
   // ---- legs + feet (not rotated) ----
   p.rot = null;
   if (mode === "sit") {
     for (const side of [-1, 1]) {
       const h: P2 = [300 + side * 15 * u, hipY], k: P2 = [300 + side * 36 * u, hipY + 0.2 * HH], f: P2 = [300 + side * 44 * u, sole - 8 * u];
       limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
-      footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol);
+      footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol, footK);
     }
   } else if (mode === "fall") {
     const legs: [P2, P2, P2][] = [
@@ -826,13 +834,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     ];
     legs.forEach(([h, k, f], i) => {
       limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
-      footStroke(p, f, [f[0] + (i ? 14 : -14) * u, f[1] + (i ? -6 : 4) * u], footW, footCol);
+      footStroke(p, f, [f[0] + (i ? 14 : -14) * u, f[1] + (i ? -6 : 4) * u], footW, footCol, footK);
     });
   } else if (o.dress) {
     for (const side of [-1, 1]) {
       const fx = 300 + side * 12 * u, fy = sole - 4 * u;
       p.stroke([[fx, sole - 0.4 * HH], [fx + side * u, fy]], legW, legCol);
-      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 12 * u, fy + u], footW, footCol);
+      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 12 * u, fy + u], footW, footCol, footK);
     }
   } else {
     const L = mode === "march" ? lift * 1.25 : mode === "stroll" ? lift * 0.55 : 0;
@@ -841,7 +849,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const hx = 300 + side * 15 * u, fx = 300 + side * 22 * u, fy = sole - 4 * u - up;
       const k: P2 = [(hx + fx) / 2 + side * (1.5 * u + up * 0.16), (hipY + fy) / 2 - up * 0.08];
       limb(p, curve([hx, hipY], k, [fx, fy]), legW, legCol, o.limbs?.leg);
-      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol);
+      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol, footK);
     }
   }
   // ---- upper body: rotates about the hips (tilt + a small weight-shift sway on every step) ----
@@ -1002,7 +1010,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   const W = 2 * H.a, HH = 2 * H.b, u = W / 100, sole = 975, ankY = sole - 4 * u;
   const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
   const legLen = (Bd.legs + 0.12) * HH - 4 * u, l1 = legLen / 2, l2 = legLen / 2;
-  const nearCol = mix(o.pants, INK, 0.55), farCol = mix(o.pants, INK, 0.75), footCol = o.boots;
+  const nearCol = mix(o.pants, INK, 0.55), farCol = mix(o.pants, INK, 0.75), [footCol, footW, footK] = footOf(o, u);
   type LegS = { ank: P2; pitch: number; near: boolean };
   const legs: LegS[] = [];
   let hipY = ankY - legLen * 0.995, lean = 0, nearFwd = 0;
@@ -1043,7 +1051,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     limb(p, [hp0, knee, L.ank], 5.8 * u, L.near ? nearCol : farCol, o.limbs ? (L.near ? o.limbs.leg : shade(o.limbs.leg, 0.78)) : undefined);
     const c = Math.cos(L.pitch), s = Math.sin(L.pitch);
     footStroke(p, [L.ank[0] - 3 * u * c, L.ank[1] - 3 * u * s], [L.ank[0] + 13 * u * c, L.ank[1] + 13 * u * s + 0.5 * u],
-      7.5 * u, L.near ? footCol : footCol === INK ? INK : shade(footCol, 0.82));
+      footW, L.near ? footCol : footCol === INK ? INK : shade(footCol, 0.82), footK);
   }
   // ---- upper body leans about the hip ----
   p.rot = lean ? [rad(lean), 300, hipY] : null;
