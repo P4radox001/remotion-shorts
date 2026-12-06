@@ -8,7 +8,7 @@ import { rimLight } from "./look3d";
 
 const K = 1.2;   // canvas pixels per design unit (600 x 1000 design canvas)
 // faces measured luma 0.72 on screen at 0.2 (reference 0.93): more self-light so the painted values survive the room light
-const EMI = 0.45;
+const EMI = 0.7;   // 0.45 gave 0.79
 // the grade pushes the plum ink to a vivid purple on screen (#210526 vs the reference #2f1d28): pre-mute dark pixels
 const INK_SAT = 0.4, INK_LUMA = 70;
 const muteInk = (g: CanvasRenderingContext2D, w: number, h: number) => {
