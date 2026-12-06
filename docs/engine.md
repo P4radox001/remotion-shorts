@@ -10,7 +10,8 @@ Build every new 3D story from these pieces instead of copying an old story. Fix 
 | `inserts3d.ts` | `calendar()` with `set(day, flip)`; `phone(draw)` + `messagesScreen()`; `sign(title, sub)`; `doc(title, lines, stamp)`; absence: `ghostify(obj, k)` (props go pale, outlines stay) and `wallMark(w, h)` (unfaded patch where something hung) |
 | `shots3d.ts` | `ShotState`; `topDown`, `peek` (through a doorway), `insert` (prop close-up), `lowAngle` |
 | `ink.ts`, `lensblur.ts` | world ink lines (`NOINK` layer for cards/effects), lens blur (`focus`, `cInf`), grain |
-| `toon.ts`, `life.ts` | character cards, expressions, gestures, idle/blink, springs |
+| `toon.ts`, `life.ts` | character cards, expressions, gestures, idle/blink, springs; character kit (opt-in Outfit fields): `hairStyle` (14, `HAIR_STYLES`), `top` (8, `TOPS`) + `topCol`, `glasses`, `beard`, `freckles`, `cheeks`, `browK` |
+| `people.ts` | `person(seed, overrides?)`: deterministic random character (skin, hair, clothes, extras, build); see `castsheet/PeopleSheet.tsx` |
 
 Examples: `preview/KitDemo3D.tsx` uses every piece; `preview/MotionDemo3D.tsx` is a full story.
 
