@@ -89,6 +89,8 @@ export const townsfolk = (v = 0): Outfit => {
 export class Pen {
   g: CanvasRenderingContext2D;
   ol = 12;
+  /** glossy sheen strength (0 = matte, as before; ~0.6 = shiny like a lit 3D body). Global so every card picks it up. */
+  static gloss = 0;
   /** [angle, cx, cy] rotation about (cx, cy), optional post-translation [.., dx, dy] */
   rot: number[] | null = null;
   constructor(g: CanvasRenderingContext2D) { this.g = g; }
@@ -146,6 +148,28 @@ export class Pen {
     const gr = g.createRadialGradient(gx, gy, 0, gx, gy, r1 * R);
     gr.addColorStop(0, base); gr.addColorStop(r0 / r1, base); gr.addColorStop(1, shadow);
     this.path(pts, true); g.fillStyle = gr; g.fill();
+    this.sheen(pts, light, R, 1.5);   // heads, hair, hats: pale fills need a stronger spot to read
+  }
+  /** specular sheen inside a shape: a bright hot spot plus a soft halo, offset toward the light and a little up
+   *  (what makes a lit 3D body read as glossy). Off while Pen.gloss = 0. */
+  sheen(pts: P2[], light: number, R: number, k = 1) {
+    const s = Pen.gloss * k; if (s <= 0) return;
+    const g = this.g, n = pts.length;
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts) { cx += x / n; cy += y / n; }
+    const [hx, hy] = this.P(cx + Math.cos(light) * 0.34 * R, cy + Math.sin(light) * 0.34 * R - 0.05 * R);
+    this.clip(pts, () => {
+      // round falloff away from the spot (multiply), so the hot spot still reads on pale skin that is already near white
+      const v = Math.round(255 * (1 - 0.2 * Math.min(1, s))), fall = g.createRadialGradient(hx, hy, 0, hx, hy, 1.5 * R);
+      fall.addColorStop(0, "#ffffff"); fall.addColorStop(0.3, "#ffffff"); fall.addColorStop(1, `rgb(${v},${v},${v})`);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = fall; g.fillRect(hx - 2 * R, hy - 2 * R, 4 * R, 4 * R); g.globalCompositeOperation = "source-over";
+      const halo = g.createRadialGradient(hx, hy, 0, hx, hy, 0.62 * R);
+      halo.addColorStop(0, `rgba(255,255,255,${0.32 * s})`); halo.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = halo; g.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+      const hot = g.createRadialGradient(hx, hy, 0, hx, hy, 0.2 * R);
+      hot.addColorStop(0, `rgba(255,255,255,${0.9 * s})`); hot.addColorStop(0.55, `rgba(255,255,255,${0.55 * s})`); hot.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = hot; g.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+    });
   }
   /** broad gradient across a shape along the light: lit edge = base, far edge = shadow (torsos, coats) */
   gradFill(pts: P2[], base: string, shadow: string, light: number, flat = 0.22) {
@@ -157,6 +181,7 @@ export class Pen {
     const gr = g.createLinearGradient(ax, ay, bx, by);
     gr.addColorStop(0, base); gr.addColorStop(flat, base); gr.addColorStop(1, shadow);
     this.path(pts, true); g.fillStyle = gr; g.fill();
+    this.sheen(pts, light, 0.5 * (hi - lo), 0.8);
   }
   /** thick-thin ink ring: w(θ) = w0 (1 + k cos(θ − thick)), θ from the contour centroid (canvas angles) */
   inkRing(pts: P2[], w0: number, thick: number, k = 0.45, col = INK) {

@@ -43,7 +43,9 @@ const VIEW: Ctl[] = [
   ["lightAz", "ทิศแสง ซ้าย-ขวา (3D)", "range", [-180, 180, 5]],
   ["lightEl", "ความสูงแสง (3D)", "range", [5, 85, 1]],
   ["expr", "สีหน้า", "select", EXPRS],
-  ["facing", "หันหน้า", "range", [-1, 1, 0.05]],
+  ["facing", "หันตัว", "range", [-1, 1, 0.05]],
+  ["headFacing", "หันหัว", "range", [-1, 1, 0.05]],
+  ["gloss", "ความวาว (เงาสะท้อน)", "range", [0, 1, 0.05]],
   ["light", "ทิศแสง (2D, องศา)", "range", [-180, 180, 5]],
   ["rim", "ขอบแสงอุ่น", "check"],
   ["bg", "สีพื้นหลัง", "color"],
@@ -116,7 +118,8 @@ const read = (): Outfit => {
 const draw = () => {
   for (const [k, , kind] of [...CTLS, ...VIEW]) if (kind === "range") $(k + "_v").textContent = $(k).value;
   const o = read(), light = (Number($("light").value) * Math.PI) / 180, bg = $("bg").value, rim = $("rim").checked;
-  const opts = { mode: "stand" as const, expr: $("expr").value as Expr, seed, light, facing: Number($("facing").value) };
+  const opts = { mode: "stand" as const, expr: $("expr").value as Expr, seed, light, facing: Number($("facing").value), headFacing: Number($("headFacing").value), turnDepth: 1 };
+  Pen.gloss = Number($("gloss").value);
   const is3 = $("mode3d").checked;
   ($("gl") as unknown as HTMLElement).style.display = is3 ? "" : "none";
   for (const id of ["front", "sideV"]) ($(id) as unknown as HTMLElement).style.display = is3 ? "none" : "";
@@ -136,7 +139,7 @@ const draw = () => {
   for (const k of BASEKEYS) { const a = (o as Record<string, unknown>)[k], b = p0[k]; if (!same(a, b) && !(a === false && b === undefined)) diff[k] = a; }
   const b0 = (p0.body ?? {}) as Record<string, number>, b1 = o.body as Record<string, number>;
   for (const k of ["torso", "legs", "egg"]) if (!same(b1[k], b0[k] ?? -9)) diff["body." + k] = b1[k];
-  $("out").value = `seed ${seed}\n` + JSON.stringify(diff, null, 1) + `\nview: ${JSON.stringify({ expr: opts.expr, facing: opts.facing, light: $("light").value })}`;
+  $("out").value = `seed ${seed}\n` + JSON.stringify(diff, null, 1) + `\nview: ${JSON.stringify({ expr: opts.expr, facing: opts.facing, headFacing: opts.headFacing, gloss: Pen.gloss, light: $("light").value })}`;
 };
 
 const render3d = make3D($("gl") as unknown as HTMLCanvasElement);
@@ -150,6 +153,6 @@ $("rand").addEventListener("click", () => load(Math.floor(Math.random() * 9999))
 $("seed").addEventListener("change", () => load(Number($("seed").value)));
 $("copy").addEventListener("click", () => { $("out").select(); navigator.clipboard?.writeText($("out").value); });
 document.querySelectorAll("#side input:not(#seed), #side select").forEach((e) => e.addEventListener("input", draw));
-$("expr").value = "smile"; $("facing").value = "0"; $("light").value = "-135"; $("rim").checked = false; $("bg").value = "#ffffff";
+$("expr").value = "smile"; $("facing").value = "0"; $("headFacing").value = "0"; $("gloss").value = "0.6"; $("light").value = "-135"; $("rim").checked = false; $("bg").value = "#ffffff";
 $("mode3d").checked = true; $("mood").value = "white"; $("orbit").value = "15"; $("camH").value = "1.2"; $("dist").value = "3.6"; $("lightAz").value = "-40"; $("lightEl").value = "45";
 load(6);
