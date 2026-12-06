@@ -307,7 +307,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
     st = { cam: [cx, 1.3, 6.6 - 0.6 * p], look: [cx, 1.25, 0], cInf: 3.5 };
-    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.8, 0.45 - 0.2 * (t - 5.34)], look: [1.95, 3.1, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
+    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.75, 1.6 - 0.25 * (t - 5.34)], look: [1.95, 3.1, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
     room.lamp(1.15, -0.9, 1, t, 0.55, 0);
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
