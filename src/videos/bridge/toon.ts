@@ -42,7 +42,7 @@ export type Outfit = {
   /** leg width in u (default 5.8) */
   legW?: number;
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
-  faceStyle?: "dots"; matte?: boolean;
+  faceStyle?: "dots" | "waltz"; matte?: boolean;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -313,12 +313,12 @@ const eyeKind = (k: EyeK, lid: number): EyeK =>
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
 /** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
-const FS = { line: 1, dots: false };
+const FS = { line: 1, dots: false, waltz: false };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, g0 = Pen.gloss;
-  FS.line = o.faceStyle ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; if (o.matte) Pen.gloss = 0;
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; Pen.gloss = g0; }
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, g0 = Pen.gloss;
+  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; if (o.matte) Pen.gloss = 0;
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; Pen.gloss = g0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
@@ -326,6 +326,9 @@ const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number,
   if (FS.dots && (kind === "lid" || kind === "slit")) {                                                       // sleepy: two short lines
     p.stroke([[x - 7 * u, ey - 2 * u], [x + 7 * u, ey - 2.5 * u]], lw); p.stroke([[x - 5.5 * u, ey + 1.5 * u], [x + 5.5 * u, ey + 1.2 * u]], lw); return;
   }
+  // waltz: open solid oval eyes for the calm faces (their neutral is wide awake, never a half lid)
+  if (FS.waltz && (kind === "dot" || kind === "small" || kind === "lid")) { p.ell(lx, ey, 4.2 * u, 5.8 * u, INK, 0); return; }
+  if (FS.waltz && kind === "slit") { p.ell(lx, ey + 0.5 * u, 4.2 * u, 3.6 * u, INK, 0); return; }
   switch (kind) {
     case "dot": p.ell(lx, ey, 3.8 * u, 5.5 * u, INK, 0); break;
     case "small": p.ell(lx, ey, 3 * u, 4.4 * u, INK, 0); break;
@@ -356,7 +359,7 @@ const dmouth = (p: Pen, mx: number, y: number, rx: number, ry: number, u: number
 
 const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) => {
   const mw = 4 * u * FS.line;
-  if (FS.dots && kind === "dash") { p.ell(mx, my, 2.6 * u, 1.8 * u, INK, 0); return; }   // tiny closed mouth
+  if ((FS.dots || FS.waltz) && kind === "dash") { p.ell(mx, my, 2.8 * u, 1.9 * u, INK, 0); return; }   // tiny closed mouth
   switch (kind) {
     case "dash": p.stroke([[mx - 5.5 * u * k, my], [mx + 5.5 * u * k, my - 0.8 * u]], mw); break;
     case "frown": p.arc(mx, my + 3 * u, 6.5 * u * k, 3.5 * u, 200, 340, mw); break;
