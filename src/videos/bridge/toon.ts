@@ -39,6 +39,8 @@ export type Outfit = {
   hairLines?: boolean; pattern?: "dots" | "stripes"; patternCol?: string;
   /** wrap skirt (sarong) from the waist, worn under the top */
   skirt?: string;
+  /** leg width in u (default 5.8) */
+  legW?: number;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -432,7 +434,7 @@ const hatBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: nu
 };
 
 const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, seed: number, facing: number, side: boolean, lag = 0) => {
-  const W = 2 * H.a, HH = 2 * H.b, u = W / 100, crown = hc - H.b, ow = 0.85 * 5 * u;
+  const W = 2 * H.a, HH = 2 * H.b, u = W / 100, crown = hc - H.b, ow = 0.85 * 5 * u * Math.min(1, o.inkK ?? 1);
   const a = H.rot + rad(4 * (rnd(seed, 20) - 0.5) + lag); // tilt with the head, +-2 deg extra, + lag (secondary motion)
   const R = (pts: P2[]) => rotPts(pts, a, cx, hc);
   const sag = (yb: number, wb: number): P2[] => {
@@ -564,7 +566,7 @@ const hairBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: n
 };
 /** hair on the head (replaces the classic hair cap) */
 const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, facing: number, side: boolean) => {
-  const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, W = 2 * a, HH = 2 * b, u = W / 100, crown = hc - b, ow = 0.85 * 5 * u;
+  const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, W = 2 * a, HH = 2 * b, u = W / 100, crown = hc - b, ow = 0.85 * 5 * u * Math.min(1, o.inkK ?? 1);
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
@@ -626,7 +628,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   if (o.hairLines && !side && st !== "buzz" && st !== "bald" && st !== "afro" && st !== "curly") {   // comb lines fanning from the crown
     const c = cap(0.3); if (c.length < 3) return;
     const lc = mix(col, "#ffffff", 0.42);   // thin light strands, many, fanning from the top
-    p.clip(c, () => { for (let i = -4; i <= 4; i++) { const k = i / 4.4; p.stroke(R([[cx + k * 0.12 * a, crown - 0.02 * HH], [cx + k * 0.75 * a, crown + 0.16 * HH], [cx + k * 1.0 * a, crown + 0.4 * HH]]), 1.1 * u, lc); } });
+    p.clip(c, () => { for (const k of [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75]) p.stroke(R([[cx + k * 0.5 * a, crown + 0.03 * HH], [cx + k * 0.72 * a, crown + 0.18 * HH], [cx + k * 0.82 * a, crown + 0.42 * HH]]), 1.0 * u, lc); });   // near-parallel strands
   }
 };
 /** beard, freckles, rosy cheeks (drawn clipped to the head, before its ink ring) */
@@ -886,7 +888,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const chin = torsoBot - Bd.torso * HH, hc = chin - H.b, crown = hc - H.b, hipY = torsoBot - 0.12 * HH;
   const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
   const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), [footCol, footW, footK] = footOf(o, u);
-  const legW = 5.8 * u, armW = (o.armW ?? 5.2) * u;
+  const legW = (o.legW ?? 5.8) * u, armW = (o.armW ?? 5.2) * u;
   // ---- legs + feet (not rotated) ----
   p.rot = null;
   if (mode === "sit") {
