@@ -14,6 +14,13 @@ import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxSta
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease, exprTrack } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
+import { GradeEffect, GradeParams } from "../bridge/grade";
+// room grade: lifted, coloured blacks (no pure black), brighter mids, a little more colour, violet in the shadows,
+// warm highlights and a soft vignette
+const GRADE_ROOM: GradeParams = {
+  ky: [0.035, 0.13, 0.31, 0.6, 0.84, 0.95, 1], sat: [1.05, 1.15, 1.05],
+  tintS: [0.02, 0.006], tintM: [0, 0], tintH: [-0.012, 0.008], vig: [0.18, 0.42],
+};
 import { SU } from "../bridge/cast";
 import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
@@ -67,7 +74,19 @@ const dotTex = () => canvasTex(64, 64, (g) => {
 // ---------------- the room ----------------
 const DOWN = new THREE.Vector3(0, -1, 0);
 const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 9;
-const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
+// two-tone world shading: where the lamps do not reach, a flat light blue-violet fill replaces the grey hemisphere
+// term (the warm lamps still paint the lit side), so shadows read as colour, not as dirt
+const SHADE_FILL = { value: new THREE.Vector3(0.46, 0.43, 0.7) };
+const lam = (o: THREE.MeshLambertMaterialParameters) => {
+  const m = new THREE.MeshLambertMaterial(o);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uShadeFill = SHADE_FILL;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uShadeFill;")
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse = diffuseColor.rgb * uShadeFill;");
+  };
+  m.customProgramCacheKey = () => "roomTone1";
+  return m;
+};
 const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
   b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; b.receiveShadow = true; parent.add(b);
@@ -283,7 +302,7 @@ class Room {
     for (let i = 0; i < nr.count; i++) { const n = new THREE.Vector3(0, 0.55 + 0.9 * (uv.getY(i) - 0.45), 0.8).normalize(); nr.setXYZ(i, n.x, n.y, n.z); }
     this.heroCv = document.createElement("canvas"); this.heroCv.width = 600 * CARD_K; this.heroCv.height = 1000 * CARD_K;
     this.heroTex = new THREE.CanvasTexture(this.heroCv); this.heroTex.colorSpace = THREE.SRGBColorSpace; this.heroTex.anisotropy = 8;
-    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.17, 0.17, 0.17), alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.hero = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.17, 0.17, 0.17), alphaTest: 0.5, side: THREE.DoubleSide }));
     this.hero.layers.set(NOINK); R.add(this.hero);
     // cast shadow: the figure's own silhouette (card alpha) laid flat on the floor from the soles, pointing away from
     // the lamp and stretched by its height (a shadow-mapped card is edge-on to an overhead light, so it casts a sliver)
@@ -451,6 +470,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
     lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
     bloom: makeBloom(),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
+    grade: new GradeEffect(GRADE_ROOM, 1),
     grain: new GrainEffect({ amount: 0.014, cellPx: 1.5 }),
   }), [camera, scene]);
   useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
@@ -461,6 +481,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
       <primitive object={fx.lens.main} dispose={null} />
       <primitive object={fx.bloom} dispose={null} />
       <primitive object={fx.tone} dispose={null} />
+      <primitive object={fx.grade} dispose={null} />
       <primitive object={fx.grain} dispose={null} />
     </EffectComposer>
   ), [fx]);
