@@ -14,6 +14,7 @@ import { MotionDemo3D, MOTION3D_FRAMES } from "./videos/preview/MotionDemo3D";
 import { KitDemo3D, KIT3D_FRAMES } from "./videos/preview/KitDemo3D";
 import { PeopleSheet, PEOPLE_W, PEOPLE_H, PEOPLE_FRAMES } from "./videos/castsheet/PeopleSheet";
 import { PlantStory, PLANT_FRAMES } from "./videos/stories/PlantStory";
+import { CastReel, REEL_FRAMES } from "./videos/castsheet/CastReel";
 
 export const Root: React.FC = () => (
   <>
@@ -31,5 +32,6 @@ export const Root: React.FC = () => (
     <Composition id="KitDemo3D" component={KitDemo3D} durationInFrames={KIT3D_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="PeopleSheet" component={PeopleSheet} durationInFrames={PEOPLE_FRAMES} fps={30} width={PEOPLE_W} height={PEOPLE_H} />
     <Composition id="PlantStory" component={PlantStory} durationInFrames={PLANT_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="CastReel" component={CastReel} durationInFrames={REEL_FRAMES} fps={30} width={1080} height={1920} />
   </>
 );
