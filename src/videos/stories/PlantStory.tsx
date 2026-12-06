@@ -134,7 +134,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   const walk = (c: Card3D, who: Outfit, x0: number, x1: number, z: number, t0: number, t1: number, seed: number, expr: Expr, swaps: number[] = [], over?: (p: Pen) => void) => {
     const k = clamp01((t - t0) / (t1 - t0)), x = x0 + (x1 - x0) * k, dist = Math.abs(x - x0), CYCLE = 2 * 370 * 0.7 * SU;
     c.place(x, z, cam, 0, x1 < x0);
-    c.draw((p) => { bodySide(p, who, { mode: k < 1 ? "march" : "stand", phase: (dist / CYCLE) % 1, stride: 0.7, stomp: 0.6, expr, blink: blinkAt(f, seed, swaps), seed }); over?.(p); }, x1 < x0 ? 1 : -1);
+    c.draw((p) => { bodySide(p, who, { mode: k < 1 ? "march" : "stand", phase: (dist / CYCLE) % 1, stride: 0.7, stomp: 1.0, expr, blink: blinkAt(f, seed, swaps), seed }); over?.(p); }, x1 < x0 ? 1 : -1);
   };
   for (const c of [o.ana, o.ben, o.kit, o.cleaner]) c.group.visible = false;
   o.chairs.visible = s < 4;                                            // pushed in for the night
@@ -163,7 +163,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
         fxNote(p, i % 2); g.restore();
       }
     };
-    walk(o.kit, KIT, -3.4, -0.6, -1.85, 6.2, 9.0, 5, ACT.kit2.at(tn), ACT.kit2.swaps, notes);
+    walk(o.kit, KIT, -3.3, 1.3, -0.1, 6.2, 9.0, 5, ACT.kit2.at(tn), ACT.kit2.swaps, notes);
     sit(o.ana, ANA, -1.3, 4, ACT.ana2.at(tn), {}, ACT.ana2.swaps);
     return { st: { cam: [0.9, 1.35, 3.6 - 0.15 * (t - 6.2)], look: [-2.0, 0.95, -2.1], cInf: 5 }, mood: ["lonely", "lonely", 0] };
   }
@@ -174,10 +174,13 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   if (s === 4) {                                                       // night: the cleaner comes in
     o.wilt(1);
     const puff = (p: Pen) => { const u = (t - 12.6) / 0.6; if (u <= 0 || u >= 1) return; p.g.save(); p.g.translate(150, 790); fxPuff(p, u); p.g.restore(); };
-    walk(o.cleaner, CLEANER, DOOR_X, -1.7, -2.0, 12.6, 15.2, 6, ACT.cln4.at(tn), ACT.cln4.swaps, puff);
-    o.cleaner.group.position.z = -2.0 - 1.3 * (1 - clamp01((t - 12.6) / 0.9));   // steps out of the doorway first
-    const k4 = 0.06 * ease(clamp01((t - 12.4) / 2.8)), c4: [number, number, number] = [-1.3 + 2.3 * k4, 1.25 - 0.1 * k4, 2.4 - 5.0 * k4];
-    return { st: { cam: c4, look: [1.0, 1.15, -2.6], cInf: 5 }, mood: ["eerie", "eerie", 0] };
+    const kx = clamp01((t - 12.6) / 2.6), kz = clamp01((t - 12.6) / 0.9);
+    const cx = DOOR_X + (-1.55 - DOOR_X) * kx, cz = -3.3 + 1.3 * kz, dist = Math.abs(cx - DOOR_X) + 1.3 * kz, CYC = 2 * 370 * 0.7 * SU;
+    const walking = kx < 1, idc = idle(t, 6);
+    o.cleaner.place(cx, cz, cam);
+    o.cleaner.draw((p) => { bodyFront(p, CLEANER, { mode: walking ? "march" : "stand", phase: (dist / CYC) % 1, lift: 45, expr: ACT.cln4.at(tn), blink: blinkAt(f, 6, ACT.cln4.swaps), seed: 6, facing: 0.35, tilt: walking ? 0 : idc.tilt, headTilt: idc.headTilt }); puff(p); }, 1);
+    const k4 = 0.06 * ease(clamp01((t - 12.4) / 2.8)), c4: [number, number, number] = [-3.15 + 0.4 * k4, 1.05, -1.2 - 0.2 * k4];
+    return { st: { cam: c4, look: [cx, 1.0, cz], cInf: 5 }, mood: ["eerie", "eerie", 0] };
   }
   // watering; on "For eleven years" the room fades to a pale drawing and only the plant and the cleaner keep their colour
   const pour = spring((t - 15.5) / 0.4), years = clamp01((t - YEARS) / 0.6);
