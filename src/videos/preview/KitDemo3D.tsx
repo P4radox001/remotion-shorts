@@ -38,7 +38,7 @@ class Office {
     const hall = lam({ color: "#d9c79a" }); box(R, hall, dl - 1, dr + 1, 0, 3.2, -6, -5.9); box(R, lam({ color: "#5a4a3a" }), dl - 1, dr + 1, 0, 0.01, -6, z0);   // corridor behind the door
     closeRoom(R, trimM, WALL_Z);
     // desk + chair
-    const deskM = lam({ color: "#c9b48e" }); box(R, deskM, -1.1, 0.5, 0.72, 0.77, -1.2, -0.4);
+    const deskM = lam({ color: "#9c8a68" }); box(R, deskM, -1.1, 0.5, 0.72, 0.77, -1.2, -0.4);
     for (const [x, z] of [[-1.05, -1.15], [0.45, -1.15], [-1.05, -0.45], [0.45, -0.45]]) box(R, deskM, x - 0.03, x + 0.03, 0, 0.72, z - 0.03, z + 0.03);
     const chM = lam({ color: "#3d5f9a" }); box(this.chair, chM, -0.25, 0.25, 0.42, 0.48, -0.25, 0.25); box(this.chair, chM, -0.25, 0.25, 0.48, 1.0, 0.2, 0.26); box(this.chair, lam({ color: "#2a2a30" }), -0.03, 0.03, 0, 0.42, -0.03, 0.03);
     this.chair.position.set(-0.3, 0, 0.05); R.add(this.chair);
@@ -81,10 +81,10 @@ const animate = (o: Office, s: number, ts: number): { st: ShotState; mood: MoodN
   switch (s) {
     case 0: return { st: { cam: [-0.4, 1.35, 6.6 - 0.2 * ts], look: [-0.4, 1.3, -1], cInf: 3 }, mood: "normal" };
     case 1: return { st: { cam: [-0.4, 1.35, 6.4 - 0.2 * ts], look: [-0.4, 1.3, -1], cInf: 3 }, mood: "lonely" };
-    case 2: return { st: insert([0.75, 1.85, WALL_Z + 0.06], 0.75, [0.1, -0.15, 1], ts, 9, 0.02), mood: "lonely" };
-    case 3: return { st: topDown([-0.3, 0.77, -0.8], 1.3 - 0.1 * ts, 0.4, 5), mood: "eerie" };
+    case 2: return { st: insert([0.75, 1.8, WALL_Z + 0.06], 1.25, [0.1, -0.15, 1], ts, 9, 0.02), mood: "lonely" };
+    case 3: return { st: topDown([-0.3, 0.77, -0.78], 0.55 - 0.05 * ts, 0.4, 5), mood: "eerie" };
     case 4: return { st: peek([DOOR_X, 1.5, WALL_Z - 0.1], [-0.3, 1.0, -0.4], 1.6 + 0.1 * ts, 6), mood: "eerie" };
-    default: return { st: insert([-2.3, 1.2, WALL_Z + 0.2], 1.0, [0.15, 0.05, 1], ts, 9), mood: "normal" };
+    default: return { st: insert([-2.25, 1.15, WALL_Z + 0.2], 1.6, [0.2, 0.08, 1], ts, 9), mood: "normal" };
   }
 };
 
