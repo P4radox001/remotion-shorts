@@ -506,7 +506,7 @@ const hairBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: n
     return R([...top, ...r, [bx + wk * a * 0.6, hc + down * b + 6 * u], [bx - wk * a * 0.6, hc + down * b + 6 * u], ...l]);   // l runs bottom -> top
   };
   if (st === "bob") fill(hood(1.12, 0.62));
-  else if (st === "long") fill(hood(1.1, 1.75, 0.6));
+  else if (st === "long") fill(hood(1.08, 1.3, 0.6));
   else if (st === "wavy") fill(hood(1.12, 0.9, 1));
   else if (st === "afro") {
     const ds: [number, number, number][] = [];
@@ -528,14 +528,14 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + cutK * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);
+    const cut = crown + (side ? Math.min(cutK, 0.34) : cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
   /** close the cap with an edge from its last point back to its first; dy(t) shapes it (t 0 -> 1) */
   const edge = (arc: P2[], dy: (t: number) => number, n = 10): P2[] => {
     const [x0, y0] = arc[arc.length - 1], [x1, y1] = arc[0], out = [...arc];
-    for (let i = 1; i < n; i++) { const t = i / n; out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + dy(t)]); }
+    for (let i = 1; i < n; i++) { const t = i / n; out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + (side ? Math.min(dy(t), 4 * u) : dy(t))]); }
     return out;
   };
   const fill = (pts: P2[], c = col, w = ow) => { if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35); p.poly(pts, null, w); };
@@ -589,7 +589,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
 const faceSkin = (p: Pen, o: Outfit, cx: number, hc: number, H: Blob, facing: number, side: boolean) => {
   const u = (2 * H.a) / 100, fx = side ? cx + 22 * u : cx + 7 * u * facing;
   if (o.cheeks) { p.g.save(); p.g.globalAlpha = 0.35; for (const sd of side ? [1] : [-1, 1]) p.ell(fx + sd * 19 * u, hc + 11 * u, 8 * u, 4.5 * u, "#f08a8a", 0); p.g.restore(); }
-  if (o.freckles) for (const sd of side ? [1] : [-1, 1]) for (let j = 0; j < 3; j++) p.dot(fx + sd * (15 + 4.5 * j) * u, hc + (8 + (j % 2) * 3) * u, 1.5 * u, "#b8735a");
+  if (o.freckles) for (const sd of side ? [1] : [-1, 1]) for (let j = 0; j < 3; j++) p.dot(fx + sd * (14 + 5 * j) * u, hc + (8 + (j % 2) * 3) * u, 2.3 * u, "#8a4a32");
   if (o.beard) {
     const by = hc + 0.78 * H.b;
     p.ell(side ? cx + 0.3 * H.a : fx, by, (side ? 0.62 : 0.86) * H.a, 0.52 * H.b, o.beard, 0);
