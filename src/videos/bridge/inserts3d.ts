@@ -100,7 +100,10 @@ export const ghostify = (obj: THREE.Object3D, k: number) => {
     if (!m || !(m as { isMeshLambertMaterial?: boolean }).isMeshLambertMaterial) return;
     const ud = o.userData as { ghost?: { m: THREE.MeshLambertMaterial; c: THREE.Color; map: THREE.Texture | null } };
     if (!ud.ghost) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; (o as THREE.Mesh).material = c; ud.ghost = { m: c, c: m.color.clone(), map: m.map }; }
-    const g = ud.ghost; g.m.color.copy(g.c).lerp(PALE, k); g.m.emissive.copy(PALE).multiplyScalar(0.55 * k); g.m.map = k > 0.6 ? null : g.map; g.m.needsUpdate = true;
+    const g = ud.ghost; g.m.color.copy(g.c).lerp(PALE, k); g.m.emissive.copy(PALE).multiplyScalar(0.55 * k);
+    // the map is only taken away while ghosted (and given back after), so props that swap their own map keep working
+    if (k > 0.6 && g.m.map) { g.map = g.m.map; g.m.map = null; g.m.needsUpdate = true; }
+    else if (k <= 0.6 && !g.m.map && g.map) { g.m.map = g.map; g.m.needsUpdate = true; }
   });
 };
 /** the clean, unfaded patch left on a wall where a picture / clock hung (lighter than the wall around it) */

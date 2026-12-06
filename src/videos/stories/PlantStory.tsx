@@ -39,9 +39,9 @@ const ANA: Outfit = person(4), BEN: Outfit = person(9), KIT: Outfit = person(5),
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 class Office {
-  root = new THREE.Group(); set = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();
+  root = new THREE.Group(); set = new THREE.Group(); chairs = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();
   hemi = new THREE.HemisphereLight("#b8c8ea", "#5a4a44", 1.7); spot = new THREE.SpotLight("#ffd9a0", 80, 14, 0.8, 0.5, 2);
-  hall = new THREE.PointLight("#ffc98a", 6, 6, 2);
+  hall = new THREE.PointLight("#ffc98a", 6, 8, 2);
   cal = calendar(0.42, 2, 0); ph = phone(messagesScreen("Team chat", [["Ana", "lunch at 12?"], ["Ben", "meeting moved to 3"], ["Kit", "who took my mug?"], ["Ana", "lol"]]));
   ana = new Card3D(); ben = new Card3D(); kit = new Card3D(); cleaner = new Card3D();
   leaves: { m: THREE.MeshLambertMaterial; c: THREE.Color }[] = [];
@@ -53,21 +53,21 @@ class Office {
     box(S, wallM, -8, dl, 0, 9, z0, WALL_Z); box(S, wallM, dr, 8, 0, 9, z0, WALL_Z); box(S, wallM, dl, dr, DOOR_H, 9, z0, WALL_Z);
     box(S, woodM, -8, dl - 0.12, 0, 1.0, WALL_Z, wz); box(S, woodM, dr + 0.12, 8, 0, 1.0, WALL_Z, wz);
     box(S, trimM, dl - 0.12, dl, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dr, dr + 0.12, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dl - 0.12, dr + 0.12, DOOR_H, DOOR_H + 0.12, z0, WALL_Z + 0.08);
-    box(S, lam({ color: "#e0cc9a" }), dl - 1, dr + 1, 0, 3.2, -6, -5.9); box(S, lam({ color: "#5a4a3a" }), dl - 1, dr + 1, 0, 0.01, -6, z0);
+    box(S, lam({ color: "#e0cc9a", emissive: new THREE.Color("#4a3418") }), dl - 1, dr + 1, 0, 3.2, -6, -5.9); box(S, lam({ color: "#5a4a3a" }), dl - 1, dr + 1, 0, 0.01, -6, z0);
     closeRoom(S, trimM, WALL_Z);
     // two desks with chairs, a mug, the phone, a sign by the door, the calendar
     const deskM = lam({ color: "#a8946e" }), chM = lam({ color: "#3d5f9a" });
-    for (const dx of [-1.5, 0.5]) {
+    for (const dx of [-1.3, 0.2]) {
       box(S, deskM, dx - 0.7, dx + 0.7, 0.72, 0.77, -1.15, -0.5); box(S, deskM, dx - 0.68, dx + 0.68, 0.1, 0.72, -1.13, -1.1);   // top + modesty panel
       for (const sx of [-0.65, 0.65]) box(S, deskM, dx + sx - 0.03, dx + sx + 0.03, 0, 0.72, -0.56, -0.5);
-      box(S, chM, dx - 0.24, dx + 0.24, 0.95, 1.35, -1.75, -1.69);
+      box(this.chairs, chM, dx - 0.24, dx + 0.24, 0.42, 0.48, -1.7, -1.22); box(this.chairs, chM, dx - 0.24, dx + 0.24, 0.48, 1.0, -1.76, -1.7); box(this.chairs, lam({ color: "#2a2a30" }), dx - 0.03, dx + 0.03, 0, 0.42, -1.5, -1.44);
     }
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 16), lam({ color: "#e0e6ea" })); mug.position.set(0.8, 0.82, -0.7); S.add(mug);
-    this.ph.group.rotation.x = -Math.PI / 2; this.ph.group.rotation.z = 0.25; this.ph.group.position.set(-1.35, 0.775, -0.78); S.add(this.ph.group);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 16), lam({ color: "#e0e6ea" })); mug.position.set(0.5, 0.82, -0.7); S.add(mug, this.chairs);
+    this.ph.group.rotation.x = -Math.PI / 2; this.ph.group.rotation.z = 0.25; this.ph.group.position.set(-1.15, 0.775, -0.78); S.add(this.ph.group);
     this.cal.group.position.set(0.95, 1.85, wz); S.add(this.cal.group);
     const sg = sign("OFFICE 3", "", 0.4); sg.position.set(dr + 0.45, 1.75, wz + 0.01); S.add(sg);
     // the plant (its own group: it wilts and recovers, and stays in colour when the room is ghostified)
-    plant(this.plantG, 0, 0, 1.7); this.plantG.position.set(-2.75, 0, -2.35);
+    plant(this.plantG, 0, 0, 1.7); this.plantG.position.set(-2.35, 0, -2.4);
     this.plantG.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial; if (m?.color && m.color.g > m.color.r * 1.15) this.leaves.push({ m, c: m.color.clone() }); });
     // light
     this.spot.position.set(-0.6, 3.3, -0.9); this.spot.target.position.set(-0.9, 0.4, -1.3); this.spot.castShadow = true; this.spot.shadow.mapSize.set(2048, 2048); this.spot.shadow.bias = -0.0004;
@@ -104,7 +104,7 @@ const can = (g: CanvasRenderingContext2D, x: number, y: number, pour: number, t:
 const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3): { st: ShotState; mood: [MoodName, MoodName, number] } => {
   const sit = (c: Card3D, who: Outfit, x: number, seed: number, expr: Expr, extra: Partial<Parameters<typeof bodyFront>[2]> = {}) => {
     const id = idle(t, seed);
-    c.place(x, -1.45, cam);
+    c.place(x, -1.45, cam, 0.35);                                   // on the chair seat
     c.draw((p) => bodyFront(p, who, { mode: "sit", expr, blink: blinkAt(f, seed), seed, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, look: id.look, facing: 0.1, ...extra }), 1);
   };
   const walk = (c: Card3D, who: Outfit, x0: number, x1: number, z: number, t0: number, t1: number, seed: number, expr: Expr) => {
@@ -113,14 +113,15 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
     c.draw((p) => bodySide(p, who, { mode: k < 1 ? "march" : "stand", phase: (dist / CYCLE) % 1, stride: 0.7, stomp: 0.6, expr, blink: blinkAt(f, seed), seed }), x1 < x0 ? 1 : -1);
   };
   for (const c of [o.ana, o.ben, o.kit, o.cleaner]) c.group.visible = false;
+  o.chairs.visible = s < 4;                                            // pushed in for the night
   ghostify(o.set, 0);
   if (s === 0) {                                                       // wide: a normal office, the plant in the corner
     o.wilt(0); o.cal.set(3, 0);
-    sit(o.ana, ANA, -1.5, 4, t > 1.1 ? "smile" : "neutral"); sit(o.ben, BEN, 0.5, 9, "neutral", { hands: gesture("chin", 1, t) });
-    const id = idle(t, 5); o.kit.place(1.25, -2.1, cam);
+    sit(o.ana, ANA, -1.3, 4, t > 1.1 ? "smile" : "neutral"); sit(o.ben, BEN, 0.2, 9, "neutral", { hands: gesture("chin", 1, t) });
+    const id = idle(t, 5); o.kit.place(0.95, -2.25, cam);
     o.kit.draw((p) => bodyFront(p, KIT, { mode: "stand", expr: "smile", blink: blinkAt(f, 5), seed: 5, facing: -0.4, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash }), 1);
     const p = ease(t / 3);
-    return { st: { cam: [-0.5, 1.45, 6.3 - 0.4 * p], look: [-0.7, 1.05, -1.2], cInf: 3 }, mood: ["normal", "normal", 0] };
+    return { st: { cam: [-0.75, 1.5, 7.4 - 0.4 * p], look: [-0.85, 1.1, -1.4], cInf: 3 }, mood: ["normal", "normal", 0] };
   }
   if (s === 1) {                                                       // the calendar keeps tearing: days pass
     const k = (t - 3.2) / 0.75, day = 3 + Math.max(0, Math.floor(k));
@@ -130,12 +131,12 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   if (s === 2) {                                                       // everyone walks past it
     o.wilt(0.65); o.cal.set(8, 0);
     walk(o.kit, KIT, -3.4, -0.6, -1.85, 6.2, 9.0, 5, t > 7.4 ? "whistle" : "neutral");
-    sit(o.ana, ANA, -1.5, 4, "neutral");
+    sit(o.ana, ANA, -1.3, 4, "neutral");
     return { st: { cam: [0.9, 1.35, 3.6 - 0.15 * (t - 6.2)], look: [-2.0, 0.95, -2.1], cInf: 5 }, mood: ["lonely", "lonely", 0] };
   }
   if (s === 3) {                                                       // the team chat: lunch, meetings, mugs... never the plant
     o.wilt(0.8);
-    return { st: topDown([-1.35, 0.775, -0.78], 0.62 - 0.06 * (t - 9.6), 0.3, 5), mood: ["lonely", "lonely", 0] };
+    return { st: topDown([-1.15, 0.775, -0.78], 0.62 - 0.06 * (t - 9.6), 0.3, 5), mood: ["lonely", "lonely", 0] };
   }
   if (s === 4) {                                                       // night: the cleaner comes in
     o.wilt(1);
@@ -147,13 +148,13 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   const pour = spring((t - 15.5) / 0.4), years = clamp01((t - YEARS) / 0.6);
   o.wilt(1 - ease(clamp01((t - 15.8) / 2.6))); ghostify(o.set, years);
   const id = idle(t, 6), hand = { x: -72, y: 0.3, front: true }, expr: Expr = t > YEARS + 0.3 ? "smile_closed" : "smile";
-  o.cleaner.place(-2.15, -1.95, cam);
+  o.cleaner.place(-1.92, -2.05, cam);
   o.cleaner.draw((p) => {
     bodyFront(p, CLEANER, { mode: "stand", expr, blink: expr === "smile_closed" ? 0 : blinkAt(f, 6), seed: 6, facing: -0.45, tilt: id.tilt - 3 * pour, headTilt: id.headTilt - 6, squash: id.squash, look: -0.6, hands: { L: hand } });
     const [hx, hy] = handPoint(CLEANER, hand, 6, -0.45);
     can(p.g, hx, hy + 6, pour, t);
   }, 1);
-  return { st: { cam: [-1.55, 1.05, 0.6 - 0.25 * ease((t - 15.2) / 6)], look: [-2.5, 0.85, -2.2], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
+  return { st: { cam: [-2.85, 1.3, -0.05 - 0.25 * ease((t - 15.2) / 6)], look: [-2.2, 1.05, -2.25], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
 };
 
 const makeBloom = () => {
@@ -185,7 +186,7 @@ const Inner: React.FC = () => {
   cam.position.set(...first.st.cam);
   const { st, mood } = animate(o, s, t, f, cam.position);
   applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 80 }, ...mood);
-  o.hall.intensity = s === 4 ? 9 : 4;
+  o.hall.intensity = s === 4 ? 22 : 4;
   cam.position.set(...st.cam); cam.lookAt(...st.look); cam.rotateZ(st.roll ?? 0); cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.set(...st.look).sub(cam.position).dot(fwd)); fx.lens.cInf = st.cInf; fx.grain.seed = f;
   return (<><primitive object={o.root} dispose={null} />{post}</>);
