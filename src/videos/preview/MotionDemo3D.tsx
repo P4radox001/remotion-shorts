@@ -14,6 +14,8 @@ import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxSta
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease, exprTrack } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
+import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
+import { rnd, canvasTex, plaster, woodPlanks, dotTex, lam, box, BOOKS, plant, closeRoom, rimLight } from "../bridge/look3d";
 import { SU } from "../bridge/cast";
 import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
@@ -29,29 +31,6 @@ const EXPR3D = exprTrack<Expr>([[0, "smile"], [0.83, "relief"], [1.53, "neutral"
   [4.6, "neutral"], [4.99, "grin"], [5.34, "smile"], [6.46, "smile_closed"], [7.5, "smile"], [8.05, "whistle"], [HIT, "shock"], [9.6, "dazed"]], FPS);
 
 // ---------------- painted textures ----------------
-const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
-const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-  return t;
-};
-const plaster = () => canvasTex(512, 512, (g) => {
-  g.fillStyle = "#6f93ad"; g.fillRect(0, 0, 512, 512);   // dusty blue: cool wall against the orange jacket and warm lamp
-  for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.03)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
-}, [3, 2]);
-const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
-  const h = 512 / rows;
-  for (let r = 0; r < rows; r++) {
-    const k = 0.85 + 0.3 * rnd(r * 7);
-    g.fillStyle = base; g.fillRect(0, r * h, 512, h);
-    g.fillStyle = `rgba(${k > 1 ? "255,230,200" : "30,15,10"},${Math.abs(k - 1) * 0.5})`; g.fillRect(0, r * h, 512, h);
-    for (let i = 0; i < 6; i++) { g.strokeStyle = "rgba(40,20,10,0.12)"; g.lineWidth = 2; g.beginPath(); const y = r * h + h * rnd(r * 13 + i); g.moveTo(0, y); g.bezierCurveTo(170, y + 4, 340, y - 4, 512, y + 2); g.stroke(); }
-    g.fillStyle = "#2a1810"; g.fillRect(0, r * h, 512, 3);
-    const off = 512 * rnd(r * 3); g.fillRect(off, r * h, 3, h);
-  }
-}, rep);
 const rugTop = () => canvasTex(1024, 1024, (g) => {
   for (let i = 5; i >= 0; i--) {
     g.fillStyle = i % 2 ? "#b8453a" : "#ecd09a"; g.beginPath(); g.arc(512, 512, 90 + 84 * i, 0, 7); g.fill();
@@ -59,42 +38,12 @@ const rugTop = () => canvasTex(1024, 1024, (g) => {
   }
   g.strokeStyle = "#241726"; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.stroke();
 });
-const dotTex = () => canvasTex(64, 64, (g) => {
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,240,200,1)"); r.addColorStop(1, "rgba(255,240,200,0)");
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-});
-
 // ---------------- the room ----------------
 const DOWN = new THREE.Vector3(0, -1, 0);
 const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 9;
-const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(o);
-const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
-  b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; b.receiveShadow = true; parent.add(b);
-  return b;
-};
 const CARD_K = 2;   // character canvas pixels per design unit
 
 // ---------------- set dressing: every wall and every depth layer carries something ----------------
-const BOOKS = ["#a8433a", "#3f6a8a", "#d6a84a", "#4f7a4a", "#7a4a8a", "#c8b89a", "#2e4a6a", "#b86a3a"];
-const plant = (R: THREE.Object3D, x: number, z: number, s: number) => {
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.38 * s, 20), lam({ color: "#a65a38" }));
-  pot.position.set(x, 0.19 * s, z); pot.castShadow = true; R.add(pot);
-  const leafM = lam({ color: "#3f6e3a" }), leafM2 = lam({ color: "#5c8a46" });
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.18 * s, 0.02 * s, 20), lam({ color: "#3a2618" }));
-  soil.position.set(x, 0.37 * s, z); R.add(soil);
-  // every leaf grows out of the soil: its base sits near the pot centre and it points up and out along its own axis
-  const Z = new THREE.Vector3(0, 0, 1);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + 0.3, el = 0.55 + 0.6 * rnd(i + 40), len = (0.38 + 0.18 * rnd(i + 41)) * s;
-    const dir = new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el));
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), i % 2 ? leafM : leafM2);
-    leaf.scale.set(0.11 * s, 0.025 * s, len / 2);
-    leaf.quaternion.setFromUnitVectors(Z, dir);
-    leaf.position.set(x + 0.04 * s * Math.sin(a), 0.37 * s, z + 0.04 * s * Math.cos(a)).addScaledVector(dir, len / 2);
-    leaf.castShadow = true; R.add(leaf);
-  }
-};
 const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
   const wz = WALL_Z + 0.05;
   // bookshelf, left of the hero's mark
@@ -186,6 +135,7 @@ const emote = (g: CanvasRenderingContext2D, expr: string, t: number, hx: number,
 class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
+  winLight = new THREE.PointLight("#ff9a5a", 6, 5, 2); tableLight = new THREE.PointLight("#ffc27a", 3, 2.5, 2); fg = new THREE.Group();
   hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
   glowMat: THREE.MeshBasicMaterial; doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); nextLight = new THREE.PointLight("#ffd29a", 7, 6, 2);
   /** the doorway flares at the reset: k = 0 normal, 1 full flash */
@@ -234,6 +184,11 @@ class Room {
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#7a2a26" }), lam({ map: rugTop() }), lam({ color: "#7a2a26" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
     dress(R, trimM);
+    closeRoom(R, trimM, WALL_Z);
+    // 4. practical lights: the dusk window throws warm-orange light into its corner, the table lamp lights its table
+    this.winLight.position.set(-5.0, 2.1, -2.4); this.tableLight.position.set(3.49, 1.1, -2.5); R.add(this.winLight, this.tableLight);
+    // 5. foreground framing for the close shots: a plant placed near the lens per shot (shown only in close-ups)
+    plant(this.fg, 0, 0, 1.6); this.fg.visible = false; R.add(this.fg);
     // light: cool fill + warm hanging lamp (spot with a shadow map that also sees the NOINK character card)
     R.add(new THREE.HemisphereLight("#b8c8ea", "#5a4a44", 1.7));
     this.spot = new THREE.SpotLight("#ffd9a0", 60, 14, 0.7, 0.5, 2);
@@ -283,7 +238,7 @@ class Room {
     for (let i = 0; i < nr.count; i++) { const n = new THREE.Vector3(0, 0.55 + 0.9 * (uv.getY(i) - 0.45), 0.8).normalize(); nr.setXYZ(i, n.x, n.y, n.z); }
     this.heroCv = document.createElement("canvas"); this.heroCv.width = 600 * CARD_K; this.heroCv.height = 1000 * CARD_K;
     this.heroTex = new THREE.CanvasTexture(this.heroCv); this.heroTex.colorSpace = THREE.SRGBColorSpace; this.heroTex.anisotropy = 8;
-    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.17, 0.17, 0.17), alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.hero = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.17, 0.17, 0.17), alphaTest: 0.5, side: THREE.DoubleSide }));
     this.hero.layers.set(NOINK); R.add(this.hero);
     // cast shadow: the figure's own silhouette (card alpha) laid flat on the floor from the soles, pointing away from
     // the lamp and stretched by its height (a shadow-mapped card is edge-on to an overhead light, so it casts a sliver)
@@ -342,6 +297,7 @@ class Room {
     bg = g.createLinearGradient(0, chin, 0, 975); bg.addColorStop(0, "rgba(40,30,70,0)"); bg.addColorStop(1, "rgba(40,30,70,0.38)");
     g.fillStyle = bg; g.fillRect(0, 0, 600, 1000);
     g.restore();
+    rimLight(this.heroCv, ux, CARD_K);
     emote(g, (side ? side.expr : opts0.expr) ?? "neutral", t, hcx, hcy, R);
     this.heroTex.needsUpdate = true;
     const dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
@@ -352,15 +308,15 @@ class Room {
 }
 
 // ---------------- shots ----------------
-type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number; roll?: number };
+import type { ShotState } from "../bridge/shots3d";
 const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
   const e = EXPR3D.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR3D.swaps), id = idle(t, 2);
-  room.cards.forEach((c) => (c.visible = false)); room.doorFlare(0);
+  room.cards.forEach((c) => (c.visible = false)); room.doorFlare(0); room.fg.visible = false;
   let st: ShotState;
   if (s === 0) {
     const p = ease(t / 3), cx = -1.0;
     st = { cam: [cx, 1.25, 7.4 - 0.7 * p], look: [cx, 1.15, 0], cInf: 3 };
-    if (t >= 1.69) st = { cam: [-0.92, 1.45, 2.9 - 0.12 * (t - 1.69)], look: [-1.0, 1.42, 0], cInf: 8 };   // cut on "forget": medium close
+    if (t >= 1.69) st = { cam: [-0.92, 1.45, 2.9 - 0.12 * (t - 1.69)], look: [-1.0, 1.42, 0], cInf: 12 };   // cut on "forget": medium close
     room.lamp(-0.5, -0.9, 1, t, -1.1, 0);
     // walk in from off-screen left: steady pace, then the last step brakes; the stride phase comes from the distance
     // covered (feet never slide) and the walk is 2.5 cycles long, so it ends on a contact with both feet down
@@ -375,6 +331,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     // swings round through the 3/4 view instead of popping straight to it
     const swap = t >= T && t < T + 0.1, face = 1 - 0.5 * spring((t - T) / 0.35) - 0.5 * confused;
     camObj.position.set(...st.cam);
+    if (t >= 1.69) { room.fg.visible = true; room.fg.position.set(st.cam[0] - 0.3, -0.12, st.cam[2] - 1.1); }
     const front: FrontOpts = {
       mode: "stand", expr: e, blink: swap ? 1 : blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
       tilt: id.tilt - 25 * settle, squash: id.squash - settle - (swap ? 0.05 : 0), hands: t > 1.95 ? gesture("shrug", Math.max(0, spring((t - 2.0) / 0.3)), t) : undefined,   // "...why." face: { browLR: [5 * confused, 0] },
@@ -382,11 +339,12 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
-    st = { cam: [cx, 1.55, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.47, 0], cInf: 9 };   // raised for the taller body
-    if (t < 3.5) st = { cam: [DOOR_X - 0.35, 1.05, 0.4 - 0.35 * (t - 3)], look: [DOOR_X, 1.35, WALL_Z], cInf: 4, roll: 0.03 };   // insert on "Blame the": the door
+    st = { cam: [cx, 1.55, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.47, 0], cInf: 13 };   // raised for the taller body
+    if (t < 3.5) st = { cam: [DOOR_X - 0.35, 1.05, 0.4 - 0.35 * (t - 3)], look: [DOOR_X, 1.35, WALL_Z], cInf: 6, roll: 0.03 };   // insert on "Blame the": the door
     room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
     const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
     camObj.position.set(...st.cam);
+    if (t >= 3.5) { room.fg.visible = true; room.fg.position.set(st.cam[0] + 0.3, -0.12, st.cam[2] - 1.1); }
     room.pose(-1.0, 0, 0, {
       mode: "stand", expr: e, blink: wink ? 0 : blink, look: 0.75, headTilt: -7 * tiltIn + id.headTilt * 0.5, squash: id.squash + wobble(t, 3.72, 0.05, 5),
       face: { browLR: [0, 7 * tiltIn], wink }, hands: gesture("point", Math.max(0, spring((t - 3.55) / 0.28)), t),   // "Blame the door." thumbs at it
@@ -394,7 +352,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
     st = { cam: [cx, 1.3, 6.6 - 0.6 * p], look: [cx, 1.25, 0], cInf: 3.5 };
-    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.85, 0.95 - 0.2 * (t - 5.34)], look: [1.95, 3.0, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
+    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.85, 0.95 - 0.2 * (t - 5.34)], look: [1.95, 3.0, WALL_Z + 0.35], cInf: 8, roll: -0.04 };   // insert: the memory cards filing in
     room.lamp(1.15, -0.9, 1, t, 0.55, 0);
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
@@ -451,6 +409,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
     lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
     bloom: makeBloom(),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
+    grade: new GradeEffect(GRADE_ROOM, 1),
     grain: new GrainEffect({ amount: 0.014, cellPx: 1.5 }),
   }), [camera, scene]);
   useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
@@ -461,6 +420,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
       <primitive object={fx.lens.main} dispose={null} />
       <primitive object={fx.bloom} dispose={null} />
       <primitive object={fx.tone} dispose={null} />
+      <primitive object={fx.grade} dispose={null} />
       <primitive object={fx.grain} dispose={null} />
     </EffectComposer>
   ), [fx]);
