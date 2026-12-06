@@ -140,7 +140,7 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
       : { expr: t > v(5.0) ? (t > v(5.9) ? "pained" : "shock") : "smug", opts: { look: -0.7, hands: t > v(5.0) ? { L: { x: -55, y: 0.25 }, R: { x: 55, y: 0.25 } } : { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } } });
     const p = ease(t / 4.4);
     return proud ? { st: { cam: [-0.55, 1.35, 1.2 - 0.9 * p], look: [-0.75, 1.25, -2.5], cInf: 6 }, mood: ["normal", "normal", 0] }
-      : { st: { cam: [-0.65, 1.1, 0.0 - 0.15 * lt], look: [-0.85, 0.9, -2.5], cInf: 8, roll: 0.06 * Math.sin(lt) }, mood: ["normal", "normal", 0] };
+      : { st: { cam: [-0.6, 1.3, 0.9 - 0.15 * lt], look: [-0.8, 1.0, -2.5], cInf: 8, roll: 0.05 * Math.sin(lt) }, mood: ["normal", "normal", 0] };
   }
   if (s === "lab") {
     // Spencer Silver at 3M: the office, he sits at his desk with the boss and Art nearby
@@ -155,7 +155,7 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
     // the glue up close: tiny sticky bubbles, the sheet touches each at one point, holds... then lets go
     mi.g.visible = true; mi.lift(ease(ramp(t, v(14.2), v(14.9))) - 0.12 * ease(ramp(t, v(13.0), v(13.4))) * (1 - ramp(t, v(13.6), v(14.1))));
     const p = ease(lt / 6.5);
-    return { st: insert([0.35, 0.81, -0.8], 0.75 - 0.25 * p, [0.25, 0.42, 1], 0, 12, 0.03), mood: ["normal", "normal", 0] };
+    return { st: insert([0.35, 0.8, -0.8], 1.05 - 0.3 * p, [0.2, 0.32, 1], 0, 12, 0.03), mood: ["normal", "normal", 0] };
   }
   if (s === "nobody") {
     // he shows everyone; shrugs. "For years": the calendar tears and tears behind him
@@ -185,7 +185,7 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
     });
     const p = ease(lt / 3);
     return choir ? { st: { cam: [-0.4, 1.45, 0.4 - 0.5 * p], look: [-0.4, 1.2, -1.9], cInf: 13 }, mood: ["eerie", "normal", 0.55] }
-      : { st: { cam: [-0.4, 1.3, -0.35 - 0.25 * p], look: [-0.4, 1.05, -1.9], cInf: 14 }, mood: ["normal", "normal", 0] };
+      : { st: { cam: [-0.4, 1.35, 0.15 - 0.25 * p], look: [-0.4, 1.15, -1.9], cInf: 13 }, mood: ["normal", "normal", 0] };
   }
   if (s === "boss") {
     // notes on reports for his boss; the boss sticks one back (on Art)
@@ -195,7 +195,7 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
     draw(boss, BOSS, 4, { expr: t > v(38.4) ? "smug" : "neutral", opts: { mode: "sit", facing: 0.3, hands: t > v(38.4) && t < v(39.4) ? { R: { x: 70, y: -0.1 } } : undefined } });
     draw(art, ART, 9, { expr: t > v(38.9) ? "nervous" : "smile", opts: { facing: -0.5, hands: t < v(37.6) ? { L: { x: -55, y: 0.45 } } : undefined } }, (p) => noteOn(p, ART, 9, 0, -0.72, ramp(t, v(38.9), v(39.2))));
     const p = ease(lt / 4.9);
-    return { st: { cam: [-0.7, 1.3, 1.6 - 0.4 * p], look: [-0.95, 0.95, -1.1], cInf: 7 }, mood: ["normal", "normal", 0] };
+    return { st: { cam: [-0.75, 1.35, 2.6 - 0.4 * p], look: [-0.95, 1.0, -1.1], cInf: 6 }, mood: ["normal", "normal", 0] };
   }
   if (s === "lucky") {
     // everyone at 3M wanted them: notes pop up all over the office
@@ -208,17 +208,17 @@ const animate = (o: Office, n: Notes, mi: Micro, signs: Record<string, THREE.Obj
   if (s === "unlucky") {
     // ... nobody outside had ever seen one: the empty hallway beyond the door
     notesAt(320);
-    return { st: { cam: [1.9, 1.5, 0.9 - 0.25 * ease(lt / 3.3)], look: [1.9, 1.3, -5.5], cInf: 3 }, mood: ["lonely", "lonely", 0] };
+    return { st: { cam: [1.6, 1.5, 2.2 - 0.3 * ease(lt / 3.3)], look: [1.9, 1.25, -5.5], cInf: 3 }, mood: ["lonely", "lonely", 0] };
   }
   if (s === "press") {
     // 1977, Press 'n Peel in four cities: the shop sign, then the two of them waiting by an untouched stack
     signs.press.visible = true; notesAt(0);
-    sp.place(-1.95, -2.35, cam); art.place(-0.95, -2.35, cam);
+    sp.place(-1.75, -2.3, cam); art.place(-1.0, -2.3, cam);
     const flop = t > v(50.0);
     draw(sp, SPENCER, 5, { expr: flop ? "nervous" : "grin", opts: flop ? {} : { hands: { R: { x: 70, y: -0.2 } } } });
     draw(art, ART, 9, { expr: flop ? "pained" : "smile", opts: flop ? { hands: gesture("chin", 1, t) } : {} });
     const p = ease(ramp(t, v(46.4), v(49.6)));
-    return { st: { cam: [-1.45 - 0.05 * p, 1.75 - 0.35 * p, -1.0 + 1.3 * p], look: [-1.45, 1.75 - 0.5 * p, -2.95], cInf: 6 }, mood: ["normal", "lonely", ramp(t, v(50.0), v(51.0))] };
+    return { st: { cam: [-1.45, 1.75 - 0.35 * p, -0.9 + 2.2 * p], look: [-1.45, 1.72 - 0.45 * p, -2.95], cInf: 5 }, mood: ["normal", "lonely", ramp(t, v(50.0), v(51.0))] };
   }
   if (s === "because") {
     // because nobody needs one until they've used one: Spencer thinks it through
@@ -271,7 +271,7 @@ const Inner: React.FC = () => {
     for (const c of [o.ana, o.ben, o.kit]) c.lit();
     o.spot.shadow.camera.layers.enable(NOINK);   // cards live on NOINK: let the shadow map see them
     const n = new Notes(), mi = new Micro(); mi.g.position.set(0.35, 0.775, -0.8);
-    const signs: Record<string, THREE.Object3D> = { y1968: sign("1968", "", 0.42, "#2f5fa8"), y1980: sign("1980", "", 0.42, "#c0392b"), press: sign("PRESS 'N PEEL", "1977", 0.7, "#2f8a5f"), boise: sign("BOISE, IDAHO", "1978", 0.7, "#8a4f2f") };
+    const signs: Record<string, THREE.Object3D> = { y1968: sign("1968", "", 0.42, "#2f5fa8"), y1980: sign("1980", "", 0.55, "#c0392b"), press: sign("PRESS 'N\nPEEL", "1977", 0.62, "#2f8a5f"), boise: sign("BOISE,\nIDAHO", "1978", 0.62, "#8a4f2f") };
     signs.y1968.position.set(0.1, 1.95, -2.94); signs.y1980.position.set(-0.3, 2.35, -2.94); signs.press.position.set(-1.45, 1.75, -2.94); signs.boise.position.set(-0.3, 2.3, -2.94);
     const hookPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.29), lam({ color: "#f6f3ea", side: THREE.DoubleSide })); hookPaper.castShadow = true;
     o.root.add(n.g, mi.g, hookPaper, ...Object.values(signs));
