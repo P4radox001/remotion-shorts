@@ -229,11 +229,11 @@ class Room {
     this.cone = new THREE.Mesh(coneGeo, this.coneMat); this.cone.layers.set(NOINK); R.add(this.cone);
     // low dusk sun through the (off-screen left) window: a slanted shaft of two crossed additive quads, and the four
     // window panes printed on the floor where it lands
-    const WIN = new THREE.Vector3(-5.0, 2.2, -2.85), HIT_F = new THREE.Vector3(-2.3, 0, -1.55), len = WIN.distanceTo(HIT_F);
+    const WIN = new THREE.Vector3(-5.0, 2.2, -2.85), HIT_F = new THREE.Vector3(-1.75, 0, -1.85), len = WIN.distanceTo(HIT_F);
     const beamMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `varying vec2 vUv; void main(){ float x = sin(3.14159*vUv.x); float a = 0.075 * x*x * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y) * (0.55 + 0.45*vUv.y);
+      fragmentShader: `varying vec2 vUv; void main(){ float x = sin(3.14159*vUv.x); float a = 0.13 * x*x * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y) * (0.55 + 0.45*vUv.y);
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * a, 1.0); }`,
     });
     const beam = new THREE.Group();
@@ -244,7 +244,7 @@ class Room {
       g.fillStyle = "#000"; g.fillRect(0, 0, 256, 160); g.filter = "blur(6px)"; g.fillStyle = "rgb(255,190,120)";
       for (const [x, y] of [[20, 14], [134, 14], [20, 84], [134, 84]]) g.fillRect(x, y, 102, 62);
     });
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), new THREE.MeshBasicMaterial({ map: panes, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), new THREE.MeshBasicMaterial({ map: panes, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     patch.rotation.set(-Math.PI / 2, 0, -0.42); patch.position.set(HIT_F.x + 0.3, 0.01, HIT_F.z + 0.1); patch.layers.set(NOINK); R.add(patch);
     const dp = new Float32Array(70 * 3);
     this.dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(dp, 3)),
