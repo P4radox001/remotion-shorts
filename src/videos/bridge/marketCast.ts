@@ -5,7 +5,7 @@ import { person } from "./people";
 
 const LOOK: Partial<Outfit> = {
   skin: "#f8f5f0", hairLines: true,   // base round head: theirs is near-circular with a slight tilt, not wide
-  faceK: 1.1, inkK: 0.5, armW: 3, legW: 3.2,   // thin lines, ~2.5 % of head width (measured on their hair-style grid)
+  faceK: 1.1, inkK: 0.5, armW: 3, legW: 3.2, faceStyle: "dots", matte: true, browK: 0.6,   // dot eyes, thin face lines, no shine   // thin lines, ~2.5 % of head width (measured on their hair-style grid)
   glasses: undefined, cheeks: false, freckles: false, beard: undefined, dress: undefined, moustache: undefined,
 };
 const mk = (seed: number, over: Partial<Outfit>): Outfit => {

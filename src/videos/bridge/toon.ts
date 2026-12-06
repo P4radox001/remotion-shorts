@@ -41,6 +41,8 @@ export type Outfit = {
   skirt?: string;
   /** leg width in u (default 5.8) */
   legW?: number;
+  /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
+  faceStyle?: "dots"; matte?: boolean;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -310,8 +312,20 @@ const eyeKind = (k: EyeK, lid: number): EyeK =>
   lid >= 1 && k !== "happy" && k !== "squeeze" && k !== "spiral" ? "dash" : lid > 0 ? halfLid(k) : k;
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
+/** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
+const FS = { line: 1, dots: false };
+/** apply the outfit's face style (and matte = no gloss) while one character is drawn */
+const withStyle = (o: Outfit, draw: () => void) => {
+  const l0 = FS.line, d0 = FS.dots, g0 = Pen.gloss;
+  FS.line = o.faceStyle ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; if (o.matte) Pen.gloss = 0;
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; Pen.gloss = g0; }
+};
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
-  const lx = x + look * 3 * u, lw = 3.8 * u;
+  const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
+  if (FS.dots && (kind === "dot" || kind === "small")) { p.ell(lx, ey, 3 * u, 3.4 * u, INK, 0); return; }   // small solid dot
+  if (FS.dots && (kind === "lid" || kind === "slit")) {                                                       // sleepy: two short lines
+    p.stroke([[x - 7 * u, ey - 2 * u], [x + 7 * u, ey - 2.5 * u]], lw); p.stroke([[x - 5.5 * u, ey + 1.5 * u], [x + 5.5 * u, ey + 1.2 * u]], lw); return;
+  }
   switch (kind) {
     case "dot": p.ell(lx, ey, 3.8 * u, 5.5 * u, INK, 0); break;
     case "small": p.ell(lx, ey, 3 * u, 4.4 * u, INK, 0); break;
@@ -341,7 +355,8 @@ const dmouth = (p: Pen, mx: number, y: number, rx: number, ry: number, u: number
 };
 
 const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) => {
-  const mw = 4 * u;
+  const mw = 4 * u * FS.line;
+  if (FS.dots && kind === "dash") { p.ell(mx, my, 2.6 * u, 1.8 * u, INK, 0); return; }   // tiny closed mouth
   switch (kind) {
     case "dash": p.stroke([[mx - 5.5 * u * k, my], [mx + 5.5 * u * k, my - 0.8 * u]], mw); break;
     case "frown": p.arc(mx, my + 3 * u, 6.5 * u * k, 3.5 * u, 200, 340, mw); break;
@@ -352,7 +367,7 @@ const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) =
     case "laugh": dmouth(p, mx, my, 16 * u * k, 11 * u, u, true); break;
     case "o": p.ell(mx + 4 * u, my, 3.5 * u, 4 * u, MOUTH, 2.8 * u); break;
     case "O": p.ell(mx, my + 2 * u, 9 * u * k, 11 * u, MOUTH, 3.2 * u); break;
-    case "wave": { const s: P2[] = []; for (let i = 0; i <= 12; i++) s.push([mx - 9 * u * k + i * 1.5 * u * k, my + 1.5 * u * Math.sin(i * 1.3)]); p.stroke(s, 3 * u); break; }
+    case "wave": { const s: P2[] = []; for (let i = 0; i <= 12; i++) s.push([mx - 9 * u * k + i * 1.5 * u * k, my + 1.5 * u * Math.sin(i * 1.3)]); p.stroke(s, 3 * u * FS.line); break; }
     case "teeth":
       p.poly([[mx - 12 * u * k, my - 4 * u], [mx + 12 * u * k, my - 4 * u], [mx + 11 * u * k, my + 4 * u], [mx - 11 * u * k, my + 4 * u]], WHITE, 3 * u);
       for (const j of [-1, 0, 1]) p.stroke([[mx + j * 6 * u * k, my - 4 * u], [mx + j * 6 * u * k, my + 4 * u]], 1.5 * u);
@@ -570,7 +585,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.22 : 0.82) * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
@@ -875,7 +890,8 @@ const footStroke = (p: Pen, a: P2, b0: P2, w: number, col: string, k = 1) => {
   p.stroke([a, b], w, col);
 };
 
-export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
+export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => withStyle(o, () => bodyFrontImpl(p, o, opts));
+const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
     light = DEF_LIGHT, facing = 0, seed = 1, squash = 0, talk = 0, hatLag = 0, hands, face, turnDepth = 0 } = opts;
   const hf = opts.headFacing ?? facing;
@@ -1081,7 +1097,8 @@ const SWING_HIP = 733;
 
 /** side view facing screen-right; march footfalls land at phase 0 (near foot) and 0.5 (far foot), like the front view.
  *  The stance foot is planted: it slides back at exactly the walking speed while the hip rises and falls over it. */
-export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
+export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => withStyle(o, () => bodySideImpl(p, o, opts));
+const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", blink = false, stomp = 1, pose = 0, stride = 1, light = DEF_LIGHT, seed = 1, squash = 0, hatLag = 0 } = opts;
   const Bd = buildOf(o), skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
   const H0: Blob = { ...headBlob(seed, Bd.a, 1), asym: 0.12, rot: rad(3 + 3 * (rnd(seed, 7) - 0.5)) };
