@@ -141,12 +141,16 @@ const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
   const crate = box(R, lam({ color: "#b58a5a" }), 2.75, 3.25, 0, 0.38, -1.25, -0.85); crate.rotation.y = 0.25;
   for (let i = 0; i < 4; i++) { const b = box(R, lam({ color: BOOKS[i * 2 % BOOKS.length] }), -2.85, -2.45, 0.07 * i, 0.07 * i + 0.065, -1.0, -0.72); b.rotation.y = 0.3 * rnd(i + 70) - 0.15; }
   // foreground plants close to the lens: soft framing (lens blur) for the wide shots
-  plant(R, -2.2, 4.4, 1.9);   // only leaf tips reach the left frame edge, clear of the walk-in plant(R, 2.35, 3.7, 1.6);
+  plant(R, -2.2, 4.4, 1.9);   // only leaf tips reach the left frame edge, clear of the walk-in
+  plant(R, 2.35, 3.7, 1.6);
 };
 class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
   hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
+  glowMat: THREE.MeshBasicMaterial; doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2);
+  /** the doorway flares at the reset: k = 0 normal, 1 full flash */
+  doorFlare(k: number) { this.glowMat.color.setRGB(1.1 + 1.6 * k, 1.05 + 1.3 * k, 1.0 + 0.9 * k); this.doorLight.intensity = 9 + 30 * k; }
   constructor() {
     const R = this.root;
     const wallM = lam({ map: plaster() }), woodM = lam({ color: "#2c3d6a" }), trimM = lam({ color: "#e6d6b4" }), panelM = lam({ color: "#3a4f86" });
@@ -162,9 +166,18 @@ class Room {
     // door frame (jambs + lintel stand proud of the wall) and the glowing room beyond
     box(R, trimM, dl - 0.14, dl, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08); box(R, trimM, dr, dr + 0.14, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08);
     box(R, trimM, dl - 0.14, dr + 0.14, DOOR_H, DOOR_H + 0.14, z0, WALL_Z + 0.08);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W, DOOR_H), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.35, 0.8) }));
-    glow.position.set(DOOR_X, DOOR_H / 2, z0 - 0.4); R.add(glow);
-    const doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); doorLight.position.set(DOOR_X, 1.5, WALL_Z - 0.1); R.add(doorLight);
+    // the next room, painted on a backdrop: warm and bright, but not blown out, so it reads as a place
+    const nextRoom = canvasTex(256, 380, (g) => {
+      const gr = g.createLinearGradient(0, 0, 0, 380); gr.addColorStop(0, "#e9b779"); gr.addColorStop(1, "#f6d9a4"); g.fillStyle = gr; g.fillRect(0, 0, 256, 380);
+      g.fillStyle = "#c08a56"; g.fillRect(0, 318, 256, 62);                                         // floor
+      g.fillStyle = "#fff3d6"; g.fillRect(140, 70, 70, 100); g.fillStyle = "#d9a46a"; g.fillRect(173, 70, 4, 100); g.fillRect(140, 118, 70, 4);   // window
+      g.fillStyle = "#cf9a62"; g.fillRect(30, 200, 80, 118); g.fillStyle = "#b98450"; for (let y = 230; y < 318; y += 30) g.fillRect(30, y, 80, 5);   // shelf
+      g.fillStyle = "#b98450"; g.beginPath(); g.ellipse(180, 318, 60, 7, 0, 0, 7); g.fill();            // rug edge
+    });
+    this.glowMat = new THREE.MeshBasicMaterial({ map: nextRoom, color: new THREE.Color(1.1, 1.05, 1.0) });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W * 2, DOOR_W * 2 * 380 / 256), this.glowMat);
+    glow.position.set(DOOR_X, DOOR_W * 380 / 256 - 0.12, z0 - 0.5); R.add(glow);
+    this.doorLight.position.set(DOOR_X, 1.5, WALL_Z - 0.1); R.add(this.doorLight);
     // rug: a thin disc, so the ink pass outlines its edge
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#7a2a26" }), lam({ map: rugTop() }), lam({ color: "#7a2a26" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
@@ -270,7 +283,7 @@ class Room {
 type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number; roll?: number };
 const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
   const e = EXPR.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR.swaps), id = idle(t, 2);
-  room.cards.forEach((c) => (c.visible = false));
+  room.cards.forEach((c) => (c.visible = false)); room.doorFlare(0);
   let st: ShotState;
   if (s === 0) {
     const p = ease(t / 3), cx = -1.0;
@@ -307,7 +320,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
     st = { cam: [cx, 1.3, 6.6 - 0.6 * p], look: [cx, 1.25, 0], cInf: 3.5 };
-    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.75, 1.6 - 0.25 * (t - 5.34)], look: [1.95, 3.1, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
+    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.85, 0.95 - 0.2 * (t - 5.34)], look: [1.95, 3.0, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
     room.lamp(1.15, -0.9, 1, t, 0.55, 0);
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
@@ -331,11 +344,17 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
       mode: "stand", expr: e, blink, look: dazed ? 0 : 0.2, headTilt: dazed ? 8 * Math.sin((t - 9.6) * 3) : id.headTilt, tilt: dazed ? 3 * Math.sin((t - 9.6) * 3 + 1) : id.tilt,
       squash: id.squash + j.squash, hands, face: { sweat: dazed ? 1 : 0 },
     }, camObj.position, t);
+    // the reset, shown: his memory cards float over his head, then the doorway sucks them in (spiralling, shrinking,
+    // staggered) and flares as they vanish
+    const k0 = Math.max(0, (t - HIT) / 0.5);
+    room.doorFlare(Math.max(0, Math.min(1, k0 * 2.5)) * Math.exp(-2.2 * k0));
     for (let i = 0; i < 3; i++) {
-      const c = room.cards[i], k = Math.max(0, t - HIT);
-      c.visible = k < 0.6; c.scale.setScalar(0.8);
-      c.position.set(DOOR_X - 0.5 + i * 0.5 + (i - 1) * 7 * k * k + (k ? 0 : 0.02 * Math.sin(t * 2 + i)), 3.05 - (i % 2) * 0.15 + 3 * k, -2.3 + 1.5 * k);
-      c.rotation.set(0, 0, -((i - 1) * 0.12 + k * (i - 1) * 9));
+      const c = room.cards[i], appear = spring((t - 7.6 - 0.12 * i) / 0.35), k = Math.min(1, Math.max(0, (t - HIT - 0.06 * i) / 0.45)), e2 = k * k;
+      const hx = DOOR_X - 0.42 + i * 0.42, hy = 2.45 + (i % 2 ? 0.12 : 0) + 0.03 * Math.sin(t * 2.2 + i), hz = -2.2;
+      const sw = (1 - e2) * 0.35, a = k * 9 + i * 2.1;
+      c.visible = appear > 0.01 && k < 1; c.scale.setScalar(Math.max(0.01, 0.7 * appear * (1 - e2)));
+      c.position.set(hx + (DOOR_X - hx) * e2 + sw * Math.cos(a) * k, hy + (1.5 - hy) * e2 + sw * Math.sin(a) * k, hz + (WALL_Z - 0.4 - hz) * e2);
+      c.rotation.set(0, 0, -((i - 1) * 0.12) + k * 7 * (i % 2 ? 1 : -1));
     }
   }
   return st;
