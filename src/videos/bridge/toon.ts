@@ -262,8 +262,11 @@ export const blobPts = (cx: number, cy: number, B: Blob, n = 72): P2[] => {
   return pts;
 };
 
-/** egg head option: taller (o.headTall x height), narrower chin; the body keeps its base proportions */
-const tallHead = (H: Blob, o: Outfit): Blob => (o.headTall ? { ...H, b: H.b * o.headTall, egg: H.egg - 0.06 } : H);
+/** head height multiplier: > 1 = taller egg (narrower chin), < 1 = wide bun head (full round jaw); the body keeps its base proportions */
+const tallHead = (H: Blob, o: Outfit): Blob => {
+  const k = o.headTall; if (!k || k === 1) return H;
+  return k > 1 ? { ...H, b: H.b * k, egg: H.egg - 0.06 } : { ...H, b: H.b * k, egg: 0.04, nBot: 2.45, nTop: 1.95, asym: H.asym * 0.5 };
+};
 /** measured head: H/W 0.94, slightly pointed crown (1.75), fuller jaw (2.3), chin taper -0.12, 8 % bulge to the facing side */
 export const headBlob = (seed: number, a = 118, facing = 0): Blob => ({
   a, b: a * (0.94 + 0.08 * (rnd(seed, 1) - 0.5)),
@@ -565,7 +568,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : 0.82 * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.22 : 0.82) * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
@@ -622,7 +625,8 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   }
   if (o.hairLines && !side && st !== "buzz" && st !== "bald" && st !== "afro" && st !== "curly") {   // comb lines fanning from the crown
     const c = cap(0.3); if (c.length < 3) return;
-    p.clip(c, () => { for (const k of [-0.62, -0.3, 0, 0.3, 0.62]) p.stroke(R([[cx + k * 0.25 * a, crown + 0.02 * HH], [cx + k * 0.8 * a, crown + 0.2 * HH], [cx + k * 0.95 * a, crown + 0.34 * HH]]), 1.5 * u, dark); });
+    const lc = mix(col, "#ffffff", 0.42);   // thin light strands, many, fanning from the top
+    p.clip(c, () => { for (let i = -4; i <= 4; i++) { const k = i / 4.4; p.stroke(R([[cx + k * 0.12 * a, crown - 0.02 * HH], [cx + k * 0.75 * a, crown + 0.16 * HH], [cx + k * 1.0 * a, crown + 0.4 * HH]]), 1.1 * u, lc); } });
   }
 };
 /** beard, freckles, rosy cheeks (drawn clipped to the head, before its ink ring) */

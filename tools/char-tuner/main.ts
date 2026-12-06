@@ -29,7 +29,7 @@ const CTLS: Ctl[] = [
   ["mask", "หน้ากาก", "select", ["none", "clown"]],
   ["squareOn", "ผ้าเช็ดหน้า (เสื้อสูท)", "check"],
   ["square", "สีผ้าเช็ดหน้า", "color"],
-  ["headTall", "หัวสูง (ทรงไข่)", "range", [1, 1.4, 0.01]],
+  ["headTall", "ความสูงหัว (<1 หัวกว้าง, >1 ทรงไข่)", "range", [0.8, 1.4, 0.01]],
   ["beardOn", "เครา", "check"],
   ["cheeks", "แก้มแดง", "check"],
   ["freckles", "กระ", "check"],
