@@ -154,7 +154,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
     const [hx, hy] = handPoint(CLEANER, hand, 6, -0.45);
     can(p.g, hx, hy + 6, pour, t);
   }, 1);
-  return { st: { cam: [-2.85, 1.3, -0.05 - 0.25 * ease((t - 15.2) / 6)], look: [-2.2, 1.05, -2.25], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
+  return { st: { cam: [-3.0, 1.45, 0.75 - 0.35 * ease((t - 15.2) / 6)], look: [-2.15, 1.15, -2.2], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
 };
 
 const makeBloom = () => {
