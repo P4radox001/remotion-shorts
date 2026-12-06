@@ -75,15 +75,16 @@ Status key: ✅ matches · 🟡 close or our own choice · ❌ gap
 | Expression timing | snaps 0-3 f before the word | 2 f before (v5) | ✅ |
 | Blinks | every 0.5-2.3 s, 4 f (half, shut, shut, half), plus one on every swap | the same pattern (`blinkAt` with swaps) | ✅ |
 | Movement while holding still | none (frozen) except acting beats | small idle sway (`idle`) | 🟡 ours moves a little more |
-| Walk: body bob | 3-7 % of height, lowest at contact | front about 1.7 %; side 4-9 % depending on stomp | ❌ front view too flat |
-| Walk: lean | swings 1° → 7° every step | side constant 3°, front none | ❌ |
-| Walk: step time | 9-12 f per step | march 15 f | ❌ slower |
-| Walk: feet | planted on the ground | slide 13-60 % in side views | ❌ |
+| Walk: body bob | 3-7 % of height, lowest at contact | front 5 %; side about 3-4 % (from the leg geometry) | ✅ |
+| Walk: lean | swings 1° → 7° every step | side 1° → 7° (`bodySide`) | ✅ |
+| Walk: step time | 9-12 f per step | Kit about 11 f, the cleaner about 10 f (stride 0.85) | ✅ |
+| Walk: feet | planted on the ground | planted: phase = distance / stride (`walk()`) | ✅ |
+| Walk: can you see it | legs in view, walking toward or across the lens | v5: legs hidden behind the desks. v6: Kit crosses in front of the desks; the cleaner walks down the back aisle toward the lens (front-view walk) | ✅ since v6 |
 | Wind-up / impact | 2-3 f crouch, hold, 1-frame strike, flash | `jolt()`, `shake()` | 🟡 |
 | Effects on the body | notes, stars, sparkles, sweat, puffs | notes, puff, sparkles, stars, burst | ✅ |
 
 ## 9. What's left, biggest first
-1. **Walk:** bob 3-7 %, a 1-7° lean cycle, 9-12 f per step, planted feet (`toon.ts` bodyFront / bodySide). This matters most for the "too still" problem.
+1. **Walk:** the mechanics already matched; the walks were hidden behind the desks. This was fixed in v6 by restaging the walks.
 2. **Back view and turns:** a back drawing, plus a 2-4 f turn (side → back) instead of a 1-frame swap.
 3. **Face brightness 0.83 → about 0.9** (this washes out in the white studio, so test it in the room first).
 4. Our-choice items stay unless you want them closer: blush, larger features, mitten hands.
