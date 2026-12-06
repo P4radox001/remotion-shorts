@@ -14,7 +14,7 @@ END, VO = 74.4, 0.3
 v = lambda s: s + VO
 FF = r"D:\Ricks skill\ffmpeg\ffmpeg-9.1-full_build\bin\ffmpeg.exe"
 if not os.path.exists(FF): FF = "ffmpeg"   # CI runner
-subprocess.run([FF, "-y", "-loglevel", "error", "-i", os.path.join(D, "voice.mp3"), "-ar", str(SR), "-ac", "2", os.path.join(D, "voice.wav")], check=True)
+if FF != "ffmpeg" or not os.path.exists(os.path.join(D, "voice.wav")): subprocess.run([FF, "-y", "-loglevel", "error", "-i", os.path.join(D, "voice.mp3"), "-ar", str(SR), "-ac", "2", os.path.join(D, "voice.wav")], check=True)
 
 # ---- voice
 x, sr = read_wav(os.path.join(D, "voice.wav"))
