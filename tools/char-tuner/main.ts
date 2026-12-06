@@ -2,6 +2,7 @@
 import { Pen, bodyFront, bodySide, Outfit, Expr, HAIR_STYLES, TOPS } from "../../src/videos/bridge/toon";
 import { person, SKIN_TONES } from "../../src/videos/bridge/people";
 import { rimLight } from "../../src/videos/bridge/look3d";
+import { make3D, View3D } from "./view3d";
 
 const EXPRS: Expr[] = ["neutral", "stern", "grin", "laugh", "whistle", "nervous", "shock", "relief", "relief_open", "dazed", "pained", "smile", "smile_closed", "lick", "smug"];
 const CAST: [string, number][] = [["Ana", 4], ["Ben", 9], ["Kit", 5], ["Cleaner", 6]];
@@ -34,9 +35,16 @@ const CTLS: Ctl[] = [
   ["egg", "ตัวทรงลูกแพร์", "range", [-0.1, 0.4, 0.01]],
 ];
 const VIEW: Ctl[] = [
+  ["mode3d", "2.5D: ตัวละครในฉาก 3D (ลากภาพเพื่อหมุน)", "check"],
+  ["mood", "บรรยากาศ (3D)", "select", ["white", "normal", "lonely", "eerie"]],
+  ["orbit", "หมุนกล้อง (3D)", "range", [-80, 80, 1]],
+  ["camH", "ความสูงกล้อง (3D)", "range", [0.3, 3, 0.05]],
+  ["dist", "ระยะกล้อง (3D)", "range", [1.5, 7, 0.05]],
+  ["lightAz", "ทิศแสง ซ้าย-ขวา (3D)", "range", [-180, 180, 5]],
+  ["lightEl", "ความสูงแสง (3D)", "range", [5, 85, 1]],
   ["expr", "สีหน้า", "select", EXPRS],
   ["facing", "หันหน้า", "range", [-1, 1, 0.05]],
-  ["light", "ทิศแสง (องศา)", "range", [-180, 180, 5]],
+  ["light", "ทิศแสง (2D, องศา)", "range", [-180, 180, 5]],
   ["rim", "ขอบแสงอุ่น", "check"],
   ["bg", "สีพื้นหลัง", "color"],
 ];
@@ -63,7 +71,7 @@ document.body.innerHTML = `
   <textarea id="out" readonly></textarea>
   <button id="copy">ก๊อปค่า</button>
 </div>
-<div id="stage"><canvas id="front" width="600" height="1000"></canvas><canvas id="sideV" width="600" height="1000"></canvas></div>`;
+<div id="stage"><canvas id="gl" width="720" height="1280"></canvas><canvas id="front" width="600" height="1000"></canvas><canvas id="sideV" width="600" height="1000"></canvas></div>`;
 
 const style = document.createElement("style");
 style.textContent = `body{margin:0;display:flex;font:13px system-ui,sans-serif;background:#f2f2f2}
@@ -74,8 +82,9 @@ style.textContent = `body{margin:0;display:flex;font:13px system-ui,sans-serif;b
 .btns button,#copy{margin:2px;padding:4px 8px} textarea{width:100%;height:120px;font:11px monospace}
 #stage{flex:1;display:flex;gap:12px;align-items:center;justify-content:center;height:100vh}
 canvas{height:min(92vh,900px);width:auto;border-radius:6px}
+#gl{cursor:grab}
 @media (max-width:900px){body{flex-direction:column-reverse;height:auto}#stage{height:auto;padding:8px 0}
-canvas{height:auto;width:calc(50vw - 14px)}#side{width:100%;height:auto;border:0}}`;
+canvas{height:auto;width:calc(50vw - 14px)}#gl{width:calc(100vw - 20px)}#side{width:100%;height:auto;border:0}}`;
 document.head.appendChild(style);
 
 const BASEKEYS = ["build", "hairStyle", "hair", "skin", "top", "jacket", "topCol", "pants", "boots", "dress", "glasses", "beard", "cheeks", "freckles", "faceK", "browK", "inkK", "armW"];
@@ -108,7 +117,13 @@ const draw = () => {
   for (const [k, , kind] of [...CTLS, ...VIEW]) if (kind === "range") $(k + "_v").textContent = $(k).value;
   const o = read(), light = (Number($("light").value) * Math.PI) / 180, bg = $("bg").value, rim = $("rim").checked;
   const opts = { mode: "stand" as const, expr: $("expr").value as Expr, seed, light, facing: Number($("facing").value) };
-  for (const [id, fn] of [["front", (p: Pen) => bodyFront(p, o, opts)], ["sideV", (p: Pen) => bodySide(p, o, { mode: "stand", expr: opts.expr, seed, light })]] as const) {
+  const is3 = $("mode3d").checked;
+  ($("gl") as unknown as HTMLElement).style.display = is3 ? "" : "none";
+  for (const id of ["front", "sideV"]) ($(id) as unknown as HTMLElement).style.display = is3 ? "none" : "";
+  if (is3) {
+    const v: View3D = { orbit: Number($("orbit").value), height: Number($("camH").value), dist: Number($("dist").value), lightAz: Number($("lightAz").value), lightEl: Number($("lightEl").value), mood: $("mood").value as View3D["mood"] };
+    render3d((p, l) => bodyFront(p, o, { ...opts, light: l }), v);
+  } else for (const [id, fn] of [["front", (p: Pen) => bodyFront(p, o, opts)], ["sideV", (p: Pen) => bodySide(p, o, { mode: "stand", expr: opts.expr, seed, light })]] as const) {
     const cv = $(id) as unknown as HTMLCanvasElement, g = cv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 600, 1000);
     fn(new Pen(g));
@@ -124,6 +139,11 @@ const draw = () => {
   $("out").value = `seed ${seed}\n` + JSON.stringify(diff, null, 1) + `\nview: ${JSON.stringify({ expr: opts.expr, facing: opts.facing, light: $("light").value })}`;
 };
 
+const render3d = make3D($("gl") as unknown as HTMLCanvasElement);
+let drag: number | null = null;
+$("gl").addEventListener("pointerdown", (e) => { drag = (e as PointerEvent).clientX; });
+window.addEventListener("pointerup", () => { drag = null; });
+window.addEventListener("pointermove", (e) => { if (drag === null) return; const x = (e as PointerEvent).clientX, o = $("orbit"); o.value = String(Math.max(-80, Math.min(80, Number(o.value) - (x - drag) * 0.4))); drag = x; draw(); });
 const load = (s: number) => { seed = s; $("seed").value = String(s); base = person(s); fill(); draw(); };
 document.querySelectorAll("button[data-seed]").forEach((b) => b.addEventListener("click", () => load(Number((b as HTMLElement).dataset.seed))));
 $("rand").addEventListener("click", () => load(Math.floor(Math.random() * 9999)));
@@ -131,4 +151,5 @@ $("seed").addEventListener("change", () => load(Number($("seed").value)));
 $("copy").addEventListener("click", () => { $("out").select(); navigator.clipboard?.writeText($("out").value); });
 document.querySelectorAll("#side input:not(#seed), #side select").forEach((e) => e.addEventListener("input", draw));
 $("expr").value = "smile"; $("facing").value = "0"; $("light").value = "-135"; $("rim").checked = true; $("bg").value = "#ffffff";
+$("mode3d").checked = true; $("mood").value = "white"; $("orbit").value = "15"; $("camH").value = "1.2"; $("dist").value = "3.6"; $("lightAz").value = "-40"; $("lightEl").value = "45";
 load(6);
