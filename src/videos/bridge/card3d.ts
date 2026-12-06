@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { Pen } from "./toon";
 import { NOINK } from "./ink";
 import { SU } from "./cast";
-import { rimLight } from "./look3d";
 
 const K = 1.2;   // canvas pixels per design unit (600 x 1000 design canvas)
 // faces measured luma 0.72 on screen at 0.2 (reference 0.93): more self-light so the painted values survive the room light
@@ -46,12 +45,12 @@ export class Card3D {
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.layers.set(NOINK);
     this.group.add(this.mesh, this.shadow);
   }
-  /** redraw: fn draws in design units (600 x 1000, sole at y 975). rim = -1 / 1: side of the rim light (0 = none) */
-  draw(fn: (p: Pen) => void, rim = 1) {
+  /** redraw: fn draws in design units (600 x 1000, sole at y 975). _rim is kept for callers but unused: the warm offset
+   *  rim read as a white line beside the outline, so it was removed */
+  draw(fn: (p: Pen) => void, _rim = 1) {
     const g = this.cv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.setTransform(K, 0, 0, K, 0, 0);
     fn(new Pen(g));
-    if (rim) rimLight(this.cv, -rim, K);
     inkOnly(this.cv, this.inkCv);
     this.tex.needsUpdate = true; this.inkTex.needsUpdate = true;
   }

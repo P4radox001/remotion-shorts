@@ -150,6 +150,6 @@ $("rand").addEventListener("click", () => load(Math.floor(Math.random() * 9999))
 $("seed").addEventListener("change", () => load(Number($("seed").value)));
 $("copy").addEventListener("click", () => { $("out").select(); navigator.clipboard?.writeText($("out").value); });
 document.querySelectorAll("#side input:not(#seed), #side select").forEach((e) => e.addEventListener("input", draw));
-$("expr").value = "smile"; $("facing").value = "0"; $("light").value = "-135"; $("rim").checked = true; $("bg").value = "#ffffff";
+$("expr").value = "smile"; $("facing").value = "0"; $("light").value = "-135"; $("rim").checked = false; $("bg").value = "#ffffff";
 $("mode3d").checked = true; $("mood").value = "white"; $("orbit").value = "15"; $("camH").value = "1.2"; $("dist").value = "3.6"; $("lightAz").value = "-40"; $("lightEl").value = "45";
 load(6);
