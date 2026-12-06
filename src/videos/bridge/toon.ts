@@ -25,7 +25,15 @@ export type Outfit = {
   faceK?: number; scarf?: string; pocket?: boolean;
   /** inked-tube limbs: dark outline with a lighter core (arm / leg core colours), and mitten hands with a thumb */
   limbs?: { arm: string; leg: string }; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
+  /** character kit (opt-in): hair style (with hat "hair"), clothing top drawn on the jacket (+ accent colour), face
+   *  extras and brow thickness */
+  hairStyle?: HairStyle; top?: Top; topCol?: string;
+  glasses?: "round" | "square" | "shades"; beard?: string; freckles?: boolean; cheeks?: boolean; browK?: number;
 };
+export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
+export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
+export type Top = "shirt" | "tee" | "hoodie" | "suit" | "sweater" | "apron" | "school" | "doctor";
+export const TOPS: Top[] = ["shirt", "tee", "hoodie", "suit", "sweater", "apron", "school", "doctor"];
 type P2 = [number, number];
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -322,7 +330,7 @@ const talkMouth = (p: Pen, mx: number, my: number, u: number, k: number) => {
 };
 
 const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing: number, look: number, lid: number, brim: boolean,
-  skin: string, moustache?: string, stout = false, talk = 0, fxs: FaceFx = {}, turnDepth = 0, fk = 1) => {
+  skin: string, moustache?: string, stout = false, talk = 0, fxs: FaceFx = {}, turnDepth = 0, fk = 1, bk = 1) => {
   const u = W / 100, F = FACE[expr], fx = cx + (7 + 5 * turnDepth) * u * facing, fs = Math.sign(facing), fu = u * fk;   // fu: feature size
   const ex = (F.eye[0] === "shock" ? 12 : 13) * u * (1 + 0.3 * (fk - 1)), ey = cy;
   if (fxs.blush) for (const side of [-1, 1]) { // under the eyes, faded
@@ -341,7 +349,7 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     } else eye(p, kind, x, ey, fu, side, look, skin);
     const [dI, dO] = F.brow, by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-    else taper(p, [x - side * 8.5 * fu, by + dI * fu], [x + side * 8.5 * fu, by + dO * fu], 5 * fu * (fk > 1 ? 1.15 : 1), 2.5 * fu);
+    else taper(p, [x - side * 8.5 * fu, by + dI * fu], [x + side * 8.5 * fu, by + dO * fu], 5 * fu * (fk > 1 ? 1.15 : 1) * bk, 2.5 * fu * bk);
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
@@ -359,13 +367,13 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
 };
 
 /** profile face (facing screen-right): one eye, brow, nose tick, mouth near the front edge; no skin bump nose, no ear */
-const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: number, brim: boolean, skin: string, moustache?: string, stout = false, fk = 1) => {
+const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: number, brim: boolean, skin: string, moustache?: string, stout = false, fk = 1, bk = 1) => {
   const u = W / 100, F = FACE[expr], ex = hx + 27 * u, ey = hy, fu = u * fk;
   const kind = eyeKind(F.eye[1], lid);
   eye(p, kind, ex, ey, fu, 1, 0.6, skin);
   const by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u, [dI, dO] = F.brow;
   if (kind === "shock" || kind === "shockHalf") p.arc(ex, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - fu + dO * fu], 5 * fu, 2.5 * fu);
+  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - fu + dO * fu], 5 * fu * bk, 2.5 * fu * bk);
   p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);
   mouth(p, F.mouth, hx + 33 * u, hy + (21 + 5 * (fk - 1)) * u, fu, 0.62);
   if (moustache) taper(p, [hx + 41 * u, hy + 13.5 * u], [hx + 25 * u, hy + (stout ? 11.5 : 16) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
@@ -376,6 +384,7 @@ const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: nu
 const BONNET = "#e9cf8f", BONNET_BRIM = "#d6b46a";
 /** parts of a hat that sit behind the head (bonnet) */
 const hatBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: number, thick: number, ow: number, side: boolean) => {
+  if (o.hat === "hair" && o.hairStyle) hairBehind(p, o, H, cx, hc, light, ow, side);
   if (o.hat !== "bonnet") return;
   const bb = blobPts(cx - (side ? 12 : 0) * (H.a / 50), hc - 0.07 * 2 * H.b, { ...H, a: H.a * 1.17, b: H.b * 1.13, asym: 0, egg: 0.04, seed: H.seed + 3 });
   p.shadedFill(bb, BONNET, mul(BONNET, SH_CLOTH), light, H.a * 1.17);
@@ -412,6 +421,7 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
       p.ell(tx, ty, 7 * u, 7 * u, "#2b7a4b", 2.5 * u); // green tuft
     }
   } else if (o.hat === "cap" || o.hat === "hair") {
+    if (o.hat === "hair" && o.hairStyle && o.hairStyle !== "classic") { hairOn(p, o, hp, H, cx, hc, light, facing, side); return; }
     const cut = crown + (o.hat === "cap" ? 0.3 : 0.42) * HH;
     const keep = (x: number, y: number) => y < cut || (side && o.hat === "hair" && x < cx - 6 * u && y < hc + 0.42 * H.b);
     // start the arc at the first kept point after a dropped one, so the kept run is contiguous and the cut closes it
@@ -467,6 +477,222 @@ const scarfSide = (p: Pen, col: string, tcx: number, chin: number, ta: number, H
   const sy = chin + 0.05 * HH, fl = Math.sin(phase * Math.PI * 4), x0 = tcx - 0.55 * ta, dark = shade(col, 0.8);   // the tail flutters back
   p.poly([[x0, sy - 6 * u], [x0, sy + 8 * u], [x0 - 0.42 * HH, sy + (0.2 + 0.05 * fl) * HH], [x0 - 0.4 * HH, sy + (0.08 + 0.05 * fl) * HH]], dark, 2.2 * u);
   p.ell(tcx + 0.1 * ta, sy, 0.8 * ta, 0.09 * HH, col, 2.4 * u);
+};
+
+// ---------------- character kit: hair styles, clothing tops, face extras (all opt-in) ----------------
+/** bumpy outline: ink pass (base outline + discs a little bigger), then fill pass, so the bumps merge into one shape */
+const cloud = (p: Pen, discs: [number, number, number][], col: string, ow: number, base?: P2[]) => {
+  if (base) p.poly(base, null, ow);
+  for (const [x, y, r] of discs) p.ell(x, y, r + ow * 0.5, r + ow * 0.5, INK, 0);
+  if (base) p.poly(base, col, 0);
+  for (const [x, y, r] of discs) p.ell(x, y, r, r, col, 0);
+};
+/** teardrop (ponytail / pigtail): round end at (x, y), tip `len` away at angle `ang` (deg, canvas) */
+const tear = (x: number, y: number, r: number, len: number, ang: number): P2[] => {
+  const a = rad(ang), pts: P2[] = [];
+  for (let i = 0; i <= 20; i++) { const t = rad(90 + (180 * i) / 20); pts.push([x + r * Math.cos(t + a), y + r * Math.sin(t + a)]); }
+  pts.push([x + len * Math.cos(a), y + len * Math.sin(a)]);
+  return pts;
+};
+/** hair that sits behind the head (drawn before the head) */
+const hairBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: number, ow: number, side: boolean) => {
+  const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, u = (2 * a) / 100;
+  const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), bx = cx - (side ? 0.14 * a : 0);
+  const fill = (pts: P2[]) => { p.shadedFill(pts, col, dark, light, a * 1.1, 0.35); p.poly(pts, null, ow); };
+  const hood = (wk: number, down: number, wave = 0): P2[] => {   // top arc + sides down to hc + down*b
+    const top = ellPts(bx, hc - 0.02 * b, wk * a, 1.06 * b, 180, 360);
+    const r: P2[] = [], l: P2[] = [];
+    for (let i = 1; i <= 6; i++) { const y = hc + (down * b * i) / 6, w = wave * Math.sin(i * 1.7) * u * 4; r.push([bx + wk * a * (1 + 0.04 * i / 6) + w, y]); l.unshift([bx - wk * a * (1 + 0.04 * i / 6) - w, y]); }
+    return R([...top, ...r, [bx + wk * a * 0.6, hc + down * b + 6 * u], [bx - wk * a * 0.6, hc + down * b + 6 * u], ...l]);   // l runs bottom -> top
+  };
+  if (st === "bob") fill(hood(1.12, 0.62));
+  else if (st === "long") fill(hood(1.08, 1.3, 0.6));
+  else if (st === "wavy") fill(hood(1.12, 0.9, 1));
+  else if (st === "afro") {
+    const ds: [number, number, number][] = [];
+    for (let i = 0; i <= 12; i++) { const t = rad(160 + (220 * i) / 12); ds.push([bx + 1.12 * a * Math.cos(t), hc - 0.12 * b + 1.05 * b * Math.sin(t), 24 * u]); }
+    cloud(p, ds.map(([x, y, r]) => { const [q] = R([[x, y]]); return [q[0], q[1], r]; }), col, ow, R(ellPts(bx, hc - 0.1 * b, 1.1 * a, 1.0 * b)));
+  } else if (st === "ponytail") {
+    const [q] = R([side ? [cx - 0.95 * a, hc - 0.35 * b] : [cx + 0.82 * a, hc - 0.62 * b]]);
+    fill(tear(q[0], q[1], 0.3 * a, 0.95 * b, side ? 130 : 60)); p.ell(q[0], q[1], 7 * u, 7 * u, o.topCol ?? "#e0453c", 1.6 * u);
+  } else if (st === "bun") {
+    const [q] = R([side ? [cx - 0.55 * a, hc - 0.92 * b] : [cx, hc - 1.12 * b]]);
+    p.ell(q[0], q[1], 0.36 * a, 0.33 * b, col, ow);
+  } else if (st === "pigtails") {
+    for (const s of side ? [-1] : [-1, 1]) { const [q] = R([[cx + s * 1.0 * a, hc - 0.05 * b]]); fill(tear(q[0], q[1], 0.26 * a, 1.0 * b, s < 0 ? 105 : 75)); p.ell(q[0], q[1], 6 * u, 6 * u, o.topCol ?? "#e0453c", 1.6 * u); }
+  }
+};
+/** hair on the head (replaces the classic hair cap) */
+const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, facing: number, side: boolean) => {
+  const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, W = 2 * a, HH = 2 * b, u = W / 100, crown = hc - b, ow = 0.85 * 5 * u;
+  const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
+  /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
+  const cap = (cutK: number, grow = 1.03): P2[] => {
+    const cut = crown + (side ? Math.min(cutK, 0.34) : cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
+    return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
+  };
+  /** close the cap with an edge from its last point back to its first; dy(t) shapes it (t 0 -> 1) */
+  const edge = (arc: P2[], dy: (t: number) => number, n = 10): P2[] => {
+    const [x0, y0] = arc[arc.length - 1], [x1, y1] = arc[0], out = [...arc];
+    for (let i = 1; i < n; i++) { const t = i / n; out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + (side ? Math.min(dy(t), 4 * u) : dy(t))]); }
+    return out;
+  };
+  const fill = (pts: P2[], c = col, w = ow) => { if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35); p.poly(pts, null, w); };
+  const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
+  const scallop = (t: number) => (Math.round(t * 10) % 2 ? 4 * u : 0);
+  switch (st) {
+    case "buzz": fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.3), ow * 0.6); break;
+    case "side": { const c = cap(0.44); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 16 * u)); part(cx - s * 18 * u); break; }
+    case "spiky": {
+      const c = cap(0.4), out: P2[] = [], step = Math.max(3, Math.round(c.length / 9));
+      c.forEach((q, i) => { out.push(q); if (i % step === Math.floor(step / 2) && i > 1 && i < c.length - 2) out.push([cx + (q[0] - cx) * 1.28, hc + (q[1] - hc) * 1.28]); });
+      if (out.length > 3) fill(edge(out, scallop)); break;
+    }
+    case "curly": case "afro": {
+      const c = cap(st === "afro" ? 0.32 : 0.42, 1.0); if (c.length < 3) break;
+      const ds: [number, number, number][] = [], step = Math.max(2, Math.round(c.length / 11)), r = (st === "afro" ? 13 : 11) * u;
+      c.forEach((q, i) => { if (i % step === 0) ds.push([cx + (q[0] - cx) * 1.03, hc + (q[1] - hc) * 1.03, r]); });
+      const [x0, y0] = c[c.length - 1], [x1, y1] = c[0];
+      for (let i = 1; i < 6; i++) ds.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + 3 * u, r * 0.85]);
+      cloud(p, ds, col, ow, c);
+      for (let i = 0; i < 3; i++) { const q = c[Math.floor(((i + 1) * c.length) / 4)]; p.arc(cx + (q[0] - cx) * 0.9, hc + (q[1] - hc) * 0.9, 5 * u, 4 * u, 200, 340, 1.4 * u, dark); }
+      break;
+    }
+    case "bob": { const c = cap(0.4); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
+    case "long": case "wavy": { const c = cap(0.42); if (c.length > 2) fill(edge(c, st === "wavy" ? (t) => 4 * u * Math.sin(t * Math.PI * 3) : (t) => (s > 0 ? t : 1 - t) * 14 * u)); break; }
+    case "ponytail": case "bun": case "pigtails": {
+      const c = cap(0.4); if (c.length < 3) break;
+      fill(edge(c, st === "ponytail" ? scallop : () => 2 * u)); if (st !== "ponytail" && !side) part(cx); break;
+    }
+    case "mohawk": {
+      fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.55), ow * 0.5);
+      if (side) {
+        const c = cap(0.34, 1.0).filter(([, y]) => y < hc - 0.45 * b), out: P2[] = [];
+        c.forEach((q, i) => out.push([cx + (q[0] - cx) * (i % 3 === 1 ? 1.32 : 1.14), hc + (q[1] - hc) * (i % 3 === 1 ? 1.32 : 1.14)]));
+        if (c.length > 2) fill([...c, ...out.reverse()]);
+      } else fill(R([[cx - 9 * u, crown + 0.16 * HH], [cx - 12 * u, crown - 0.08 * HH], [cx - 5 * u, crown - 0.26 * HH], [cx, crown - 0.14 * HH],
+        [cx + 5 * u, crown - 0.32 * HH], [cx + 12 * u, crown - 0.06 * HH], [cx + 9 * u, crown + 0.16 * HH]]));
+      break;
+    }
+    case "bald": {
+      for (const sd of side ? [-1] : [-1, 1]) {
+        const [q] = R([[cx + sd * 0.96 * a, hc - 0.18 * b]]);
+        cloud(p, [[q[0], q[1] - 6 * u, 8 * u], [q[0] + sd * 3 * u, q[1] + 5 * u, 8 * u], [q[0] - sd * 2 * u, q[1] + 14 * u, 6 * u]], col, ow * 0.8);
+      }
+      const [g0] = R([[cx - s * 0.25 * a, hc - 0.72 * b]]); p.arc(g0[0], g0[1], 12 * u, 6 * u, 200, 300, 3 * u, "rgba(255,255,255,0.55)");
+      break;
+    }
+  }
+};
+/** beard, freckles, rosy cheeks (drawn clipped to the head, before its ink ring) */
+const faceSkin = (p: Pen, o: Outfit, cx: number, hc: number, H: Blob, facing: number, side: boolean) => {
+  const u = (2 * H.a) / 100, fx = side ? cx + 22 * u : cx + 7 * u * facing;
+  if (o.cheeks) { p.g.save(); p.g.globalAlpha = 0.35; for (const sd of side ? [1] : [-1, 1]) p.ell(fx + sd * 19 * u, hc + 11 * u, 8 * u, 4.5 * u, "#f08a8a", 0); p.g.restore(); }
+  if (o.freckles) for (const sd of side ? [1] : [-1, 1]) for (let j = 0; j < 3; j++) p.dot(fx + sd * (14 + 5 * j) * u, hc + (8 + (j % 2) * 3) * u, 2.3 * u, "#8a4a32");
+  if (o.beard) {
+    const by = hc + 0.78 * H.b;
+    p.ell(side ? cx + 0.3 * H.a : fx, by, (side ? 0.62 : 0.86) * H.a, 0.52 * H.b, o.beard, 0);
+    p.ell(side ? cx + 28 * u : fx + facing * u, hc + 22 * u, 10 * u, 5 * u, mix(o.skin ?? SKIN, o.beard, 0.15), 0);   // lip gap so the mouth reads
+  }
+};
+const glassesFront = (p: Pen, kind: "round" | "square" | "shades", cx: number, cy: number, W: number, facing: number, turnDepth: number, fk: number) => {
+  const u = W / 100, fu = u * fk, fx = cx + (7 + 5 * turnDepth) * u * facing, ex = 13 * u * (1 + 0.3 * (fk - 1)), rx = 10 * fu, ry = (kind === "round" ? 9.5 : 8) * fu, lw = 2.6 * u;
+  const fill = kind === "shades" ? "rgba(30,24,32,0.88)" : null;
+  for (const sd of [-1, 1]) {
+    const x = fx + sd * ex;
+    if (kind === "round") p.ell(x, cy, rx, ry, fill, lw);
+    else p.poly([[x - rx, cy - ry], [x + rx, cy - ry], [x + rx * 0.9, cy + ry], [x - rx * 0.9, cy + ry]], fill, lw);
+    if (kind === "shades") p.stroke([[x - rx * 0.5, cy - ry * 0.4], [x - rx * 0.1, cy - ry * 0.75]], 1.6 * u, "rgba(255,255,255,0.6)");
+  }
+  p.arc(fx, cy - 1 * u, ex - rx, 3 * u, 200, 340, lw);
+  for (const sd of [-1, 1]) if (sd * facing < 0.5) p.stroke([[fx + sd * (ex + rx), cy - ry * 0.4], [fx + sd * (ex + rx + 9 * u), cy - ry * 0.7]], lw);
+};
+const glassesSide = (p: Pen, kind: "round" | "square" | "shades", hx: number, hy: number, W: number, fk: number) => {
+  const u = W / 100, fu = u * fk, ex = hx + 27 * u, rx = 7 * fu, ry = (kind === "round" ? 9.5 : 8) * fu, lw = 2.6 * u;
+  const fill = kind === "shades" ? "rgba(30,24,32,0.88)" : null;
+  if (kind === "round") p.ell(ex, hy, rx, ry, fill, lw); else p.poly([[ex - rx, hy - ry], [ex + rx, hy - ry], [ex + rx, hy + ry], [ex - rx, hy + ry]], fill, lw);
+  p.stroke([[ex - rx, hy - ry * 0.5], [hx + 2 * u, hy - 4 * u]], lw);
+};
+/** clothing details on the torso (front view, inside the torso clip) */
+const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
+  const j = o.jacket, acc = o.topCol, f = facing, lw = 1.8 * u, dk = shade(j, 0.8);
+  const vee = (w: number, d: number, col: string) => p.poly([[tcx - w, chin - 4 * u], [tcx + w, chin - 4 * u], [tcx + 2 * u * f, chin + d * HH]], col, lw);
+  const lapels = (col: string, d: number) => { for (const sd of [-1, 1]) p.poly([[tcx + sd * 14 * u, chin - 4 * u], [tcx + sd * 28 * u, chin + 0.1 * HH], [tcx + sd * 17 * u, chin + 0.17 * HH], [tcx + 2 * u * f, chin + d * HH]], col, lw); };
+  const btns = (ys: number[], col = shade(j, 0.6)) => ys.forEach((y) => { p.dot(tcx + 2 * u * f, chin + y * HH, 3 * u, INK); p.dot(tcx + 2 * u * f, chin + y * HH, 2.2 * u, col); });
+  switch (o.top!) {
+    case "shirt":
+      p.stroke([[tcx + 2 * u * f, chin + 0.1 * HH], [tcx + 2 * u * f, bot]], 1.4 * u, dk); btns([0.28, 0.5, 0.72], "#f4f1ea");
+      for (const sd of [-1, 1]) p.poly([[tcx + sd * 2 * u, chin + 1 * u], [tcx + sd * 22 * u, chin - 3 * u], [tcx + sd * 14 * u, chin + 0.15 * HH]], mix(j, "#ffffff", 0.45), lw);
+      break;
+    case "tee":
+      p.ell(tcx + 2 * u * f, chin + 0.01 * HH, 19 * u, 7 * u, dk, 1.4 * u, 0, 180);
+      if (acc) { p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 9 * u, 9 * u, acc, lw); p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 3.5 * u, 3.5 * u, j, 0); }
+      break;
+    case "hoodie":
+      p.poly([[tcx - 30 * u, bot - 0.4 * HH], [tcx + 30 * u, bot - 0.4 * HH], [tcx + 38 * u, bot - 0.08 * HH], [tcx - 38 * u, bot - 0.08 * HH]], shade(j, 0.9), lw);
+      p.stroke([[tcx - 12 * u, bot - 0.4 * HH], [tcx - 12 * u, bot - 0.08 * HH]], 1.2 * u, dk);
+      for (const sd of [-1, 1]) { const x = tcx + sd * 8 * u + 2 * u * f; p.stroke([[x, chin + 0.04 * HH], [x + sd * u, chin + 0.34 * HH]], 2.4 * u, acc ?? "#f3ead8"); p.dot(x + sd * u, chin + 0.35 * HH, 2.6 * u, acc ?? "#f3ead8"); }
+      p.band([[tcx - 1.3 * Ta, bot - 0.05 * HH], [tcx + 1.3 * Ta, bot - 0.05 * HH]], shade(j, 0.85), 0.07 * HH, 1.2 * u);
+      break;
+    case "suit": vee(14 * u, 0.44, "#f4f1ea"); lapels(shade(j, 0.78), 0.46); btns([0.56, 0.72]); break;   // no tie (deliberate)
+    case "sweater":
+      p.ell(tcx + 2 * u * f, chin + 0.01 * HH, 19 * u, 7 * u, dk, 1.4 * u, 0, 180);
+      for (const y of [0.3, 0.42]) p.band([[tcx - 1.3 * Ta, chin + y * HH], [tcx + 1.3 * Ta, chin + y * HH]], acc ?? "#f3ead8", 0.05 * HH, 1 * u);
+      p.band([[tcx - 1.3 * Ta, bot - 0.06 * HH], [tcx + 1.3 * Ta, bot - 0.06 * HH]], dk, 0.1 * HH, 1.2 * u);
+      for (let x = -1.2; x <= 1.2; x += 0.12) p.stroke([[tcx + x * Ta, bot - 0.11 * HH], [tcx + x * Ta, bot]], 1 * u, shade(j, 0.7));
+      break;
+    case "apron": {
+      const ac = acc ?? "#f3ead8";
+      for (const sd of [-1, 1]) p.stroke([[tcx + sd * 0.4 * Ta, chin + 0.2 * HH], [tcx + sd * 0.25 * Ta, chin - 2 * u]], 2.6 * u, shade(ac, 0.8));
+      p.poly([[tcx - 0.45 * Ta, chin + 0.18 * HH], [tcx + 0.45 * Ta, chin + 0.18 * HH], [tcx + 0.62 * Ta, bot + 0.1 * HH], [tcx - 0.62 * Ta, bot + 0.1 * HH]], ac, lw);
+      p.band([[tcx - 1.3 * Ta, chin + 0.55 * HH], [tcx + 1.3 * Ta, chin + 0.55 * HH]], shade(ac, 0.85), 0.05 * HH, 1 * u);
+      p.poly([[tcx - 14 * u, chin + 0.68 * HH], [tcx + 14 * u, chin + 0.68 * HH], [tcx + 13 * u, chin + 0.86 * HH], [tcx - 13 * u, chin + 0.86 * HH]], shade(ac, 0.92), 1.4 * u);
+      break;
+    }
+    case "school": {
+      const nc = acc ?? "#2b3f7a";
+      vee(12 * u, 0.32, j);
+      p.poly([[tcx - 0.85 * Ta, chin - 3 * u], [tcx - 12 * u, chin - 3 * u], [tcx + 2 * u * f, chin + 0.32 * HH], [tcx - 0.62 * Ta, chin + 0.26 * HH]], nc, lw);
+      p.poly([[tcx + 0.85 * Ta, chin - 3 * u], [tcx + 12 * u, chin - 3 * u], [tcx + 2 * u * f, chin + 0.32 * HH], [tcx + 0.62 * Ta, chin + 0.26 * HH]], nc, lw);
+      for (const sd of [-1, 1]) p.stroke([[tcx + sd * 0.74 * Ta, chin + 1 * u], [tcx + sd * 0.56 * Ta, chin + 0.22 * HH]], 1.6 * u, "#f4f1ea");
+      const kx = tcx + 2 * u * f, ky = chin + 0.33 * HH;
+      p.poly([[kx - 7 * u, ky - 4 * u], [kx + 7 * u, ky - 4 * u], [kx, ky + 6 * u]], "#d23a3a", 1.4 * u);
+      for (const sd of [-1, 1]) p.poly([[kx, ky + 2 * u], [kx + sd * 9 * u, ky + 0.16 * HH], [kx + sd * 3 * u, ky + 0.17 * HH]], "#d23a3a", 1.4 * u);
+      break;
+    }
+    case "doctor": {
+      vee(14 * u, 0.42, acc ?? "#7fb0d8"); lapels(shade(j, 0.9), 0.44); btns([0.56, 0.74], shade(j, 0.75));
+      const px = tcx - 0.5 * Ta + 4 * u * f, py = chin + 0.36 * HH;
+      p.stroke([[px - 3 * u, py - 8 * u], [px - 3 * u, py + 2 * u]], 3 * u, "#3a6fb0"); p.stroke([[px + 4 * u, py - 6 * u], [px + 4 * u, py + 2 * u]], 3 * u, "#d23a3a");
+      p.poly([[px - 10 * u, py], [px + 10 * u, py], [px + 9 * u, py + 14 * u], [px - 9 * u, py + 14 * u]], shade(j, 0.93), 1.4 * u);
+      break;
+    }
+  }
+};
+/** parts that sit over the torso outline: hoodie hood round the neck, doctor's stethoscope, collars in the side view */
+const topOver = (p: Pen, o: Outfit, tcx: number, chin: number, Ta: number, HH: number, u: number, facing: number, side: boolean) => {
+  const j = o.jacket;
+  if (o.top === "hoodie") {
+    if (side) p.ell(tcx - 0.62 * Ta, chin + 0.04 * HH, 0.42 * Ta, 0.15 * HH, shade(j, 0.85), 2 * u);
+    else p.ell(tcx + 2 * u * facing, chin + 0.03 * HH, 0.66 * Ta, 0.12 * HH, shade(j, 0.85), 2 * u);
+  }
+  if (o.top === "doctor") {
+    const sx = side ? tcx + 0.2 * Ta : tcx + 2 * u * facing;
+    p.arc(sx, chin + 0.04 * HH, side ? 0.5 * Ta : 0.46 * Ta, 0.16 * HH, 10, 170, 2.6 * u, "#5a5f6a");
+    const ex = sx + (side ? 0.5 : 0.46) * Ta * Math.cos(rad(10)), ey = chin + 0.04 * HH + 0.16 * HH * Math.sin(rad(10));
+    p.stroke([[ex, ey], [ex - 2 * u, chin + 0.45 * HH]], 2.6 * u, "#5a5f6a"); p.ell(ex - 2 * u, chin + 0.5 * HH, 5 * u, 5 * u, "#c9ccd2", 1.6 * u);
+  }
+  if (side && (o.top === "shirt" || o.top === "suit" || o.top === "doctor" || o.top === "school"))
+    p.poly([[tcx + 0.3 * Ta, chin - 3 * u], [tcx + 0.85 * Ta, chin + 1 * u], [tcx + 0.4 * Ta, chin + 0.14 * HH]], o.top === "school" ? (o.topCol ?? "#2b3f7a") : mix(j, "#ffffff", 0.45), 1.8 * u);
+};
+/** side-view clothing details inside the torso clip */
+const topSideIn = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number) => {
+  const j = o.jacket, acc = o.topCol;
+  if (o.top === "apron") p.poly([[tcx + 0.2 * Ta, chin + 0.18 * HH], [tcx + 1.4 * Ta, chin + 0.18 * HH], [tcx + 1.4 * Ta, bot + 0.1 * HH], [tcx + 0.3 * Ta, bot + 0.1 * HH]], acc ?? "#f3ead8", 1.8 * u);
+  if (o.top === "sweater") { for (const y of [0.3, 0.42]) p.band([[tcx - 1.3 * Ta, chin + y * HH], [tcx + 1.3 * Ta, chin + y * HH]], acc ?? "#f3ead8", 0.05 * HH, 1 * u); p.band([[tcx - 1.3 * Ta, bot - 0.06 * HH], [tcx + 1.3 * Ta, bot - 0.06 * HH]], shade(j, 0.8), 0.1 * HH, 1.2 * u); }
+  if (o.top === "hoodie") p.band([[tcx - 1.3 * Ta, bot - 0.05 * HH], [tcx + 1.3 * Ta, bot - 0.05 * HH]], shade(j, 0.85), 0.07 * HH, 1.2 * u);
+  if (o.top === "suit" || o.top === "doctor") p.poly([[tcx + 0.55 * Ta, chin], [tcx + 1.1 * Ta, chin + 0.1 * HH], [tcx + 0.7 * Ta, chin + 0.5 * HH]], shade(j, o.top === "suit" ? 0.78 : 0.9), 1.8 * u);
 };
 
 // ---------------- bodies ----------------
@@ -667,7 +893,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.poly([[xc - 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc + 3.5 * u], [xc - 3.5 * u, yc + 3.5 * u]], "#d9dde0", 1.5 * u);
       }
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
-      for (let i = 0; i < 4; i++) {
+      if (o.top) topFront(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
+      else for (let i = 0; i < 4; i++) {
         const y = chin + 0.12 * HH + i * 0.2 * HH;
         if (o.sash && Math.abs(y - (torsoBot - 0.32 * HH)) < 0.08 * HH) continue;
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
@@ -676,6 +903,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
     p.inkRing(tp, ow, thick);
+    if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, facing, false);
     if (o.scarf) scarfFront(p, o.scarf, tcx, chin, T.a, HH, u, facing);
   }
   // in front of the body: hands holding props
@@ -707,10 +935,12 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     hatBehind(p, o, H, 300, hc, light, thick, ow, false);
     const hp = blobPts(300, hc, H);
     p.shadedFill(hp, skin, mul(skin, SH_SKIN), light, H.a);
+    if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, 300, hc, H, hf, false));
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, 300, hc, light, seed, hf, false, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
-    faceFront(p, 300, hc, W, expr, hf, look, lid, brim, skin, o.moustache, o.build === "stout", talk, face, turnDepth, o.faceK ?? 1);
+    faceFront(p, 300, hc, W, expr, hf, look, lid, brim, skin, o.moustache, o.build === "stout", talk, face, turnDepth, o.faceK ?? 1, o.browK ?? 1);
+    if (o.glasses) glassesFront(p, o.glasses, 300, hc, W, hf, turnDepth, o.faceK ?? 1);
   });
   // arms in front of the face (face palm, scratching the head) ride the body rotation
   p.rot = A ? [rad(A), 300, hipY] : null;
@@ -821,9 +1051,11 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   p.clip(tp, () => {
     if (o.belt) p.band([[tcx - 0.65 * T.a, chin - 0.05 * HH], [tcx + 0.75 * T.a, torsoBot - 0.1 * HH]], o.belt!, 5.5 * u, 1.8 * u);
     if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
-    if (!o.dress) for (let i = 0; i < 3; i++) { const y = chin + 0.16 * HH + i * 0.24 * HH; p.dot(tcx + 0.8 * T.a, y, 3 * u, INK); p.dot(tcx + 0.8 * T.a, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7)); }
+    if (o.top) topSideIn(p, o, tcx, chin, torsoBot, T.a, HH, u);
+    else if (!o.dress) for (let i = 0; i < 3; i++) { const y = chin + 0.16 * HH + i * 0.24 * HH; p.dot(tcx + 0.8 * T.a, y, 3 * u, INK); p.dot(tcx + 0.8 * T.a, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7)); }
   });
   p.inkRing(tp, ow, thick);
+  if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, 1, true);
   if (o.scarf) scarfSide(p, o.scarf, tcx, chin, T.a, HH, u, mode === "march" ? phase : 0);
   if (rifle) {
     p.band([B0, B1], "#7a4b2a", 5 * u, 1.5 * u, "round");
@@ -836,10 +1068,12 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     hatBehind(p, o, H, hx, hc, light, thick, ow, true);
     const hp = blobPts(hx, hc, H);
     p.shadedFill(hp, skin, mul(skin, SH_SKIN), light, H.a);
+    if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, hx, hc, H, 1, true));
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, hx, hc, light, seed, 1, true, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
-    faceSide(p, hx, hc, W, expr, lid, brim, skin, o.moustache, o.build === "stout", o.faceK ?? 1);
+    faceSide(p, hx, hc, W, expr, lid, brim, skin, o.moustache, o.build === "stout", o.faceK ?? 1, o.browK ?? 1);
+    if (o.glasses) glassesSide(p, o.glasses, hx, hc, W, o.faceK ?? 1);
   });
   p.rot = null;
 };

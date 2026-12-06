@@ -12,6 +12,7 @@ import { EurekaPreview, EUREKA_FRAMES } from "./videos/preview/EurekaPreview";
 import { MotionDemo, MOTION_FRAMES } from "./videos/preview/MotionDemo";
 import { MotionDemo3D, MOTION3D_FRAMES } from "./videos/preview/MotionDemo3D";
 import { KitDemo3D, KIT3D_FRAMES } from "./videos/preview/KitDemo3D";
+import { PeopleSheet, PEOPLE_W, PEOPLE_H, PEOPLE_FRAMES } from "./videos/castsheet/PeopleSheet";
 
 export const Root: React.FC = () => (
   <>
@@ -27,5 +28,6 @@ export const Root: React.FC = () => (
     <Composition id="MotionDemo" component={MotionDemo} durationInFrames={MOTION_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="MotionDemo3D" component={MotionDemo3D} durationInFrames={MOTION3D_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="KitDemo3D" component={KitDemo3D} durationInFrames={KIT3D_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="PeopleSheet" component={PeopleSheet} durationInFrames={PEOPLE_FRAMES} fps={30} width={PEOPLE_W} height={PEOPLE_H} />
   </>
 );
