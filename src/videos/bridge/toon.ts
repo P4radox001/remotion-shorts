@@ -18,6 +18,8 @@ export type Outfit = {
   jacket: string; pants: string; boots: string; hat?: string | null; belt?: string | null; buttons?: string; rifle?: boolean;
   sash?: string; sword?: boolean; moustache?: string; skin?: string; head?: number; cap?: string; hair?: string; dress?: string;
   build?: Build;
+  /** stick-arm colour (default: jacket mixed with ink) and width in u (default 5.2) */
+  arms?: string; armW?: number;
 };
 type P2 = [number, number];
 
@@ -527,8 +529,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const torsoBot = mode === "sit" ? sole - 0.2 * HH : sole - Bd.legs * HH + bob;
   const chin = torsoBot - Bd.torso * HH, hc = chin - H.b, crown = hc - H.b, hipY = torsoBot - 0.12 * HH;
   const thick = thickAngle(light), ow = 5 * u;
-  const legCol = mix(o.pants, INK, 0.55), armCol = mix(o.jacket, INK, 0.5), footCol = o.boots;
-  const legW = 5.8 * u, footW = 7.5 * u;
+  const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), footCol = o.boots;
+  const legW = 5.8 * u, footW = 7.5 * u, armW = (o.armW ?? 5.2) * u;
   // ---- legs + feet (not rotated) ----
   p.rot = null;
   if (mode === "sit") {
@@ -608,7 +610,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const h = hands[k];
     if (h) arms[i] = { pts: ikArm(sh(side), [300 + h.x * u, chin + h.y * HH], 0.56 * HH, side), front: !!h.front, over: !!h.over };
   });
-  const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
+  const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), armW, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
   // behind the body: rifle, sword, arms
   if (rifle) {
     p.band([R0, R1], "#7a4b2a", 5 * u, 1.5 * u, "round");

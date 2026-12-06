@@ -19,7 +19,7 @@ import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
 
 export const MOTION3D_FRAMES = MOTION_FRAMES;
-const HERO3D: Outfit = { ...HERO, skin: "#f3ece4" };   // pale skin, our own hair / jacket
+const HERO3D: Outfit = { ...HERO, skin: "#f3ece4", arms: "#1e1820", armW: 4.4 };   // pale skin, our own hair / jacket
 
 // ---------------- painted textures ----------------
 const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
