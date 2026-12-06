@@ -18,7 +18,7 @@ import { GradeEffect, GradeParams } from "../bridge/grade";
 // room grade: lifted, coloured blacks (no pure black), brighter mids, a little more colour, violet in the shadows,
 // warm highlights and a soft vignette
 const GRADE_ROOM: GradeParams = {
-  ky: [0.035, 0.13, 0.31, 0.6, 0.84, 0.95, 1], sat: [1.05, 1.15, 1.05],
+  ky: [0.03, 0.15, 0.33, 0.53, 0.71, 0.86, 1], sat: [1.05, 1.15, 1.05],
   tintS: [0.02, 0.006], tintM: [0, 0], tintH: [-0.012, 0.008], vig: [0.18, 0.42],
 };
 import { SU } from "../bridge/cast";
@@ -47,7 +47,7 @@ const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 const plaster = () => canvasTex(512, 512, (g) => {
   g.fillStyle = "#6f93ad"; g.fillRect(0, 0, 512, 512);   // dusty blue: cool wall against the orange jacket and warm lamp
   for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.05)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd(i + 200) > 0.5 ? "255,245,230" : "30,30,60"},0.035)`; g.fillRect(rnd(i + 201) * 512, 0, 6 + 22 * rnd(i + 202), 512); }   // roller streaks
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd(i + 200) > 0.5 ? "255,245,230" : "30,30,60"},0.02)`; g.fillRect(rnd(i + 201) * 512, 0, 6 + 22 * rnd(i + 202), 512); }   // roller streaks
 }, [3, 2]);
 const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
   const h = 512 / rows;
@@ -421,7 +421,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     // swings round through the 3/4 view instead of popping straight to it
     const swap = t >= T && t < T + 0.1, face = 1 - 0.5 * spring((t - T) / 0.35) - 0.5 * confused;
     camObj.position.set(...st.cam);
-    if (t >= 1.69) { room.fg.visible = true; room.fg.position.set(st.cam[0] - 0.24, 0, st.cam[2] - 1.0); }
+    if (t >= 1.69) { room.fg.visible = true; room.fg.position.set(st.cam[0] - 0.3, -0.12, st.cam[2] - 1.1); }
     const front: FrontOpts = {
       mode: "stand", expr: e, blink: swap ? 1 : blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
       tilt: id.tilt - 25 * settle, squash: id.squash - settle - (swap ? 0.05 : 0), hands: t > 1.95 ? gesture("shrug", Math.max(0, spring((t - 2.0) / 0.3)), t) : undefined,   // "...why." face: { browLR: [5 * confused, 0] },
@@ -434,7 +434,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
     const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
     camObj.position.set(...st.cam);
-    if (t >= 3.5) { room.fg.visible = true; room.fg.position.set(st.cam[0] + 0.24, 0, st.cam[2] - 1.0); }
+    if (t >= 3.5) { room.fg.visible = true; room.fg.position.set(st.cam[0] + 0.3, -0.12, st.cam[2] - 1.1); }
     room.pose(-1.0, 0, 0, {
       mode: "stand", expr: e, blink: wink ? 0 : blink, look: 0.75, headTilt: -7 * tiltIn + id.headTilt * 0.5, squash: id.squash + wobble(t, 3.72, 0.05, 5),
       face: { browLR: [0, 7 * tiltIn], wink }, hands: gesture("point", Math.max(0, spring((t - 3.55) / 0.28)), t),   // "Blame the door." thumbs at it
