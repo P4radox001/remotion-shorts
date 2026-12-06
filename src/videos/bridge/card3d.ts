@@ -10,15 +10,20 @@ const K = 1.2;   // canvas pixels per design unit (600 x 1000 design canvas)
 const EMI = 1.0;   // 0.45 gave 0.79, 0.7 gave 0.81
 // the room light turns the plum ink into a vivid purple on screen (#210526 vs the reference #2f1d28), and muting it
 // first barely helped: so the ink is copied onto an UNLIT layer just in front of the card and keeps its own colour
-const INK_RGB = [0x24, 0x17, 0x26], INK_TOL = 30 * 30;
+// tolerance 20: takes the ink, black limbs (#1e1820) and near-black hair (#1e1a22, #2e2230) but not dark brown (#3a2a22),
+// which the shift would turn olive, so brown stays on the lit card
+const INK_RGB = [0x24, 0x17, 0x26], INK_TOL = 20 * 20;
 // the post grade still saturates dark tones (#241726 came out rgb 46,10,53): pre-compensated so it lands near #2f1d28
 const INK_OUT = [49, 42, 46];
+// every near-ink pixel goes to the unlit layer SHIFTED by the same pre-compensation (not flattened to one colour), so
+// dark hair keeps its painted shading, highlight strands and its own hue instead of turning into a flat ink blob
+const INK_OFF = [INK_OUT[0] - INK_RGB[0], INK_OUT[1] - INK_RGB[1], INK_OUT[2] - INK_RGB[2]];
 const inkOnly = (src: HTMLCanvasElement, dst: HTMLCanvasElement) => {
   const w = src.width, h = src.height, im = src.getContext("2d")!.getImageData(0, 0, w, h), d = im.data;
   for (let i = 0; i < d.length; i += 4) {
     const dr = d[i] - INK_RGB[0], dg = d[i + 1] - INK_RGB[1], db = d[i + 2] - INK_RGB[2];
     if (d[i + 3] < 128 || dr * dr + dg * dg + db * db > INK_TOL) d[i + 3] = 0;
-    else { d[i] = INK_OUT[0]; d[i + 1] = INK_OUT[1]; d[i + 2] = INK_OUT[2]; }
+    else { d[i] += INK_OFF[0]; d[i + 1] += INK_OFF[1]; d[i + 2] += INK_OFF[2]; }
   }
   dst.getContext("2d")!.putImageData(im, 0, 0);
 };
