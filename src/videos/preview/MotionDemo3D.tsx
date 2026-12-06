@@ -20,7 +20,8 @@ import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from 
 
 export const MOTION3D_FRAMES = MOTION_FRAMES;
 const HERO3D: Outfit = {
-  ...HERO, skin: "#f3ece4", arms: "#1e1820", armW: 4.4,          // pale skin, our own hair / jacket
+  ...HERO, skin: "#f3ece4", arms: "#1e1820", armW: 6.2,          // pale skin, our own hair / jacket
+  limbs: { arm: "#4d4656", leg: "#5d6282" },                     // inked tubes with a lighter core, mitten hands
   faceK: 1.35, scarf: "#2a8f8a", pocket: true, body: { torso: 1.35, legs: 1.75, egg: 0.2 },
 };
 // expressions change on most words (the 2D clip's track is too sparse for the close shots)
@@ -180,9 +181,9 @@ class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
   hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
-  glowMat: THREE.MeshBasicMaterial; doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2);
+  glowMat: THREE.MeshBasicMaterial; doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); nextLight = new THREE.PointLight("#ffd29a", 7, 6, 2);
   /** the doorway flares at the reset: k = 0 normal, 1 full flash */
-  doorFlare(k: number) { this.glowMat.color.setRGB(1.1 + 1.6 * k, 1.05 + 1.3 * k, 1.0 + 0.9 * k); this.doorLight.intensity = 9 + 30 * k; }
+  doorFlare(k: number) { this.glowMat.color.setRGB(0.95 + 1.8 * k, 0.92 + 1.5 * k, 0.88 + 1.1 * k); this.doorLight.intensity = 9 + 30 * k; this.nextLight.intensity = 7 + 40 * k; }
   constructor() {
     const R = this.root;
     const wallM = lam({ map: plaster() }), woodM = lam({ color: "#2c3d6a" }), trimM = lam({ color: "#e6d6b4" }), panelM = lam({ color: "#3a4f86" });
@@ -198,17 +199,30 @@ class Room {
     // door frame (jambs + lintel stand proud of the wall) and the glowing room beyond
     box(R, trimM, dl - 0.14, dl, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08); box(R, trimM, dr, dr + 0.14, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08);
     box(R, trimM, dl - 0.14, dr + 0.14, DOOR_H, DOOR_H + 0.14, z0, WALL_Z + 0.08);
-    // the next room, painted on a backdrop: warm and bright, but not blown out, so it reads as a place
-    const nextRoom = canvasTex(256, 380, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, 380); gr.addColorStop(0, "#e9b779"); gr.addColorStop(1, "#f6d9a4"); g.fillStyle = gr; g.fillRect(0, 0, 256, 380);
-      g.fillStyle = "#c08a56"; g.fillRect(0, 318, 256, 62);                                         // floor
-      g.fillStyle = "#fff3d6"; g.fillRect(140, 70, 70, 100); g.fillStyle = "#d9a46a"; g.fillRect(173, 70, 4, 100); g.fillRect(140, 118, 70, 4);   // window
-      g.fillStyle = "#cf9a62"; g.fillRect(30, 200, 80, 118); g.fillStyle = "#b98450"; for (let y = 230; y < 318; y += 30) g.fillRect(30, y, 80, 5);   // shelf
-      g.fillStyle = "#b98450"; g.beginPath(); g.ellipse(180, 318, 60, 7, 0, 0, 7); g.fill();            // rug edge
+    // the next room, modelled (so it has depth and ink lines through the doorway): warm walls, a painted back wall with a
+    // window and a picture, an armchair, a bookshelf, a floor lamp, a plant, a rug and its own warm light
+    const NZ0 = z0, NZ1 = -5.0, NX0 = 0.35, NX1 = 3.65, NH = 3.3, warmM = lam({ color: "#e8b77c" });
+    box(R, warmM, NX0 - 0.1, NX0, 0, NH, NZ1, NZ0); box(R, warmM, NX1, NX1 + 0.1, 0, NH, NZ1, NZ0); box(R, lam({ color: "#d9a46a" }), NX0, NX1, NH, NH + 0.1, NZ1, NZ0);
+    const backTex = canvasTex(330, 330, (g) => {
+      g.fillStyle = "#f2cb8c"; g.fillRect(0, 0, 330, 330); g.fillStyle = "#e9bc7c"; for (let x = 0; x < 330; x += 22) g.fillRect(x, 0, 9, 330);   // striped wallpaper
+      const sk = g.createLinearGradient(0, 70, 0, 190); sk.addColorStop(0, "#5b5f9e"); sk.addColorStop(1, "#f3b27a"); g.fillStyle = sk; g.fillRect(180, 70, 100, 120);   // window, dusk
+      g.strokeStyle = "#8a5a34"; g.lineWidth = 8; g.strokeRect(180, 70, 100, 120); g.beginPath(); g.moveTo(230, 70); g.lineTo(230, 190); g.moveTo(180, 130); g.lineTo(280, 130); g.stroke();
+      g.fillStyle = "#3b2a2a"; g.fillRect(48, 92, 74, 58); g.fillStyle = "#86b6c8"; g.fillRect(55, 99, 60, 44); g.fillStyle = "#4f7a4a"; g.beginPath(); g.moveTo(55, 143); g.lineTo(80, 115); g.lineTo(100, 135); g.lineTo(115, 122); g.lineTo(115, 143); g.fill();   // picture
+      g.fillStyle = "#b07a48"; g.fillRect(0, 312, 330, 18);   // skirting
     });
-    this.glowMat = new THREE.MeshBasicMaterial({ map: nextRoom, color: new THREE.Color(1.1, 1.05, 1.0) });
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W * 2, DOOR_W * 2 * 380 / 256), this.glowMat);
-    glow.position.set(DOOR_X, DOOR_W * 380 / 256 - 0.12, z0 - 0.5); R.add(glow);
+    this.glowMat = new THREE.MeshBasicMaterial({ map: backTex, color: new THREE.Color(0.95, 0.92, 0.88) });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(NX1 - NX0, NH), this.glowMat); back.position.set((NX0 + NX1) / 2, NH / 2, NZ1 + 0.01); R.add(back);
+    const nrug = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 48), lam({ color: "#3f7f8c" })); nrug.scale.z = 0.6; nrug.position.set(2.1, 0.012, -4.2); R.add(nrug);
+    const chairM = lam({ color: "#8a3f5e" });   // armchair, plum
+    box(R, chairM, 2.35, 3.15, 0, 0.45, -4.85, -4.15); box(R, chairM, 2.35, 3.15, 0.45, 1.15, -4.95, -4.75);
+    box(R, chairM, 2.3, 2.45, 0.3, 0.72, -4.9, -4.15); box(R, chairM, 3.05, 3.2, 0.3, 0.72, -4.9, -4.15);
+    const shelfM2 = lam({ color: "#7a4a2c" }); box(R, shelfM2, 0.5, 1.4, 0, 1.9, -4.95, -4.6);   // bookshelf + books
+    [0.45, 0.95, 1.45].forEach((y, row) => { for (let i = 0, x = 0.58; x < 1.3; i++) { const w = 0.05 + 0.05 * rnd(row * 17 + i); box(R, lam({ color: BOOKS[(row * 3 + i) % BOOKS.length] }), x, x + w, y, y + 0.3 + 0.1 * rnd(i + row), -4.62, -4.48); x += w + 0.01; } });
+    box(R, lam({ color: "#2a2a30" }), 3.3, 3.34, 0, 1.55, -4.62, -4.58);   // floor lamp
+    const nshade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.26, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.72), side: THREE.DoubleSide }));
+    nshade.position.set(3.32, 1.65, -4.6); R.add(nshade);
+    plant(R, 1.75, -4.75, 1.1);
+    this.nextLight.position.set(2.0, 2.7, -4.0); R.add(this.nextLight);
     this.doorLight.position.set(DOOR_X, 1.5, WALL_Z - 0.1); R.add(this.doorLight);
     // rug: a thin disc, so the ink pass outlines its edge
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#7a2a26" }), lam({ map: rugTop() }), lam({ color: "#7a2a26" })]);
@@ -415,7 +429,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
 };
 
 const makeBloom = () => {
-  const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.45, luminanceThreshold: 1.0, luminanceSmoothing: 0.2, mipmapBlur: true, levels: 6, radius: 0.65 });
+  const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.45, luminanceThreshold: 1.2, luminanceSmoothing: 0.2, mipmapBlur: true, levels: 6, radius: 0.65 });
   const mip = b.mipmapBlurPass, setSize = mip.setSize.bind(mip);
   mip.setSize = (w: number, h: number) => setSize(Math.round((1920 * w) / Math.max(h, 1)), 1920);
   return b;

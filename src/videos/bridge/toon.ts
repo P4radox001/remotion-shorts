@@ -22,7 +22,9 @@ export type Outfit = {
   arms?: string; armW?: number;
   /** opt-in looks (defaults keep the bridge cast unchanged): face-feature scale, a scarf colour, a chest pocket, and
    *  body proportions in head-heights (torso, legs), torso width and pear-ness (egg) */
-  faceK?: number; scarf?: string; pocket?: boolean; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
+  faceK?: number; scarf?: string; pocket?: boolean;
+  /** inked-tube limbs: dark outline with a lighter core (arm / leg core colours), and mitten hands with a thumb */
+  limbs?: { arm: string; leg: string }; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
 };
 type P2 = [number, number];
 
@@ -469,6 +471,13 @@ const scarfSide = (p: Pen, col: string, tcx: number, chin: number, ta: number, H
 
 // ---------------- bodies ----------------
 export type Arms = [P2[], P2[]];
+/** limb stroke: plain (default) or an inked tube with a lighter core (Outfit.limbs) */
+const limb = (p: Pen, pts: P2[], w: number, col: string, core?: string) => { if (!core) { p.stroke(pts, w, col); return; } p.stroke(pts, w, INK); p.stroke(pts, w * 0.48, core); };
+/** hand: ink dot (default) or a small mitten with the thumb up (side = which way the thumb points) */
+const handAt = (p: Pen, x: number, y: number, u: number, mitt: boolean, side = 1) => {
+  if (!mitt) { p.dot(x, y, 5.5 * u); return; }
+  p.ell(x, y, 5.4 * u, 4.6 * u, INK, 0); p.ell(x + side * 3.4 * u, y - 3.8 * u, 2 * u, 3 * u, INK, 0);
+};
 const buildOf = (o: Outfit) => ({ ...BUILD[o.build ?? "adult"], ...(o.body ?? {}) });
 /** held prop; for the hammer the number is the strike 0 (raised) .. 1 (struck) */
 export type Prop = null | "icecream" | "shako" | ["hammer", number];
@@ -554,7 +563,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   if (mode === "sit") {
     for (const side of [-1, 1]) {
       const h: P2 = [300 + side * 15 * u, hipY], k: P2 = [300 + side * 36 * u, hipY + 0.2 * HH], f: P2 = [300 + side * 44 * u, sole - 8 * u];
-      p.stroke(curve(h, k, f), legW, legCol);
+      limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
       footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol);
     }
   } else if (mode === "fall") {
@@ -563,7 +572,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       [[300 + 15 * u, hipY], [300 + 50 * u, hipY + 0.45 * HH], [300 + 76 * u, hipY + 0.22 * HH]],
     ];
     legs.forEach(([h, k, f], i) => {
-      p.stroke(curve(h, k, f), legW, legCol);
+      limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
       footStroke(p, f, [f[0] + (i ? 14 : -14) * u, f[1] + (i ? -6 : 4) * u], footW, footCol);
     });
   } else if (o.dress) {
@@ -578,7 +587,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const up = Math.max(0, Math.sin(two * (phase + ph))) * L;
       const hx = 300 + side * 15 * u, fx = 300 + side * 22 * u, fy = sole - 4 * u - up;
       const k: P2 = [(hx + fx) / 2 + side * (1.5 * u + up * 0.16), (hipY + fy) / 2 - up * 0.08];
-      p.stroke(curve([hx, hipY], k, [fx, fy]), legW, legCol);
+      limb(p, curve([hx, hipY], k, [fx, fy]), legW, legCol, o.limbs?.leg);
       footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol);
     }
   }
@@ -628,7 +637,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const h = hands[k];
     if (h) arms[i] = { pts: ikArm(sh(side), [300 + h.x * u, chin + h.y * HH], 0.56 * HH, side), front: !!h.front, over: !!h.over };
   });
-  const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), armW, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
+  const drawArm = (a: Arm) => { limb(p, curve(a.pts[0], a.pts[1], a.pts[2]), armW, armCol, o.limbs?.arm); handAt(p, a.pts[2][0], a.pts[2][1], u, !!o.limbs, a.pts[2][0] >= 300 ? -1 : 1); };
   // behind the body: rifle, sword, arms
   if (rifle) {
     p.band([R0, R1], "#7a4b2a", 5 * u, 1.5 * u, "round");
@@ -774,7 +783,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   for (const L of legs) {
     const knee = mode === "swing" ? ([300 + l1 * 0.98 + (L.near ? 0 : -6 * u), hipY + 6 * u] as P2) : ik(hip, L.ank, l1, l2);
     const hp0: P2 = [300 + (L.near ? 0 : -5 * u), hipY];
-    p.stroke([hp0, knee, L.ank], 5.8 * u, L.near ? nearCol : farCol);
+    limb(p, [hp0, knee, L.ank], 5.8 * u, L.near ? nearCol : farCol, o.limbs ? (L.near ? o.limbs.leg : shade(o.limbs.leg, 0.78)) : undefined);
     const c = Math.cos(L.pitch), s = Math.sin(L.pitch);
     footStroke(p, [L.ank[0] - 3 * u * c, L.ank[1] - 3 * u * s], [L.ank[0] + 13 * u * c, L.ank[1] + 13 * u * s + 0.5 * u],
       7.5 * u, L.near ? footCol : footCol === INK ? INK : shade(footCol, 0.82));
@@ -807,7 +816,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     far = [S, [(S[0] + hN[0]) / 2 - 4 * u, (S[1] + hN[1]) / 2 - 0.02 * HH], [hN[0] - 6 * u, hN[1] - 0.08 * HH]];
   } else if (rifle) { near = [S, [S[0] - 4 * u, S[1] + 0.42 * HH], B0]; far = mode === "march" ? swingArm(rad(30) * nearFwd) : swingArm(0); }
   else { near = swingArm(rad(-30) * nearFwd); far = mode === "march" ? swingArm(rad(30) * nearFwd) : null; }
-  if (far) { p.stroke(curve(far[0], far[1], far[2]), armW, farArm); p.dot(far[2][0], far[2][1], 5.5 * u); }
+  if (far) { limb(p, curve(far[0], far[1], far[2]), armW, farArm, o.limbs ? shade(o.limbs.arm, 0.78) : undefined); handAt(p, far[2][0], far[2][1], u, !!o.limbs, 1); }
   p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light);
   p.clip(tp, () => {
     if (o.belt) p.band([[tcx - 0.65 * T.a, chin - 0.05 * HH], [tcx + 0.75 * T.a, torsoBot - 0.1 * HH]], o.belt!, 5.5 * u, 1.8 * u);
@@ -820,7 +829,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     p.band([B0, B1], "#7a4b2a", 5 * u, 1.5 * u, "round");
     p.band([lerp2(B0, B1, 0.6), B1], "#8d949c", 2.4 * u, 1.2 * u, "round");
   }
-  p.stroke(curve(near[0], near[1], near[2]), armW, armCol); p.dot(near[2][0], near[2][1], 5.5 * u);
+  limb(p, curve(near[0], near[1], near[2]), armW, armCol, o.limbs?.arm); handAt(p, near[2][0], near[2][1], u, !!o.limbs, 1);
   // ---- head ----
   const hx = 300 + 4 * u, [scx, scy] = p.P(hx, chin);
   squashHead(p, squash, scx, scy, () => {
