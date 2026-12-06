@@ -275,6 +275,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   if (s === 0) {
     const p = ease(t / 3), cx = -1.0;
     st = { cam: [cx, 1.25, 7.4 - 0.7 * p], look: [cx, 1.15, 0], cInf: 3 };
+    if (t >= 1.69) st = { cam: [-0.92, 1.45, 2.9 - 0.12 * (t - 1.69)], look: [-1.0, 1.42, 0], cInf: 8 };   // cut on "forget": medium close
     room.lamp(-0.5, -0.9, 1, t, -1.1, 0);
     // walk in from off-screen left: steady pace, then the last step brakes; the stride phase comes from the distance
     // covered (feet never slide) and the walk is 2.5 cycles long, so it ends on a contact with both feet down
@@ -295,6 +296,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
     st = { cam: [cx, 1.32, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.24, 0], cInf: 9 };
+    if (t < 3.5) st = { cam: [DOOR_X - 0.35, 1.05, 0.4 - 0.35 * (t - 3)], look: [DOOR_X, 1.35, WALL_Z], cInf: 4, roll: 0.03 };   // insert on "Blame the": the door
     room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
     const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
     camObj.position.set(...st.cam);
@@ -305,6 +307,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
     st = { cam: [cx, 1.3, 6.6 - 0.6 * p], look: [cx, 1.25, 0], cInf: 3.5 };
+    if (t >= 5.34 && t < 6.46) st = { cam: [1.95, 2.8, 0.45 - 0.2 * (t - 5.34)], look: [1.95, 3.1, WALL_Z + 0.35], cInf: 6, roll: -0.04 };   // insert: the memory cards filing in
     room.lamp(1.15, -0.9, 1, t, 0.55, 0);
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
