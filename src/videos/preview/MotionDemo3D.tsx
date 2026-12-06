@@ -10,7 +10,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit } from "../bridge/toon";
+import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxStars, INK } from "../bridge/toon";
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
@@ -144,6 +144,32 @@ const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
   plant(R, -2.2, 4.4, 1.9);   // only leaf tips reach the left frame edge, clear of the walk-in
   plant(R, 2.35, 3.7, 1.6);
 };
+// ---------------- 2D emotion marks drawn on the card around the head (they travel with him in 3D) ----------------
+const qmark = (g: CanvasRenderingContext2D) => {
+  g.font = "900 96px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  g.lineWidth = 14; g.strokeStyle = INK; g.strokeText("?", 0, 0); g.fillStyle = "#ffd84a"; g.fillText("?", 0, 0);
+};
+const sparkle = (g: CanvasRenderingContext2D, r: number) => {
+  g.beginPath();
+  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 - Math.PI / 2, rr = k % 2 ? r * 0.28 : r; g[k ? "lineTo" : "moveTo"](rr * Math.cos(a), rr * Math.sin(a)); }
+  g.closePath(); g.lineWidth = 7; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(); g.fillStyle = "#fffbe8"; g.fill();
+};
+const emote = (g: CanvasRenderingContext2D, expr: string, t: number, hx: number, hy: number, R: number) => {
+  const top = hy - R * 1.1;
+  if (expr === "nervous") for (let i = 0; i < 2; i++) {               // "...and forget why": question marks pop up
+    const k = spring((t - 1.78 - 0.2 * i) / 0.3); if (k < 0.02) continue;
+    g.save(); g.translate(hx + R * (i ? 1.05 : 0.75), top - 20 - i * 70 + 6 * Math.sin(t * 4 + i)); g.rotate((i ? 0.28 : -0.12) + 0.08 * Math.sin(t * 3 + i));
+    g.scale(k * (i ? 0.75 : 1), k * (i ? 0.75 : 1)); qmark(g); g.restore();
+  }
+  if (expr === "smug") {                                              // the wink glints
+    const k = Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - 3.7) / 0.45)) * Math.PI));
+    if (k > 0.02) { g.save(); g.translate(hx + R * 0.95, hy - R * 0.75); g.rotate(t * 2); g.scale(k, k); sparkle(g, 42); g.restore(); }
+  }
+  if (expr === "smile_closed" && t > 6.46 && t < 7.5) {               // "...by room.": pleased little twinkles
+    for (let i = 0; i < 2; i++) { const k = Math.max(0, Math.sin(((t - 6.5 - 0.25 * i) * 2.4) % Math.PI)); g.save(); g.translate(hx + (i ? -1.0 : 1.0) * R, top + 30 * i); g.scale(k * 0.6, k * 0.6); sparkle(g, 40); g.restore(); }
+  }
+  if (expr === "dazed") { g.save(); g.translate(hx - 210 * 0.75, top - 70); g.scale(0.75, 0.75); fxStars(new Pen(g), t * 0.9); g.restore(); }
+};
 class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
@@ -201,6 +227,25 @@ class Room {
     });
     const coneH = 3.3, coneGeo = new THREE.ConeGeometry(Math.tan(0.5) * coneH, coneH, 48, 1, true); coneGeo.translate(0, -coneH / 2, 0);
     this.cone = new THREE.Mesh(coneGeo, this.coneMat); this.cone.layers.set(NOINK); R.add(this.cone);
+    // low dusk sun through the (off-screen left) window: a slanted shaft of two crossed additive quads, and the four
+    // window panes printed on the floor where it lands
+    const WIN = new THREE.Vector3(-5.0, 2.2, -2.85), HIT_F = new THREE.Vector3(-2.3, 0, -1.55), len = WIN.distanceTo(HIT_F);
+    const beamMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `varying vec2 vUv; void main(){ float x = sin(3.14159*vUv.x); float a = 0.075 * x*x * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y) * (0.55 + 0.45*vUv.y);
+        gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * a, 1.0); }`,
+    });
+    const beam = new THREE.Group();
+    for (let i = 0; i < 2; i++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1.1, len), beamMat); q.rotation.y = i * Math.PI / 2; q.layers.set(NOINK); beam.add(q); }
+    beam.position.copy(WIN).add(HIT_F).multiplyScalar(0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), WIN.clone().sub(HIT_F).normalize()); R.add(beam);
+    const panes = canvasTex(256, 160, (g) => {
+      g.fillStyle = "#000"; g.fillRect(0, 0, 256, 160); g.filter = "blur(6px)"; g.fillStyle = "rgb(255,190,120)";
+      for (const [x, y] of [[20, 14], [134, 14], [20, 84], [134, 84]]) g.fillRect(x, y, 102, 62);
+    });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.0), new THREE.MeshBasicMaterial({ map: panes, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+    patch.rotation.set(-Math.PI / 2, 0, -0.42); patch.position.set(HIT_F.x + 0.3, 0.01, HIT_F.z + 0.1); patch.layers.set(NOINK); R.add(patch);
     const dp = new Float32Array(70 * 3);
     this.dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(dp, 3)),
       new THREE.PointsMaterial({ map: dotTex(), size: 0.035, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: "#ffe2b0" }));
@@ -253,7 +298,7 @@ class Room {
     // light direction in the card's own 2D space (canvas angle the light comes FROM): feeds the drawing's painted
     // crescents and the extra form shading below
     const [cx0, chin] = handPoint(HERO3D, { x: 0, y: 0 }, 1, opts.facing ?? 0), [rx] = handPoint(HERO3D, { x: 100, y: 0 }, 1, opts.facing ?? 0);
-    const R = (rx - cx0) / 2, [hcx, hcy] = handPoint(HERO3D, { x: 0, y: -0.5 }, 1, opts.facing ?? 0);
+    const R = (rx - cx0) / 2, [hcx0, hcy] = handPoint(HERO3D, { x: 0, y: -0.5 }, 1, opts.facing ?? 0), hcx = side ? hcx0 + 0.08 * R : hcx0;   // bodySide puts the head 4u forward
     const L = this.spot.position, lx = (L.x - x) * Math.cos(yaw) - (L.z - z) * Math.sin(yaw), ly = L.y - (y + (975 - hcy) * SU);
     const ang = Math.atan2(-ly, lx), ux = Math.cos(ang), uy = Math.sin(ang);
     const g = this.heroCv.getContext("2d")!;
@@ -262,7 +307,7 @@ class Room {
     g.save(); g.globalCompositeOperation = "source-atop";
     g.save(); g.beginPath(); g.arc(hcx, hcy, R * 1.25, 0, 7); g.clip();                 // head: lit toward the lamp, cool falloff at the far rim
     const sx = hcx + ux * 0.4 * R, sy = hcy + uy * 0.4 * R, hg = g.createRadialGradient(sx, sy, 0.05 * R, sx, sy, 1.55 * R);
-    hg.addColorStop(0, "rgba(255,247,232,0.32)"); hg.addColorStop(0.4, "rgba(255,247,232,0)"); hg.addColorStop(0.68, "rgba(84,74,120,0.1)"); hg.addColorStop(1, "rgba(66,56,104,0.55)");
+    hg.addColorStop(0, "rgba(255,247,232,0.32)"); hg.addColorStop(0.4, "rgba(255,247,232,0)"); hg.addColorStop(0.68, "rgba(84,74,120,0.1)"); hg.addColorStop(1, `rgba(66,56,104,${side ? 0.3 : 0.55})`);   // the profile head already paints its own crescent
     g.fillStyle = hg; g.fillRect(0, 0, 600, 1000); g.restore();
     g.beginPath(); g.rect(0, chin + 6, 600, 1000); g.clip();                             // body: across the light + darker toward the feet
     let bg = g.createLinearGradient(300 + ux * 120, 0, 300 - ux * 120, 0);
@@ -271,6 +316,7 @@ class Room {
     bg = g.createLinearGradient(0, chin, 0, 975); bg.addColorStop(0, "rgba(40,30,70,0)"); bg.addColorStop(1, "rgba(40,30,70,0.38)");
     g.fillStyle = bg; g.fillRect(0, 0, 600, 1000);
     g.restore();
+    emote(g, (side ? side.expr : opts0.expr) ?? "neutral", t, hcx, hcy, R);
     this.heroTex.needsUpdate = true;
     const dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
     this.shadowCard.position.set(x, Math.hypot(x, z + 0.2) < 2.3 ? 0.034 : 0.006, z); this.shadowCard.rotation.y = Math.atan2(-dx, -dz);
@@ -299,11 +345,13 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     const u = Math.max(0, t - (T - TD)), dist = t >= T ? D : t < T - TD ? v * t : v * (T - TD) + v * (u - (u * u) / (2 * TD));
     const walking = t < T, phase = (dist / CYCLE) % 1;
     const settle = wobble(t, T, 0.07, 4.5), confused = spring((t - 1.69) / 0.45);
-    const face = 0.75 - 0.25 * spring((t - T) / 0.4) - 0.5 * confused;
+    // the turn to camera starts from the front view's own profile (facing 1), hides the swap in a blink + small dip, then
+    // swings round through the 3/4 view instead of popping straight to it
+    const swap = t >= T && t < T + 0.1, face = 1 - 0.5 * spring((t - T) / 0.35) - 0.5 * confused;
     camObj.position.set(...st.cam);
     const front: FrontOpts = {
-      mode: "stand", expr: e, blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
-      tilt: id.tilt - 25 * settle, squash: id.squash - settle, face: { browLR: [5 * confused, 0] },
+      mode: "stand", expr: e, blink: swap ? 1 : blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
+      tilt: id.tilt - 25 * settle, squash: id.squash - settle - (swap ? 0.05 : 0), face: { browLR: [5 * confused, 0] },
     };
     room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
