@@ -81,12 +81,18 @@ const plant = (R: THREE.Object3D, x: number, z: number, s: number) => {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.38 * s, 20), lam({ color: "#a65a38" }));
   pot.position.set(x, 0.19 * s, z); pot.castShadow = true; R.add(pot);
   const leafM = lam({ color: "#3f6e3a" }), leafM2 = lam({ color: "#5c8a46" });
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.18 * s, 0.02 * s, 20), lam({ color: "#3a2618" }));
+  soil.position.set(x, 0.37 * s, z); R.add(soil);
+  // every leaf grows out of the soil: its base sits near the pot centre and it points up and out along its own axis
+  const Z = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + 0.3, up = 0.55 + 0.35 * rnd(i + 40), len = (0.38 + 0.18 * rnd(i + 41)) * s;
+    const a = i * 2.4 + 0.3, el = 0.55 + 0.6 * rnd(i + 40), len = (0.38 + 0.18 * rnd(i + 41)) * s;
+    const dir = new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el));
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), i % 2 ? leafM : leafM2);
     leaf.scale.set(0.11 * s, 0.025 * s, len / 2);
-    leaf.position.set(x + Math.sin(a) * len * 0.45, (0.4 + up * 0.55) * s, z + Math.cos(a) * len * 0.45);
-    leaf.rotation.set(-0.5 - 0.5 * (1 - up), a, 0, "YXZ"); leaf.castShadow = true; R.add(leaf);
+    leaf.quaternion.setFromUnitVectors(Z, dir);
+    leaf.position.set(x + 0.04 * s * Math.sin(a), 0.37 * s, z + 0.04 * s * Math.cos(a)).addScaledVector(dir, len / 2);
+    leaf.castShadow = true; R.add(leaf);
   }
 };
 const dress = (R: THREE.Object3D, trimM: THREE.Material) => {

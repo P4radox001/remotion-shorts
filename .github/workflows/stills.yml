@@ -1,0 +1,24 @@
+# Render a few frames of a composition as PNG stills (look checks, no video).
+# Run: gh workflow run stills.yml -f composition=MotionDemo3D -f frames=25,100,245
+name: stills
+on:
+  workflow_dispatch:
+    inputs:
+      composition: { description: "Composition id", default: "MotionDemo3D" }
+      frames: { description: "Comma-separated frame numbers", default: "0" }
+      props: { description: "inputProps JSON", default: "{}" }
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: render stills
+        env: { PROPS: "${{ inputs.props }}" }
+        run: mkdir -p out/stills && node scripts/render-stills.mjs "${{ inputs.composition }}" "${{ inputs.frames }}" out/stills
+      - uses: actions/upload-artifact@v4
+        with: { name: stills, path: out/stills/*.png, retention-days: 3 }
