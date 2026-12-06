@@ -31,7 +31,7 @@ const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 };
 const plaster = () => canvasTex(512, 512, (g) => {
-  g.fillStyle = "#9a8478"; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = "#6f93ad"; g.fillRect(0, 0, 512, 512);   // dusty blue: cool wall against the orange jacket and warm lamp
   for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.03)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
 }, [3, 2]);
 const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
@@ -47,7 +47,7 @@ const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvas
 }, rep);
 const rugTop = () => canvasTex(1024, 1024, (g) => {
   for (let i = 5; i >= 0; i--) {
-    g.fillStyle = i % 2 ? "#9c6a3c" : "#c99a62"; g.beginPath(); g.arc(512, 512, 90 + 84 * i, 0, 7); g.fill();
+    g.fillStyle = i % 2 ? "#b8453a" : "#ecd09a"; g.beginPath(); g.arc(512, 512, 90 + 84 * i, 0, 7); g.fill();
     g.strokeStyle = "rgba(60,30,15,0.35)"; g.lineWidth = 4; g.stroke();
   }
   g.strokeStyle = "#241726"; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.stroke();
@@ -149,7 +149,7 @@ class Room {
   hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
   constructor() {
     const R = this.root;
-    const wallM = lam({ map: plaster() }), woodM = lam({ map: woodPlanks("#6e4a32", 6, [2, 1]) }), trimM = lam({ color: "#5a3a26" });
+    const wallM = lam({ map: plaster() }), woodM = lam({ color: "#2c3d6a" }), trimM = lam({ color: "#e6d6b4" }), panelM = lam({ color: "#3a4f86" });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: woodPlanks("#7a5236", 8, [4, 4]) }));
     floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; R.add(floor);
     // back wall with a door opening, wainscot and panels
@@ -158,7 +158,7 @@ class Room {
     const wz = WALL_Z + 0.05;
     box(R, woodM, -8, dl - 0.14, 0, 1.15, WALL_Z, wz); box(R, woodM, dr + 0.14, 8, 0, 1.15, WALL_Z, wz);
     box(R, trimM, -8, dl - 0.14, 1.15, 1.22, WALL_Z, wz + 0.04); box(R, trimM, dr + 0.14, 8, 1.15, 1.22, WALL_Z, wz + 0.04);
-    for (let x = -7.6; x < 7.6; x += 0.9) if (x + 0.6 < dl - 0.2 || x > dr + 0.2) box(R, trimM, x, x + 0.6, 0.2, 0.95, wz, wz + 0.05);
+    for (let x = -7.6; x < 7.6; x += 0.9) if (x + 0.6 < dl - 0.2 || x > dr + 0.2) box(R, panelM, x, x + 0.6, 0.2, 0.95, wz, wz + 0.05);
     // door frame (jambs + lintel stand proud of the wall) and the glowing room beyond
     box(R, trimM, dl - 0.14, dl, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08); box(R, trimM, dr, dr + 0.14, 0, DOOR_H + 0.14, z0, WALL_Z + 0.08);
     box(R, trimM, dl - 0.14, dr + 0.14, DOOR_H, DOOR_H + 0.14, z0, WALL_Z + 0.08);
@@ -166,11 +166,11 @@ class Room {
     glow.position.set(DOOR_X, DOOR_H / 2, z0 - 0.4); R.add(glow);
     const doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); doorLight.position.set(DOOR_X, 1.5, WALL_Z - 0.1); R.add(doorLight);
     // rug: a thin disc, so the ink pass outlines its edge
-    const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#6a4228" }), lam({ map: rugTop() }), lam({ color: "#6a4228" })]);
+    const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#7a2a26" }), lam({ map: rugTop() }), lam({ color: "#7a2a26" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
     dress(R, trimM);
     // light: cool fill + warm hanging lamp (spot with a shadow map that also sees the NOINK character card)
-    R.add(new THREE.HemisphereLight("#9ea0c0", "#4a3a40", 1.3));
+    R.add(new THREE.HemisphereLight("#b8c8ea", "#5a4a44", 1.7));
     this.spot = new THREE.SpotLight("#ffd9a0", 60, 14, 0.7, 0.5, 2);
     this.spot.castShadow = true; this.spot.shadow.mapSize.set(2048, 2048); this.spot.shadow.bias = -0.0004; this.spot.shadow.normalBias = 0.02;
     this.spot.shadow.camera.layers.enable(NOINK); 
@@ -220,7 +220,7 @@ class Room {
     }
   }
   lamp(x: number, z: number, flick: number, t: number, tx = x, tz = z, y = 3.2, fillK = 1) {
-    this.spot.position.set(x, y, z); this.spot.target.position.set(tx, 0.4, tz); this.spot.intensity = 75 * flick;
+    this.spot.position.set(x, y, z); this.spot.target.position.set(tx, 0.4, tz); this.spot.intensity = 95 * flick;
     this.bulb.position.set(x, y, z); this.cord.position.set(x, y + 1.5, z);
     this.cone.position.set(x, y, z); this.cone.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(tx - x, 0.4 - y, tz - z).normalize()); this.coneMat.uniforms.uA.value = 0.07 * flick; this.fill.position.set(tx, 2.6, tz + 1.8); this.fill.intensity = 6 * fillK * flick;
     (this.bulb.material as THREE.MeshBasicMaterial).color.setRGB(5 * flick, 4.4 * flick, 3.2 * flick);
@@ -381,7 +381,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
 const dpr = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
 const View: React.FC<{ s: number; alpha: number }> = ({ s, alpha }) => (
   <AbsoluteFill style={{ opacity: alpha }}>
-    <ThreeCanvas width={W} height={H} {...(dpr() ? { dpr: dpr() } : {})} shadows gl={{ antialias: false, stencil: false, toneMappingExposure: 1.0 }}
+    <ThreeCanvas width={W} height={H} {...(dpr() ? { dpr: dpr() } : {})} shadows gl={{ antialias: false, stencil: false, toneMappingExposure: 1.12 }}
       camera={{ fov: 40, near: 0.1, far: 60 }}>
       <Inner s={s} />
     </ThreeCanvas>
