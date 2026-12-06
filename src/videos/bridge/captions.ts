@@ -36,7 +36,9 @@ export const capWords = (g: CanvasRenderingContext2D, chunks: Word[], t: number,
   g.save(); g.translate(x, y);
   g.font = `700 ${px}px 'Arimo', 'Liberation Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
   g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = px * 0.08; g.shadowOffsetY = px * 0.05;
-  g.lineWidth = px * 0.1; g.strokeStyle = "#141018"; g.strokeText(chunks[i][1], 0, 0);
-  g.shadowColor = "transparent"; g.fillStyle = "#ffffff"; g.fillText(chunks[i][1], 0, 0);
+  // "black" weight without a font file: a white stroke fattens the bold glyphs, the dark stroke under it stays a thin outline
+  g.lineWidth = px * 0.21; g.strokeStyle = "#141018"; g.strokeText(chunks[i][1], 0, 0);
+  g.shadowColor = "transparent"; g.lineWidth = px * 0.09; g.strokeStyle = "#ffffff"; g.strokeText(chunks[i][1], 0, 0);
+  g.fillStyle = "#ffffff"; g.fillText(chunks[i][1], 0, 0);
   g.restore();
 };
