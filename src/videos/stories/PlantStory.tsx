@@ -10,8 +10,8 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { bodyFront, bodySide, handPoint, Expr, Outfit, INK } from "../bridge/toon";
-import { idle, blinkAt, gesture, spring, ease } from "../bridge/life";
+import { bodyFront, bodySide, handPoint, Expr, Outfit, INK, Pen, fxNote, fxPuff, fxBurst } from "../bridge/toon";
+import { idle, blinkAt, gesture, spring, ease, exprTrack } from "../bridge/life";
 import { InkPass } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
@@ -42,6 +42,17 @@ const lerpKnots = (x: number, a: number[], b: number[]) => {
 };
 const tw = (tn: number) => lerpKnots(tn, TW_NEW, TW_OLD);
 const twInv = (to: number) => lerpKnots(to, TW_OLD, TW_NEW);
+// acting on the words (voice clock): expression snaps 2 f before the keyword, with a blink straddling every swap
+const act = (keys: [number, Expr][]) => exprTrack<Expr>(keys.map(([k, e], i) => [i ? k - 2 / FPS : 0, e]));
+const ACT = {
+  ana0: act([[0, "neutral"], [1.1, "smile"]]),          // "plant."
+  ben0: act([[0, "neutral"], [0.5, "smug"]]),           // "office"
+  kit0: act([[0, "smile"], [1.1, "grin"]]),
+  kit2: act([[0, "neutral"], [4.3, "whistle"]]),        // "thinks"
+  ana2: act([[0, "neutral"], [4.6, "smug"]]),           // "someone else does"
+  cln4: act([[0, "neutral"], [8.6, "relief"]]),         // "nine,"
+  cln5: act([[0, "smile"], [10.5, "smile_closed"]]),    // "eleven"
+};
 const DISSOLVE = 8;   // frames; the outgoing shot keeps playing on top and fades out
 const CHUNKS = chunkWords(WORDS);
 const SHOTS = [0, 3.0, 6.2, 9.6, 12.4, 15.2];
@@ -114,15 +125,16 @@ const can = (g: CanvasRenderingContext2D, x: number, y: number, pour: number, t:
 };
 
 const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3): { st: ShotState; mood: [MoodName, MoodName, number] } => {
-  const sit = (c: Card3D, who: Outfit, x: number, seed: number, expr: Expr, extra: Partial<Parameters<typeof bodyFront>[2]> = {}) => {
+  const tn = f / FPS;   // voice clock, for the acting tracks
+  const sit = (c: Card3D, who: Outfit, x: number, seed: number, expr: Expr, extra: Partial<Parameters<typeof bodyFront>[2]> = {}, swaps: number[] = []) => {
     const id = idle(t, seed);
     c.place(x, -1.45, cam, 0.35);                                   // on the chair seat
-    c.draw((p) => bodyFront(p, who, { mode: "sit", expr, blink: blinkAt(f, seed), seed, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, look: id.look, facing: 0.1, ...extra }), 1);
+    c.draw((p) => bodyFront(p, who, { mode: "sit", expr, blink: blinkAt(f, seed, swaps), seed, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, look: id.look, facing: 0.1, ...extra }), 1);
   };
-  const walk = (c: Card3D, who: Outfit, x0: number, x1: number, z: number, t0: number, t1: number, seed: number, expr: Expr) => {
+  const walk = (c: Card3D, who: Outfit, x0: number, x1: number, z: number, t0: number, t1: number, seed: number, expr: Expr, swaps: number[] = [], over?: (p: Pen) => void) => {
     const k = clamp01((t - t0) / (t1 - t0)), x = x0 + (x1 - x0) * k, dist = Math.abs(x - x0), CYCLE = 2 * 370 * 0.7 * SU;
     c.place(x, z, cam, 0, x1 < x0);
-    c.draw((p) => bodySide(p, who, { mode: k < 1 ? "march" : "stand", phase: (dist / CYCLE) % 1, stride: 0.7, stomp: 0.6, expr, blink: blinkAt(f, seed), seed }), x1 < x0 ? 1 : -1);
+    c.draw((p) => { bodySide(p, who, { mode: k < 1 ? "march" : "stand", phase: (dist / CYCLE) % 1, stride: 0.7, stomp: 0.6, expr, blink: blinkAt(f, seed, swaps), seed }); over?.(p); }, x1 < x0 ? 1 : -1);
   };
   for (const c of [o.ana, o.ben, o.kit, o.cleaner]) c.group.visible = false;
   o.chairs.visible = s < 4;                                            // pushed in for the night
@@ -130,9 +142,9 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   if (s >= 3) o.cal.set(9, 0);                                         // later shots: the days have passed (each render chunk starts fresh)
   if (s === 0) {                                                       // wide: a normal office, the plant in the corner
     o.wilt(0); o.cal.set(3, 0);
-    sit(o.ana, ANA, -1.3, 4, t > 1.1 ? "smile" : "neutral"); sit(o.ben, BEN, 0.2, 9, "neutral", { hands: gesture("chin", 1, t) });
+    sit(o.ana, ANA, -1.3, 4, ACT.ana0.at(tn), {}, ACT.ana0.swaps); sit(o.ben, BEN, 0.2, 9, ACT.ben0.at(tn), { hands: gesture("chin", 1, t) }, ACT.ben0.swaps);
     const id = idle(t, 5); o.kit.place(0.95, -2.25, cam);
-    o.kit.draw((p) => bodyFront(p, KIT, { mode: "stand", expr: "smile", blink: blinkAt(f, 5), seed: 5, facing: -0.4, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash }), 1);
+    o.kit.draw((p) => bodyFront(p, KIT, { mode: "stand", expr: ACT.kit0.at(tn), blink: blinkAt(f, 5, ACT.kit0.swaps), seed: 5, facing: -0.4, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash }), 1);
     const p = ease(t / 3);
     return { st: { cam: [-0.75, 1.5, 7.4 - 0.4 * p], look: [-0.85, 1.1, -1.4], cInf: 3 }, mood: ["normal", "normal", 0] };
   }
@@ -143,8 +155,16 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   }
   if (s === 2) {                                                       // everyone walks past it
     o.wilt(0.65); o.cal.set(8, 0);
-    walk(o.kit, KIT, -3.4, -0.6, -1.85, 6.2, 9.0, 5, t > 7.4 ? "whistle" : "neutral");
-    sit(o.ana, ANA, -1.3, 4, "neutral");
+    const notes = (p: Pen) => {
+      if (tn < 4.3) return;
+      for (let i = 0; i < 3; i++) {
+        const age = ((tn - 4.3) * 0.9 + i / 3) % 1, g = p.g;
+        g.save(); g.globalAlpha = Math.min(1, 4 * (1 - age)) * Math.min(1, 6 * age); g.translate(330 + 70 * i + 30 * Math.sin(6 * age + i), 230 - 190 * age); g.scale(0.42, 0.42);
+        fxNote(p, i % 2); g.restore();
+      }
+    };
+    walk(o.kit, KIT, -3.4, -0.6, -1.85, 6.2, 9.0, 5, ACT.kit2.at(tn), ACT.kit2.swaps, notes);
+    sit(o.ana, ANA, -1.3, 4, ACT.ana2.at(tn), {}, ACT.ana2.swaps);
     return { st: { cam: [0.9, 1.35, 3.6 - 0.15 * (t - 6.2)], look: [-2.0, 0.95, -2.1], cInf: 5 }, mood: ["lonely", "lonely", 0] };
   }
   if (s === 3) {                                                       // the team chat: lunch, meetings, mugs... never the plant
@@ -153,20 +173,25 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   }
   if (s === 4) {                                                       // night: the cleaner comes in
     o.wilt(1);
-    walk(o.cleaner, CLEANER, DOOR_X, -1.7, -2.0, 12.6, 15.2, 6, "neutral");
+    const puff = (p: Pen) => { const u = (t - 12.6) / 0.6; if (u <= 0 || u >= 1) return; p.g.save(); p.g.translate(150, 790); fxPuff(p, u); p.g.restore(); };
+    walk(o.cleaner, CLEANER, DOOR_X, -1.7, -2.0, 12.6, 15.2, 6, ACT.cln4.at(tn), ACT.cln4.swaps, puff);
     o.cleaner.group.position.z = -2.0 - 1.3 * (1 - clamp01((t - 12.6) / 0.9));   // steps out of the doorway first
-    const k4 = 0.12 * ease(clamp01((t - 12.4) / 2.8)), c4: [number, number, number] = [-1.3 + 2.3 * k4, 1.25 - 0.1 * k4, 2.4 - 5.0 * k4];
+    const k4 = 0.06 * ease(clamp01((t - 12.4) / 2.8)), c4: [number, number, number] = [-1.3 + 2.3 * k4, 1.25 - 0.1 * k4, 2.4 - 5.0 * k4];
     return { st: { cam: c4, look: [1.0, 1.15, -2.6], cInf: 5 }, mood: ["eerie", "eerie", 0] };
   }
   // watering; on "For eleven years" the room fades to a pale drawing and only the plant and the cleaner keep their colour
   const pour = spring((t - 15.5) / 0.4), years = clamp01((t - YEARS) / 0.6);
   o.wilt(1 - ease(clamp01((t - 15.8) / 2.6))); ghostify(o.set, years);
-  const id = idle(t, 6), hand = { x: -72, y: 0.3, front: true }, expr: Expr = t > YEARS + 0.3 ? "smile_closed" : "smile";
+  const id = idle(t, 6), hand = { x: -72, y: 0.3, front: true }, expr: Expr = ACT.cln5.at(tn);
   o.cleaner.place(-1.92, -2.05, cam);
   o.cleaner.draw((p) => {
-    bodyFront(p, CLEANER, { mode: "stand", expr, blink: expr === "smile_closed" ? 0 : blinkAt(f, 6), seed: 6, facing: -0.45, tilt: id.tilt - 3 * pour, headTilt: id.headTilt - 6, squash: id.squash, look: -0.6, hands: { L: hand } });
+    bodyFront(p, CLEANER, { mode: "stand", expr, blink: expr === "smile_closed" ? 0 : blinkAt(f, 6, ACT.cln5.swaps), seed: 6, facing: -0.45, tilt: id.tilt - 3 * pour, headTilt: id.headTilt - 6, squash: id.squash, look: -0.6, hands: { L: hand } });
     const [hx, hy] = handPoint(CLEANER, hand, 6, -0.45);
     can(p.g, hx, hy + 6, pour, t);
+    for (const [dt, sx, sy] of [[0, 70, 150], [0.12, 500, 110], [0.24, 530, 330], [0.36, 40, 380]] as const) {   // sparkles on "eleven years"
+      const u = (tn - 10.5 - dt) / 0.55; if (u <= 0 || u >= 1) continue;
+      p.g.save(); p.g.translate(sx - 50, sy - 50); p.g.scale(0.2, 0.2); fxBurst(p, u, "#fff3b0", 8, 30, 220); p.g.restore();
+    }
   }, 1);
   return { st: { cam: [-3.0, 1.45, 0.75 - 0.35 * ease((t - 15.2) / 6)], look: [-2.15, 1.15, -2.2], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
 };
