@@ -131,12 +131,12 @@ const draw = () => {
   const o = read(), light = (Number($("light").value) * Math.PI) / 180, bg = $("bg").value, rim = $("rim").checked;
   const opts = { mode: "stand" as const, expr: $("expr").value as Expr, seed, light, facing: Number($("facing").value), headFacing: Number($("headFacing").value), turnDepth: 1 };
   Pen.gloss = Number($("gloss").value);
-  const is3 = $("mode3d").checked;
+  const is3 = $("mode3d").checked && !!render3d;
   ($("gl") as unknown as HTMLElement).style.display = is3 ? "" : "none";
   for (const id of ["front", "sideV"]) ($(id) as unknown as HTMLElement).style.display = is3 ? "none" : "";
   if (is3) {
     const v: View3D = { orbit: Number($("orbit").value), height: Number($("camH").value), dist: Number($("dist").value), lightAz: Number($("lightAz").value), lightEl: Number($("lightEl").value), mood: $("mood").value as View3D["mood"] };
-    render3d((p, l) => bodyFront(p, o, { ...opts, light: l }), v);
+    render3d!((p, l) => bodyFront(p, o, { ...opts, light: l }), v);
   } else for (const [id, fn] of [["front", (p: Pen) => bodyFront(p, o, opts)], ["sideV", (p: Pen) => bodySide(p, o, { mode: "stand", expr: opts.expr, seed, light })]] as const) {
     const cv = $(id) as unknown as HTMLCanvasElement, g = cv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 600, 1000);
@@ -153,7 +153,8 @@ const draw = () => {
   $("out").value = `seed ${seed}\n` + JSON.stringify(diff, null, 1) + `\nview: ${JSON.stringify({ expr: opts.expr, facing: opts.facing, headFacing: opts.headFacing, gloss: Pen.gloss, light: $("light").value })}`;
 };
 
-const render3d = make3D($("gl") as unknown as HTMLCanvasElement);
+let render3d: ReturnType<typeof make3D> | null = null;   // null when WebGL is unavailable: the 2D view still works
+try { render3d = make3D($("gl") as unknown as HTMLCanvasElement); } catch (e) { console.warn("no WebGL, 2D only", e); }
 let drag: number | null = null;
 $("gl").addEventListener("pointerdown", (e) => { drag = (e as PointerEvent).clientX; });
 window.addEventListener("pointerup", () => { drag = null; });

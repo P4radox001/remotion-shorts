@@ -6,12 +6,12 @@ import { person } from "./people";
 const LOOK: Partial<Outfit> = {
   skin: "#f8f5f0", hairLines: true,   // base round head: theirs is near-circular with a slight tilt, not wide
   faceK: 1.1, inkK: 0.8, armW: 3, legW: 3.2, faceStyle: "dots", matte: true, browK: 1.0,   // outline ~4 % of head width, bold brows (measured on their hair-style grid)
-  limbs: { arm: "#271c22", leg: "#271c22" },   // solid ink stick limbs
+  limbs: { arm: "#271c22", leg: "#3a2224" }, armOut: -3,   // solid stick limbs hugging the body, dark brown legs (their 38-pose sheet)
   glasses: undefined, cheeks: false, freckles: false, beard: undefined, dress: undefined, moustache: undefined,
 };
 const mk = (seed: number, over: Partial<Outfit>): Outfit => {
   const o = person(seed, { ...LOOK, ...over });
-  return { ...o, body: { ...o.body, torso: 0.95, legs: 1.1 } };
+  return { ...o, body: { ...o.body, torso: 0.95, legs: 1.4 } };
 };
 
 export const MARKET_CAST: Record<string, Outfit> = {

@@ -19,7 +19,7 @@ export type Outfit = {
   sash?: string; sword?: boolean; moustache?: string; skin?: string; head?: number; cap?: string; hair?: string; dress?: string;
   build?: Build;
   /** stick-arm colour (default: jacket mixed with ink) and width in u (default 5.2) */
-  arms?: string; armW?: number;
+  arms?: string; armW?: number; armOut?: number;   // armOut: elbow gap from the torso in u (default 4; < 0 hugs the body)
   /** opt-in looks (defaults keep the bridge cast unchanged): face-feature scale, a scarf colour, a chest pocket, and
    *  body proportions in head-heights (torso, legs), torso width and pear-ness (egg) */
   faceK?: number; scarf?: string; pocket?: boolean;
@@ -950,7 +950,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const shK = (side: number) => 1 + turnDepth * Math.abs(facing) * (side * Math.sign(facing) > 0 ? 0.08 : -0.3);
   const sh = (side: number): P2 => [tcx + side * 0.85 * T.a * shK(side), chin + (0.12 - (shK(side) < 1 ? 0.03 * turnDepth * Math.abs(facing) : 0)) * HH];
   const hang = (side: number, fwd: number): [P2, P2, P2] => {
-    const S = sh(side), ex = tcx + side * (1.12 * T.a + 4 * u);
+    const S = sh(side), ex = tcx + side * (1.12 * T.a + (o.armOut ?? 4) * u);
     const hx = ex + side * 3 * u - side * 6 * u * Math.max(0, fwd) + side * 4 * u * Math.max(0, -fwd);
     return [S, [ex, S[1] + 0.48 * HH], [hx, chin + 1.04 * HH - Math.abs(fwd) * 9 * u]];
   };
