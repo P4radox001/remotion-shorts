@@ -263,7 +263,7 @@ class Room {
     for (let i = 0; i < nr.count; i++) { const n = new THREE.Vector3(0, 0.55 + 0.9 * (uv.getY(i) - 0.45), 0.8).normalize(); nr.setXYZ(i, n.x, n.y, n.z); }
     this.heroCv = document.createElement("canvas"); this.heroCv.width = 600 * CARD_K; this.heroCv.height = 1000 * CARD_K;
     this.heroTex = new THREE.CanvasTexture(this.heroCv); this.heroTex.colorSpace = THREE.SRGBColorSpace; this.heroTex.anisotropy = 8;
-    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.32, 0.32, 0.32), alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.17, 0.17, 0.17), alphaTest: 0.5, side: THREE.DoubleSide }));
     this.hero.layers.set(NOINK); R.add(this.hero);
     // cast shadow: the figure's own silhouette (card alpha) laid flat on the floor from the soles, pointing away from
     // the lamp and stretched by its height (a shadow-mapped card is edge-on to an overhead light, so it casts a sliver)
@@ -362,7 +362,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
-    st = { cam: [cx, 1.32, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.24, 0], cInf: 9 };
+    st = { cam: [cx, 1.55, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.47, 0], cInf: 9 };   // raised for the taller body
     if (t < 3.5) st = { cam: [DOOR_X - 0.35, 1.05, 0.4 - 0.35 * (t - 3)], look: [DOOR_X, 1.35, WALL_Z], cInf: 4, roll: 0.03 };   // insert on "Blame the": the door
     room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
     const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
