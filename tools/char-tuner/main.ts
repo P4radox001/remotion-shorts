@@ -1,6 +1,7 @@
 // Character tuner: white background, front + side view, every kit option on a control. Build: node tools/char-tuner/build.mjs
 import { Pen, bodyFront, bodySide, Outfit, Expr, HAIR_STYLES, TOPS } from "../../src/videos/bridge/toon";
 import { person, SKIN_TONES } from "../../src/videos/bridge/people";
+import { MARKET_CAST } from "../../src/videos/bridge/marketCast";
 import { rimLight } from "../../src/videos/bridge/look3d";
 import { make3D, View3D } from "./view3d";
 
@@ -15,7 +16,7 @@ const CTLS: Ctl[] = [
   ["hairStyle", "ทรงผม", "select", HAIR_STYLES],
   ["hair", "สีผม", "color"],
   ["skin", "สีผิว", "color"],
-  ["top", "เสื้อ", "select", TOPS],
+  ["top", "เสื้อ", "select", [...TOPS, "sabai"]],
   ["jacket", "สีเสื้อ", "color"],
   ["topCol", "สีลายเสื้อ", "color"],
   ["pants", "สีกางเกง", "color"],
@@ -71,6 +72,7 @@ document.body.innerHTML = `
 <div id="side">
   <h3>ตัวละคร</h3>
   <div class="btns">${CAST.map(([n, s]) => `<button data-seed="${s}">${n}</button>`).join("")}<button id="rand">สุ่มใหม่</button></div>
+  <div class="btns">หน้าขาว: ${Object.keys(MARKET_CAST).map((k) => `<button data-mk="${k}">${k}</button>`).join("")}</div>
   <label>seed <input type="number" id="seed" value="6" style="width:80px"></label>
   ${CTLS.map(row).join("")}
   <h3>มุมมอง</h3>
@@ -157,6 +159,7 @@ $("gl").addEventListener("pointerdown", (e) => { drag = (e as PointerEvent).clie
 window.addEventListener("pointerup", () => { drag = null; });
 window.addEventListener("pointermove", (e) => { if (drag === null) return; const x = (e as PointerEvent).clientX, o = $("orbit"); o.value = String(Math.max(-80, Math.min(80, Number(o.value) - (x - drag) * 0.4))); drag = x; draw(); });
 const load = (s: number) => { seed = s; $("seed").value = String(s); base = person(s); fill(); draw(); };
+document.querySelectorAll("button[data-mk]").forEach((b) => b.addEventListener("click", () => { base = MARKET_CAST[(b as HTMLElement).dataset.mk!]; fill(); draw(); }));
 document.querySelectorAll("button[data-seed]").forEach((b) => b.addEventListener("click", () => load(Number((b as HTMLElement).dataset.seed))));
 $("rand").addEventListener("click", () => load(Math.floor(Math.random() * 9999)));
 $("seed").addEventListener("change", () => load(Number($("seed").value)));

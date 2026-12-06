@@ -35,10 +35,14 @@ export type Outfit = {
   tie?: string; mask?: "clown";
   /** suit pocket square colour; head height multiplier (1.15 = egg head) */
   square?: string; headTall?: number;
+  /** comb lines on the hair cap; a print on the top (colour patternCol) */
+  hairLines?: boolean; pattern?: "dots" | "stripes"; patternCol?: string;
+  /** wrap skirt (sarong) from the waist, worn under the top */
+  skirt?: string;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
-export type Top = "shirt" | "tee" | "hoodie" | "suit" | "sweater" | "apron" | "school" | "doctor";
+export type Top = "shirt" | "tee" | "hoodie" | "suit" | "sweater" | "apron" | "school" | "doctor" | "sabai";   // sabai: opt-in, not in TOPS
 export const TOPS: Top[] = ["shirt", "tee", "hoodie", "suit", "sweater", "apron", "school", "doctor"];
 type P2 = [number, number];
 
@@ -616,6 +620,10 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       break;
     }
   }
+  if (o.hairLines && !side && st !== "buzz" && st !== "bald" && st !== "afro" && st !== "curly") {   // comb lines fanning from the crown
+    const c = cap(0.3); if (c.length < 3) return;
+    p.clip(c, () => { for (const k of [-0.62, -0.3, 0, 0.3, 0.62]) p.stroke(R([[cx + k * 0.25 * a, crown + 0.02 * HH], [cx + k * 0.8 * a, crown + 0.2 * HH], [cx + k * 0.95 * a, crown + 0.34 * HH]]), 1.5 * u, dark); });
+  }
 };
 /** beard, freckles, rosy cheeks (drawn clipped to the head, before its ink ring) */
 const faceSkin = (p: Pen, o: Outfit, cx: number, hc: number, H: Blob, facing: number, side: boolean) => {
@@ -676,14 +684,27 @@ const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta:
   const vee = (w: number, d: number, col: string) => p.poly([[tcx - w, chin - 4 * u], [tcx + w, chin - 4 * u], [tcx + 2 * u * f, chin + d * HH]], col, lw);
   const lapels = (col: string, d: number) => { for (const sd of [-1, 1]) p.poly([[tcx + sd * 14 * u, chin - 4 * u], [tcx + sd * 28 * u, chin + 0.1 * HH], [tcx + sd * 17 * u, chin + 0.17 * HH], [tcx + 2 * u * f, chin + d * HH]], col, lw); };
   const btns = (ys: number[], col = shade(j, 0.6)) => ys.forEach((y) => { p.dot(tcx + 2 * u * f, chin + y * HH, 3 * u, INK); p.dot(tcx + 2 * u * f, chin + y * HH, 2.2 * u, col); });
+  const pc = o.patternCol ?? "#f2c230";
+  if (o.pattern === "stripes") for (let y = 0.12; y < 1.6; y += 0.16) p.band([[tcx - 1.4 * Ta, chin + y * HH], [tcx + 1.4 * Ta, chin + y * HH]], pc, 0.07 * HH, 0);
+  if (o.pattern === "dots") for (let r = 0; r < 12; r++) for (let q = -3; q <= 3; q++) {   // little flowers in a staggered grid
+    const x = tcx + (q + (r % 2) * 0.5) * 0.36 * Ta + 2 * u * f, y = chin + (0.08 + r * 0.13) * HH;
+    for (let i = 0; i < 5; i++) { const t = (2 * Math.PI * i) / 5; p.dot(x + 2.6 * u * Math.cos(t), y + 2.6 * u * Math.sin(t), 2 * u, pc); }
+    p.dot(x, y, 1.4 * u, shade(pc, 0.7));
+  }
   switch (o.top!) {
+    case "sabai": {   // Thai shoulder sash: a wide band from one shoulder across to the other hip, fringe at the hem
+      const sc = acc ?? "#e0607a", x0 = tcx + 0.9 * Ta, x1 = tcx - 1.2 * Ta;
+      p.poly([[x0 - 22 * u, chin - 4 * u], [x0 + 6 * u, chin - 4 * u], [x1 + 18 * u, chin + 0.62 * HH], [x1 - 6 * u, chin + 0.46 * HH]], sc, lw);
+      p.stroke([[x0 - 8 * u, chin - 2 * u], [x1 + 6 * u, chin + 0.54 * HH]], 1.4 * u, shade(sc, 0.75));
+      break;
+    }
     case "shirt":
       p.stroke([[tcx + 2 * u * f, chin + 0.1 * HH], [tcx + 2 * u * f, bot]], 1.4 * u, dk); btns([0.28, 0.5, 0.72], "#f4f1ea");
       for (const sd of [-1, 1]) p.poly([[tcx + sd * 2 * u, chin + 1 * u], [tcx + sd * 22 * u, chin - 3 * u], [tcx + sd * 14 * u, chin + 0.15 * HH]], mix(j, "#ffffff", 0.45), lw);
       break;
     case "tee":
       p.ell(tcx + 2 * u * f, chin + 0.01 * HH, 19 * u, 7 * u, dk, 1.4 * u, 0, 180);
-      if (acc) { p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 9 * u, 9 * u, acc, lw); p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 3.5 * u, 3.5 * u, j, 0); }
+      if (acc && !o.pattern) { p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 9 * u, 9 * u, acc, lw); p.ell(tcx + 18 * u + 4 * u * f, chin + 0.42 * HH, 3.5 * u, 3.5 * u, j, 0); }
       break;
     case "hoodie":
       p.poly([[tcx - 30 * u, bot - 0.4 * HH], [tcx + 30 * u, bot - 0.4 * HH], [tcx + 38 * u, bot - 0.08 * HH], [tcx - 38 * u, bot - 0.08 * HH]], shade(j, 0.9), lw);
@@ -981,6 +1002,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
     p.inkRing(tp, ow, thick);
+    if (o.skirt && mode !== "sit" && mode !== "fall") {   // sarong: waist to mid-shin over the legs, the top stays visible
+      const y0 = torsoBot - 0.28 * HH, y1 = sole - 0.32 * HH, w0 = 0.98 * T.a, w1 = 0.8 * T.a;
+      const sk: P2[] = [[tcx - w0, y0], [tcx + w0, y0], [tcx + w1 + 2 * u, y1 - 3 * u], [tcx + w1 - 4 * u, y1], [tcx - w1 + 4 * u, y1], [tcx - w1 - 2 * u, y1 - 3 * u]];
+      p.gradFill(sk, o.skirt, mul(o.skirt, SH_CLOTH), light); p.poly(sk, null, ow * 0.8);
+      p.stroke([[tcx + 0.3 * T.a, y0 + 2 * u], [tcx + 0.22 * T.a, y1 - 2 * u]], 1.6 * u, shade(o.skirt, 0.72));   // wrap fold
+      p.band([[tcx - w0, y0 + 3 * u], [tcx + w0, y0 + 3 * u]], shade(o.skirt, 0.8), 3 * u, 0);
+    }
     if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, facing, false);
     if (o.scarf) scarfFront(p, o.scarf, tcx, chin, T.a, HH, u, facing);
   }
