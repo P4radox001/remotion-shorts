@@ -51,6 +51,17 @@ export class Card3D {
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.layers.set(NOINK);
     this.group.add(this.mesh, this.shadow);
   }
+  /** real lighting: the room light shades the card more (less self-light) and it casts a silhouette shadow
+   *  (depth material cut by the card's alpha) onto the floor, desks and walls; the blob stays as a soft contact shadow */
+  lit(emi = 0.45, blob = 0.3) {
+    const m = this.mesh.material as THREE.MeshLambertMaterial; m.emissive.setScalar(emi);
+    this.mesh.castShadow = true;
+    this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.tex, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.mesh.customDistanceMaterial = new THREE.MeshDistanceMaterial({ map: this.tex, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.blobK = blob;
+    return this;
+  }
+  blobK = 0.45;
   /** redraw: fn draws in design units (600 x 1000, sole at y 975). _rim is kept for callers but unused: the warm offset
    *  rim read as a white line beside the outline, so it was removed */
   draw(fn: (p: Pen) => void, _rim = 1) {
@@ -65,6 +76,6 @@ export class Card3D {
     this.group.visible = visible; if (!visible) return;
     this.group.position.set(x, y, z);
     this.mesh.rotation.y = Math.atan2(cam.x - x, cam.z - z); this.mesh.scale.x = flip ? -1 : 1;
-    this.shadow.position.set(0, 0.012 - y, 0); (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.45 * Math.max(0.2, 1 - y * 3);
+    this.shadow.position.set(0, 0.012 - y, 0); (this.shadow.material as THREE.MeshBasicMaterial).opacity = this.blobK * Math.max(0.2, 1 - y * 3);
   }
 }

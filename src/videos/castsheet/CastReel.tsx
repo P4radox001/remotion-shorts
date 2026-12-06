@@ -78,7 +78,12 @@ const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
 const Inner: React.FC = () => {
   const f = useCurrentFrame(), t = f / FPS;
   const { camera, scene } = useThree();
-  const o = useMemo(() => { const of = new Office(); of.wilt(0); of.cal.set(3, 0); of.ana.group.visible = false; of.cleaner.group.visible = false; return of; }, []);
+  const o = useMemo(() => { const of = new Office(); of.wilt(0); of.cal.set(3, 0); of.ana.group.visible = false; of.cleaner.group.visible = false;
+    of.ben.lit(); of.kit.lit();
+    // key from the upper left (matches the painted light, -120 deg) so the cast shadows fall back-right onto the floor and desks
+    of.spot.position.set(-2.4, 3.4, 1.8); of.spot.target.position.set(-0.32, 0.5, 0.0); of.spot.angle = 0.7; of.spot.penumbra = 0.6;
+    of.spot.shadow.radius = 4; of.spot.shadow.camera.near = 0.5; of.spot.shadow.camera.far = 12;
+    return of; }, []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera), lens: new LensBlur({ maxCoC: 20, nearScale: 1.2 }),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade: new GradeEffect(GRADE_ROOM, 1), grain: new GrainEffect({ amount: 0.012, cellPx: 1.5 }),
@@ -99,8 +104,7 @@ const Inner: React.FC = () => {
   o.ben.place(-0.32 - gap, 0.25, cam.position); o.kit.place(-0.32 + gap, 0.25, cam.position);
   o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
   o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
-  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 40 }, "normal", "normal", 0);
-  o.spot.position.set(-0.4, 3.3, 1.2); o.spot.target.position.set(-0.32, 0.6, 0.2);   // key light on the pair
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 70 }, "normal", "normal", 0);
   cam.lookAt(...look); cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.set(...look).sub(cam.position).dot(fwd)); fx.lens.cInf = 6; fx.grain.seed = f;
   return (<><primitive object={o.root} dispose={null} />{post}</>);
