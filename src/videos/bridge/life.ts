@@ -53,6 +53,7 @@ export const GESTURES: Record<string, (t: number) => { L?: H; R?: H }> = {
   point_up: (t) => ({ R: { x: 82, y: -0.95 + 0.04 * Math.sin(t * 14) } }),            // clear of the hat
   scratch: (t) => ({ R: { x: 60 + 3 * Math.sin(t * 22), y: -0.92 + 0.03 * Math.sin(t * 22), over: true } }), // elbow out, hand on the hat side
   facepalm: () => ({ R: { x: 6, y: -0.48, over: true } }),
+  temple: (t) => ({ R: { x: 50, y: -0.62 + 0.03 * Math.abs(Math.sin(t * 12)), over: true } }),   // finger tapping the side of the head ("brain")
   shrug: () => ({ L: { x: -66, y: 0.28 }, R: { x: 66, y: 0.28 } }),
   chin: () => ({ R: { x: 6, y: 0.03, over: true }, L: { x: 8, y: 0.5, front: true } }),
   hands_up: (t) => ({ L: { x: -88, y: -0.95 + 0.05 * Math.sin(t * 10) }, R: { x: 88, y: -0.95 + 0.05 * Math.sin(t * 10 + 1) } }),

@@ -10,8 +10,8 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxStars, INK } from "../bridge/toon";
-import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease } from "../bridge/life";
+import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxStars, INK, Expr } from "../bridge/toon";
+import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease, exprTrack } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { SU } from "../bridge/cast";
@@ -19,7 +19,13 @@ import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
 
 export const MOTION3D_FRAMES = MOTION_FRAMES;
-const HERO3D: Outfit = { ...HERO, skin: "#f3ece4", arms: "#1e1820", armW: 4.4 };   // pale skin, our own hair / jacket
+const HERO3D: Outfit = {
+  ...HERO, skin: "#f3ece4", arms: "#1e1820", armW: 4.4,          // pale skin, our own hair / jacket
+  faceK: 1.35, scarf: "#2a8f8a", pocket: true, body: { torso: 1.35, legs: 1.75, egg: 0.2 },
+};
+// expressions change on most words (the 2D clip's track is too sparse for the close shots)
+const EXPR3D = exprTrack<Expr>([[0, "smile"], [0.83, "relief"], [1.53, "neutral"], [1.69, "nervous"], [2.06, "pained"], [3.0, "smug"], [4.1, "grin"],
+  [4.6, "neutral"], [4.99, "grin"], [5.34, "smile"], [6.46, "smile_closed"], [7.5, "smile"], [8.05, "whistle"], [HIT, "shock"], [9.6, "dazed"]], FPS);
 
 // ---------------- painted textures ----------------
 const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
@@ -156,9 +162,9 @@ const sparkle = (g: CanvasRenderingContext2D, r: number) => {
 };
 const emote = (g: CanvasRenderingContext2D, expr: string, t: number, hx: number, hy: number, R: number) => {
   const top = hy - R * 1.1;
-  if (expr === "nervous") for (let i = 0; i < 2; i++) {               // "...and forget why": question marks pop up
+  if (expr === "nervous" || expr === "pained") for (let i = 0; i < 2; i++) {               // "...and forget why": question marks pop up
     const k = spring((t - 1.78 - 0.2 * i) / 0.3); if (k < 0.02) continue;
-    g.save(); g.translate(hx + R * (i ? 1.05 : 0.75), top - 20 - i * 70 + 6 * Math.sin(t * 4 + i)); g.rotate((i ? 0.28 : -0.12) + 0.08 * Math.sin(t * 3 + i));
+    g.save(); g.translate(hx + R * (i ? 1.3 : 1.05), hy - R * 0.45 - i * 62 + 6 * Math.sin(t * 4 + i)); g.rotate((i ? 0.28 : -0.12) + 0.08 * Math.sin(t * 3 + i));
     g.scale(k * (i ? 0.75 : 1), k * (i ? 0.75 : 1)); qmark(g); g.restore();
   }
   if (expr === "smug") {                                              // the wink glints
@@ -168,7 +174,7 @@ const emote = (g: CanvasRenderingContext2D, expr: string, t: number, hx: number,
   if (expr === "smile_closed" && t > 6.46 && t < 7.5) {               // "...by room.": pleased little twinkles
     for (let i = 0; i < 2; i++) { const k = Math.max(0, Math.sin(((t - 6.5 - 0.25 * i) * 2.4) % Math.PI)); g.save(); g.translate(hx + (i ? -1.0 : 1.0) * R, top + 30 * i); g.scale(k * 0.6, k * 0.6); sparkle(g, 40); g.restore(); }
   }
-  if (expr === "dazed") { g.save(); g.translate(hx - 210 * 0.75, top - 70); g.scale(0.75, 0.75); fxStars(new Pen(g), t * 0.9); g.restore(); }
+  if (expr === "dazed") { g.save(); g.translate(hx - 210 * 0.75, hy - R - 72); g.scale(0.75, 0.75); fxStars(new Pen(g), t * 0.9); g.restore(); }
 };
 class Room {
   root = new THREE.Group();
@@ -257,7 +263,7 @@ class Room {
     for (let i = 0; i < nr.count; i++) { const n = new THREE.Vector3(0, 0.55 + 0.9 * (uv.getY(i) - 0.45), 0.8).normalize(); nr.setXYZ(i, n.x, n.y, n.z); }
     this.heroCv = document.createElement("canvas"); this.heroCv.width = 600 * CARD_K; this.heroCv.height = 1000 * CARD_K;
     this.heroTex = new THREE.CanvasTexture(this.heroCv); this.heroTex.colorSpace = THREE.SRGBColorSpace; this.heroTex.anisotropy = 8;
-    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, alphaTest: 0.5, side: THREE.DoubleSide }));
+    this.hero = new THREE.Mesh(geo, lam({ map: this.heroTex, emissiveMap: this.heroTex, emissive: new THREE.Color(0.32, 0.32, 0.32), alphaTest: 0.5, side: THREE.DoubleSide }));
     this.hero.layers.set(NOINK); R.add(this.hero);
     // cast shadow: the figure's own silhouette (card alpha) laid flat on the floor from the soles, pointing away from
     // the lamp and stretched by its height (a shadow-mapped card is edge-on to an overhead light, so it casts a sliver)
@@ -305,9 +311,9 @@ class Room {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.heroCv.width, this.heroCv.height); g.setTransform(CARD_K, 0, 0, CARD_K, 0, 0);
     if (side) bodySide(new Pen(g), HERO3D, { ...side, light: ang }); else bodyFront(new Pen(g), HERO3D, { ...opts, light: ang });
     g.save(); g.globalCompositeOperation = "source-atop";
-    g.save(); g.beginPath(); g.arc(hcx, hcy, R * 1.25, 0, 7); g.clip();                 // head: lit toward the lamp, cool falloff at the far rim
+    g.save(); g.beginPath(); g.arc(hcx, hcy, R * 1.03, 0, 7); g.clip();                 // head: lit toward the lamp, cool falloff at the far rim
     const sx = hcx + ux * 0.4 * R, sy = hcy + uy * 0.4 * R, hg = g.createRadialGradient(sx, sy, 0.05 * R, sx, sy, 1.55 * R);
-    hg.addColorStop(0, "rgba(255,247,232,0.32)"); hg.addColorStop(0.4, "rgba(255,247,232,0)"); hg.addColorStop(0.68, "rgba(84,74,120,0.1)"); hg.addColorStop(1, `rgba(66,56,104,${side ? 0.3 : 0.55})`);   // the profile head already paints its own crescent
+    hg.addColorStop(0, "rgba(255,250,240,0.12)"); hg.addColorStop(0.45, "rgba(255,250,240,0)"); hg.addColorStop(0.75, "rgba(84,74,120,0)"); hg.addColorStop(1, `rgba(70,62,112,${side ? 0.18 : 0.26})`);   // the profile head already paints its own crescent
     g.fillStyle = hg; g.fillRect(0, 0, 600, 1000); g.restore();
     g.beginPath(); g.rect(0, chin + 6, 600, 1000); g.clip();                             // body: across the light + darker toward the feet
     let bg = g.createLinearGradient(300 + ux * 120, 0, 300 - ux * 120, 0);
@@ -328,7 +334,7 @@ class Room {
 // ---------------- shots ----------------
 type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number; roll?: number };
 const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
-  const e = EXPR.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR.swaps), id = idle(t, 2);
+  const e = EXPR3D.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR3D.swaps), id = idle(t, 2);
   room.cards.forEach((c) => (c.visible = false)); room.doorFlare(0);
   let st: ShotState;
   if (s === 0) {
@@ -351,7 +357,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     camObj.position.set(...st.cam);
     const front: FrontOpts = {
       mode: "stand", expr: e, blink: swap ? 1 : blink, facing: face, look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused,
-      tilt: id.tilt - 25 * settle, squash: id.squash - settle - (swap ? 0.05 : 0), face: { browLR: [5 * confused, 0] },
+      tilt: id.tilt - 25 * settle, squash: id.squash - settle - (swap ? 0.05 : 0), hands: t > 1.95 ? gesture("shrug", Math.max(0, spring((t - 2.0) / 0.3)), t) : undefined,   // "...why." face: { browLR: [5 * confused, 0] },
     };
     room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
@@ -363,7 +369,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     camObj.position.set(...st.cam);
     room.pose(-1.0, 0, 0, {
       mode: "stand", expr: e, blink: wink ? 0 : blink, look: 0.75, headTilt: -7 * tiltIn + id.headTilt * 0.5, squash: id.squash + wobble(t, 3.72, 0.05, 5),
-      face: { browLR: [0, 7 * tiltIn], wink },
+      face: { browLR: [0, 7 * tiltIn], wink }, hands: gesture("point", Math.max(0, spring((t - 3.55) / 0.28)), t),   // "Blame the door." thumbs at it
     }, camObj.position, t);
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
@@ -373,7 +379,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
       mode: "stand", expr: e, blink, facing: 0.35, look: 0.7, headTilt: id.headTilt + 5, tilt: id.tilt, squash: id.squash,
-      hands: gesture("chin", Math.max(0, spring((t - 4.8) / 0.45)), t),
+      hands: t < 5.3 ? gesture("temple", Math.max(0, spring((t - 4.92) / 0.22)), t) : gesture("chin", Math.max(0, spring((t - 5.3) / 0.35)), t),   // "Your brain" taps the head, then thinks
     }, camObj.position, t);
     [5.34, 5.77, 6.25].forEach((tc, i) => {
       const c = room.cards[i], k = spring((t - tc) / 0.35) * 0.9;
@@ -386,7 +392,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     const flick = t > HIT && t < HIT + 0.35 ? 0.5 + 0.5 * Math.round(Math.sin(t * 90) * 0.5 + 0.5) : 1;
     room.lamp(DOOR_X + 0.3, -3.4, flick, t, DOOR_X, -2.45, 2.3, 2.8);
     const j = jolt(t, HIT), startled = t > HIT && t < 9.6, dazed = t >= 9.6;
-    const hands = startled ? gesture("hands_up", Math.max(0, spring((t - HIT) / 0.25)), t) : dazed ? gesture("limp", Math.min(1, (t - 9.6) / 0.3), t) : undefined;
+    const hands = startled ? gesture("hands_up", Math.max(0, spring((t - HIT) / 0.25)), t) : dazed ? gesture("limp", Math.min(1, (t - 9.6) / 0.3), t) : t > 7.95 ? gesture("offer", Math.max(0, spring((t - 8.0) / 0.3)), t) : undefined;   // "a doorway..." presents it
     camObj.position.set(...st.cam);
     room.pose(DOOR_X, -j.hop * 1.1 * SU, -2.45, {
       mode: "stand", expr: e, blink, look: dazed ? 0 : 0.2, headTilt: dazed ? 8 * Math.sin((t - 9.6) * 3) : id.headTilt, tilt: dazed ? 3 * Math.sin((t - 9.6) * 3 + 1) : id.tilt,
