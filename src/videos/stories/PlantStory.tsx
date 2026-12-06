@@ -1,7 +1,7 @@
 // "The Plant" (21 s test story on the engine): every office has a plant nobody waters... except the night cleaner.
 // Built only from engine pieces: look3d (room, plant, two-tone), moods3d (normal -> lonely -> eerie -> normal),
 // inserts3d (calendar flip, phone screen, ghostify), shots3d (insert, top-down), card3d (characters), people.ts (cast),
-// captions.ts (pop words). Narration: Windows SAPI (scripts/sapi-voice.ps1), word times rescaled to the speech segments.
+// captions.ts (pop words). Narration: Fish Audio via Speko, phrases placed on the old beat times.
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame } from "remotion";
@@ -25,13 +25,13 @@ import { capWords, chunkWords, Word } from "../bridge/captions";
 
 const FPS = 30, W = 1080, H = 1920;
 export const PLANT_FRAMES = Math.round(21.3 * FPS);
-// SAPI word events rescaled onto the measured speech segments (silencedetect)
-const WORDS: Word[] = [[0.1, "Every"], [0.4, "office"], [0.81, "has"], [1.05, "a"], [1.11, "plant."],
-  [3.11, "Nobody"], [3.56, "remembers"], [4.17, "to"], [4.31, "water"], [4.7, "it."],
-  [6.31, "Everyone"], [6.83, "thinks"], [7.19, "someone"], [7.64, "else"], [7.94, "does."],
-  [9.79, "Nobody"], [10.29, "ever"], [10.59, "asks."],
-  [12.62, "But"], [12.79, "every"], [13.09, "night,"], [13.89, "at"], [14.03, "nine,"],
-  [15.4, "the"], [15.51, "cleaner"], [15.94, "does."], [17.84, "For"], [18.1, "eleven"], [18.52, "years."]];
+// Fish Audio "Energetic Male" (via Speko) cut into 7 phrases, each placed at the old phrase start; word times from transcription
+const WORDS: Word[] = [[0.1, "Every"], [0.5, "office"], [0.9, "has"], [1.0, "a"], [1.1, "plant."],
+  [3.11, "Nobody"], [3.51, "remembers"], [4.01, "to"], [4.21, "water"], [4.61, "it."],
+  [6.31, "Everyone"], [6.81, "thinks"], [7.11, "someone"], [7.51, "else"], [7.81, "does."],
+  [9.79, "Nobody"], [10.19, "ever"], [10.59, "asks."],
+  [12.62, "But"], [12.82, "every"], [13.12, "night,"], [13.72, "at"], [13.92, "nine,"],
+  [15.4, "the"], [15.5, "cleaner"], [16.0, "does."], [17.84, "For"], [17.94, "eleven"], [18.54, "years."]];
 const CHUNKS = chunkWords(WORDS);
 const SHOTS = [0, 3.0, 6.2, 9.6, 12.4, 15.2];
 const YEARS = 17.84;
