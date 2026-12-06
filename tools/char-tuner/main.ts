@@ -8,6 +8,7 @@ import { make3D, View3D } from "./view3d";
 const EXPRS: Expr[] = ["neutral", "stern", "grin", "laugh", "whistle", "nervous", "shock", "relief", "relief_open", "dazed", "pained", "smile", "smile_closed", "lick", "smug"];
 const CAST: [string, number][] = [["Ana", 4], ["Ben", 9], ["Kit", 5], ["Cleaner", 6]];
 const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+(window as unknown as Record<string, unknown>).toon = { Pen, bodyFront, bodySide, person };   // for scripted pose/expression sheets
 
 // control spec: [key, label, kind, options]
 type Ctl = [string, string, "select" | "color" | "range" | "check", (string | number)[]?];
