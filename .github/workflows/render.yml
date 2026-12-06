@@ -46,6 +46,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # a composition with scripts/soundtrack-<id>.py gets its mix (voice + synthesised music + SFX) rebuilt first
+      - id: st
+        run: if [ -f "scripts/soundtrack-${{ inputs.composition }}.py" ]; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.st.outputs.has == '1'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: steps.st.outputs.has == '1'
+        run: pip install -q numpy scipy && python "scripts/soundtrack-${{ inputs.composition }}.py" | tee out-soundtrack.txt
+      - if: steps.st.outputs.has == '1'
+        uses: actions/upload-artifact@v4
+        with: { name: soundtrack, path: "public/**/mix.wav", retention-days: 3 }
       - env: { PROPS: "${{ inputs.props }}" }
         run: node scripts/render-chunk.mjs "${{ inputs.composition }}" audio 1 out/audio.aac
       - uses: actions/upload-artifact@v4
