@@ -115,6 +115,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
   for (const c of [o.ana, o.ben, o.kit, o.cleaner]) c.group.visible = false;
   o.chairs.visible = s < 4;                                            // pushed in for the night
   ghostify(o.set, 0);
+  if (s >= 3) o.cal.set(9, 0);                                         // later shots: the days have passed (each render chunk starts fresh)
   if (s === 0) {                                                       // wide: a normal office, the plant in the corner
     o.wilt(0); o.cal.set(3, 0);
     sit(o.ana, ANA, -1.3, 4, t > 1.1 ? "smile" : "neutral"); sit(o.ben, BEN, 0.2, 9, "neutral", { hands: gesture("chin", 1, t) });
