@@ -175,7 +175,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
     o.wilt(1);
     const puff = (p: Pen) => { const u = (t - 12.6) / 0.6; if (u <= 0 || u >= 1) return; p.g.save(); p.g.translate(150, 790); fxPuff(p, u); p.g.restore(); };
     const kx = clamp01((t - 12.6) / 2.6), kz = clamp01((t - 12.6) / 0.9);
-    const cx = DOOR_X + (-1.55 - DOOR_X) * kx, cz = -3.3 + 1.3 * kz, dist = Math.abs(cx - DOOR_X) + 1.3 * kz, CYC = 2 * 370 * 0.7 * SU;
+    const cx = DOOR_X + (-0.5 - DOOR_X) * kx, cz = -3.3 + 1.3 * kz, dist = Math.abs(cx - DOOR_X) + 1.3 * kz, CYC = 2 * 370 * 0.7 * SU;
     const walking = kx < 1, idc = idle(t, 6);
     o.cleaner.place(cx, cz, cam);
     o.cleaner.draw((p) => { bodyFront(p, CLEANER, { mode: walking ? "march" : "stand", phase: (dist / CYC) % 1, lift: 45, expr: ACT.cln4.at(tn), blink: blinkAt(f, 6, ACT.cln4.swaps), seed: 6, facing: 0.35, tilt: walking ? 0 : idc.tilt, headTilt: idc.headTilt }); puff(p); }, 1);
