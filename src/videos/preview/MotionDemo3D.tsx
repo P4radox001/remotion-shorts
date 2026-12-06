@@ -141,7 +141,7 @@ const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
   const crate = box(R, lam({ color: "#b58a5a" }), 2.75, 3.25, 0, 0.38, -1.25, -0.85); crate.rotation.y = 0.25;
   for (let i = 0; i < 4; i++) { const b = box(R, lam({ color: BOOKS[i * 2 % BOOKS.length] }), -2.85, -2.45, 0.07 * i, 0.07 * i + 0.065, -1.0, -0.72); b.rotation.y = 0.3 * rnd(i + 70) - 0.15; }
   // foreground plants close to the lens: soft framing (lens blur) for the wide shots
-  plant(R, -1.95, 4.0, 1.9); plant(R, 2.35, 3.7, 1.6);
+  plant(R, -2.2, 4.4, 1.9);   // only leaf tips reach the left frame edge, clear of the walk-in plant(R, 2.35, 3.7, 1.6);
 };
 class Room {
   root = new THREE.Group();
