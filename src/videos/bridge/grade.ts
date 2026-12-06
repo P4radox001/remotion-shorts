@@ -177,3 +177,10 @@ export function gradeFor(fx: GradeEffect, light: "day" | "golden") {
   if (tag._light !== light) { fx.set(GRADES[light]); tag._light = light; }
   fx.amount = GRADE_STRENGTH[light];
 }
+
+/** indoor room (MotionDemo3D): lifted, coloured blacks, brighter mids, a little more colour, violet shadows, warm
+ *  highlights, soft vignette. Put the GradeEffect LAST, after tone mapping. */
+export const GRADE_ROOM: GradeParams = {
+  ky: [0.03, 0.15, 0.33, 0.53, 0.71, 0.86, 1], sat: [1.05, 1.15, 1.05],
+  tintS: [0.02, 0.006], tintM: [0, 0], tintH: [-0.012, 0.008], vig: [0.18, 0.42],
+};

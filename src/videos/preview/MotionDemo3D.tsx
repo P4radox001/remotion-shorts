@@ -14,13 +14,8 @@ import { Pen, bodyFront, bodySide, FrontOpts, SideOpts, handPoint, Outfit, fxSta
 import { idle, blinkAt, gesture, spring, wobble, push, shake, jolt, ease, exprTrack } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
-import { GradeEffect, GradeParams } from "../bridge/grade";
-// room grade: lifted, coloured blacks (no pure black), brighter mids, a little more colour, violet in the shadows,
-// warm highlights and a soft vignette
-const GRADE_ROOM: GradeParams = {
-  ky: [0.03, 0.15, 0.33, 0.53, 0.71, 0.86, 1], sat: [1.05, 1.15, 1.05],
-  tintS: [0.02, 0.006], tintM: [0, 0], tintH: [-0.012, 0.008], vig: [0.18, 0.42],
-};
+import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
+import { rnd, canvasTex, plaster, woodPlanks, dotTex, lam, box, BOOKS, plant, closeRoom, rimLight } from "../bridge/look3d";
 import { SU } from "../bridge/cast";
 import { W, H, FPS } from "./kit";
 import { HERO, SHOTS, XF, HIT, EXPR, card, rings, popWord, MOTION_FRAMES } from "./MotionDemo";
@@ -36,30 +31,6 @@ const EXPR3D = exprTrack<Expr>([[0, "smile"], [0.83, "relief"], [1.53, "neutral"
   [4.6, "neutral"], [4.99, "grin"], [5.34, "smile"], [6.46, "smile_closed"], [7.5, "smile"], [8.05, "whistle"], [HIT, "shock"], [9.6, "dazed"]], FPS);
 
 // ---------------- painted textures ----------------
-const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
-const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
-  return t;
-};
-const plaster = () => canvasTex(512, 512, (g) => {
-  g.fillStyle = "#6f93ad"; g.fillRect(0, 0, 512, 512);   // dusty blue: cool wall against the orange jacket and warm lamp
-  for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? "255,240,220" : "40,25,30"},0.05)`; g.beginPath(); g.arc(rnd(i + 1) * 512, rnd(i + 2) * 512, 20 + 60 * rnd(i + 3), 0, 7); g.fill(); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd(i + 200) > 0.5 ? "255,245,230" : "30,30,60"},0.02)`; g.fillRect(rnd(i + 201) * 512, 0, 6 + 22 * rnd(i + 202), 512); }   // roller streaks
-}, [3, 2]);
-const woodPlanks = (base: string, rows: number, rep: [number, number]) => canvasTex(512, 512, (g) => {
-  const h = 512 / rows;
-  for (let r = 0; r < rows; r++) {
-    const k = 0.85 + 0.3 * rnd(r * 7);
-    g.fillStyle = base; g.fillRect(0, r * h, 512, h);
-    g.fillStyle = `rgba(${k > 1 ? "255,230,200" : "30,15,10"},${Math.abs(k - 1) * 0.5})`; g.fillRect(0, r * h, 512, h);
-    for (let i = 0; i < 6; i++) { g.strokeStyle = "rgba(40,20,10,0.12)"; g.lineWidth = 2; g.beginPath(); const y = r * h + h * rnd(r * 13 + i); g.moveTo(0, y); g.bezierCurveTo(170, y + 4, 340, y - 4, 512, y + 2); g.stroke(); }
-    g.fillStyle = "#2a1810"; g.fillRect(0, r * h, 512, 3);
-    const off = 512 * rnd(r * 3); g.fillRect(off, r * h, 3, h);
-  }
-}, rep);
 const rugTop = () => canvasTex(1024, 1024, (g) => {
   for (let i = 5; i >= 0; i--) {
     g.fillStyle = i % 2 ? "#b8453a" : "#ecd09a"; g.beginPath(); g.arc(512, 512, 90 + 84 * i, 0, 7); g.fill();
@@ -67,54 +38,12 @@ const rugTop = () => canvasTex(1024, 1024, (g) => {
   }
   g.strokeStyle = "#241726"; g.lineWidth = 14; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.stroke();
 });
-const dotTex = () => canvasTex(64, 64, (g) => {
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,240,200,1)"); r.addColorStop(1, "rgba(255,240,200,0)");
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-});
-
 // ---------------- the room ----------------
 const DOWN = new THREE.Vector3(0, -1, 0);
 const DOOR_X = 2.0, DOOR_W = 1.25, DOOR_H = 2.6, WALL_Z = -3.0, WALL_H = 9;
-// two-tone world shading: where the lamps do not reach, a flat light blue-violet fill replaces the grey hemisphere
-// term (the warm lamps still paint the lit side), so shadows read as colour, not as dirt
-const SHADE_FILL = { value: new THREE.Vector3(0.46, 0.43, 0.7) };
-const lam = (o: THREE.MeshLambertMaterialParameters) => {
-  const m = new THREE.MeshLambertMaterial(o);
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uShadeFill = SHADE_FILL;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uShadeFill;")
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse = diffuseColor.rgb * uShadeFill;");
-  };
-  m.customProgramCacheKey = () => "roomTone1";
-  return m;
-};
-const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
-  b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; b.receiveShadow = true; parent.add(b);
-  return b;
-};
 const CARD_K = 2;   // character canvas pixels per design unit
 
 // ---------------- set dressing: every wall and every depth layer carries something ----------------
-const BOOKS = ["#a8433a", "#3f6a8a", "#d6a84a", "#4f7a4a", "#7a4a8a", "#c8b89a", "#2e4a6a", "#b86a3a"];
-const plant = (R: THREE.Object3D, x: number, z: number, s: number) => {
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.38 * s, 20), lam({ color: "#a65a38" }));
-  pot.position.set(x, 0.19 * s, z); pot.castShadow = true; R.add(pot);
-  const leafM = lam({ color: "#3f6e3a" }), leafM2 = lam({ color: "#5c8a46" });
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.18 * s, 0.02 * s, 20), lam({ color: "#3a2618" }));
-  soil.position.set(x, 0.37 * s, z); R.add(soil);
-  // every leaf grows out of the soil: its base sits near the pot centre and it points up and out along its own axis
-  const Z = new THREE.Vector3(0, 0, 1);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + 0.3, el = 0.55 + 0.6 * rnd(i + 40), len = (0.38 + 0.18 * rnd(i + 41)) * s;
-    const dir = new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el));
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), i % 2 ? leafM : leafM2);
-    leaf.scale.set(0.11 * s, 0.025 * s, len / 2);
-    leaf.quaternion.setFromUnitVectors(Z, dir);
-    leaf.position.set(x + 0.04 * s * Math.sin(a), 0.37 * s, z + 0.04 * s * Math.cos(a)).addScaledVector(dir, len / 2);
-    leaf.castShadow = true; R.add(leaf);
-  }
-};
 const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
   const wz = WALL_Z + 0.05;
   // bookshelf, left of the hero's mark
@@ -206,7 +135,7 @@ const emote = (g: CanvasRenderingContext2D, expr: string, t: number, hx: number,
 class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
-  winLight = new THREE.PointLight("#ff9a5a", 6, 5, 2); tableLight = new THREE.PointLight("#ffc27a", 3, 2.5, 2); fg = new THREE.Group(); rimCv?: HTMLCanvasElement;
+  winLight = new THREE.PointLight("#ff9a5a", 6, 5, 2); tableLight = new THREE.PointLight("#ffc27a", 3, 2.5, 2); fg = new THREE.Group();
   hero: THREE.Mesh; shadowCard: THREE.Group; heroCv: HTMLCanvasElement; heroTex: THREE.CanvasTexture; cards: THREE.Mesh[] = [];
   glowMat: THREE.MeshBasicMaterial; doorLight = new THREE.PointLight("#ffc98a", 9, 9, 2); nextLight = new THREE.PointLight("#ffd29a", 7, 6, 2);
   /** the doorway flares at the reset: k = 0 normal, 1 full flash */
@@ -255,20 +184,7 @@ class Room {
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#7a2a26" }), lam({ map: rugTop() }), lam({ color: "#7a2a26" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
     dress(R, trimM);
-    // closed room: a ceiling (cool, lit only by the fill), a two-step crown moulding and soft dark strips where
-    // surfaces meet (wall/ceiling, wall/floor), so the box reads as a lived-in room instead of a stage flat
-    const CEIL = 3.9;
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), lam({ map: plaster(), color: "#d8d4e6" }));
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, CEIL, WALL_Z + 6); R.add(ceil);
-    box(R, trimM, -8, 8, CEIL - 0.12, CEIL, WALL_Z, wz + 0.14); box(R, trimM, -8, 8, CEIL - 0.2, CEIL - 0.12, WALL_Z, wz + 0.06);
-    const aoTex = canvasTex(8, 128, (g) => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); });
-    const ao = (w: number, h: number, op: number, set: (m: THREE.Mesh) => void) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: "#1c1634", alphaMap: aoTex, transparent: true, opacity: op, depthWrite: false }));
-      m.layers.set(NOINK); set(m); R.add(m);
-    };
-    ao(16, 0.9, 0.45, (m) => m.position.set(0, CEIL - 0.2 - 0.45, wz + 0.15));                                        // wall under the moulding
-    ao(16, 1.2, 0.5, (m) => { m.rotation.x = Math.PI / 2; m.position.set(0, CEIL - 0.005, wz + 0.15 + 0.6); m.rotation.z = Math.PI; });   // ceiling along the wall
-    ao(16, 0.5, 0.4, (m) => { m.rotation.x = -Math.PI / 2; m.position.set(0, 0.035, wz + 0.06 + 0.25); });            // floor along the skirting
+    closeRoom(R, trimM, WALL_Z);
     // 4. practical lights: the dusk window throws warm-orange light into its corner, the table lamp lights its table
     this.winLight.position.set(-5.0, 2.1, -2.4); this.tableLight.position.set(3.49, 1.1, -2.5); R.add(this.winLight, this.tableLight);
     // 5. foreground framing for the close shots: a plant placed near the lens per shot (shown only in close-ups)
@@ -381,13 +297,7 @@ class Room {
     bg = g.createLinearGradient(0, chin, 0, 975); bg.addColorStop(0, "rgba(40,30,70,0)"); bg.addColorStop(1, "rgba(40,30,70,0.38)");
     g.fillStyle = bg; g.fillRect(0, 0, 600, 1000);
     g.restore();
-    const rc = (this.rimCv ??= document.createElement("canvas")); rc.width = this.heroCv.width; rc.height = this.heroCv.height;
-    const rg = rc.getContext("2d")!, vx = -Math.sign(ux || 1), vy = -0.35, ra = 9 * CARD_K, rb = 17 * CARD_K;
-    rg.drawImage(this.heroCv, -vx * ra, -vy * ra);                                       // card(p + v*a): at least a in from the edge
-    rg.globalCompositeOperation = "destination-in"; rg.drawImage(this.heroCv, 0, 0);
-    rg.globalCompositeOperation = "destination-out"; rg.drawImage(this.heroCv, -vx * rb, -vy * rb);   // ...but less than b
-    rg.globalCompositeOperation = "source-in"; rg.fillStyle = "rgba(255,214,160,0.55)"; rg.fillRect(0, 0, rc.width, rc.height);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-atop"; g.drawImage(rc, 0, 0); g.restore();
+    rimLight(this.heroCv, ux, CARD_K);
     emote(g, (side ? side.expr : opts0.expr) ?? "neutral", t, hcx, hcy, R);
     this.heroTex.needsUpdate = true;
     const dx = x - L.x, dz = z - L.z, r = Math.hypot(dx, dz) || 1e-3;
@@ -398,7 +308,7 @@ class Room {
 }
 
 // ---------------- shots ----------------
-type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number; roll?: number };
+import type { ShotState } from "../bridge/shots3d";
 const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
   const e = EXPR3D.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR3D.swaps), id = idle(t, 2);
   room.cards.forEach((c) => (c.visible = false)); room.doorFlare(0); room.fg.visible = false;
