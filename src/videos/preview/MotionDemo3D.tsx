@@ -199,11 +199,19 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     const p = ease(t / 3), cx = -1.0;
     st = { cam: [cx, 1.25, 7.4 - 0.7 * p], look: [cx, 1.15, 0], cInf: 3 };
     room.lamp(-0.5, -0.9, 1, t, -1.1, 0);
-    const walk = Math.min(1, t / 1.25), x = -2.2 + 1.2 * (1 - (1 - walk) ** 2), confused = spring((t - 1.69) / 0.45);
+    // walk in from off-screen left: steady pace, then the last step brakes; the stride phase comes from the distance
+    // covered (feet never slide) and the walk is 2.5 cycles long, so it ends on a contact with both feet down
+    const X0 = -3.3, D = 2.2, T = 1.5, TD = 0.42, v = D / (T - TD / 2), STRIDE = D / 2.5;
+    const u = Math.max(0, t - (T - TD)), dist = t >= T ? D : t < T - TD ? v * t : v * (T - TD) + v * (u - (u * u) / (2 * TD));
+    const speed = t >= T ? 0 : t < T - TD ? 1 : 1 - u / TD, walking = t < T, phase = (dist / STRIDE) % 1;
+    const bounce = 0.035 * speed * Math.sin(2 * Math.PI * phase) ** 2;                 // up on the passing pose
+    const settle = wobble(t, T, 0.07, 4.5), confused = spring((t - 1.69) / 0.45);
+    const face = walking ? 0.75 : 0.75 - 0.25 * spring((t - T) / 0.4) - 0.5 * confused;
     camObj.position.set(...st.cam);
-    room.pose(x, 0, 0, {
-      mode: walk < 1 ? "stroll" : "stand", phase: (t * 1.6) % 1, expr: e, blink, facing: walk < 1 ? 0.5 : 0.5 * (1 - confused),
-      look: t < 1.69 ? 0.6 : -0.7, headTilt: id.headTilt + 9 * confused, tilt: walk < 1 ? 0 : id.tilt, squash: id.squash, face: { browLR: [5 * confused, 0] },
+    room.pose(X0 + dist, bounce, 0, {
+      mode: walking ? "stroll" : "stand", phase, lift: 95, expr: e, blink, facing: face,
+      look: t < 1.69 ? 0.7 : -0.7, headTilt: id.headTilt + 9 * confused - 3 * speed * Math.sin(4 * Math.PI * phase),
+      tilt: walking ? 5 * speed : id.tilt - 25 * settle, squash: id.squash - settle, face: { browLR: [5 * confused, 0] },
     }, camObj.position, t);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
