@@ -8,7 +8,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { bodyFront, Expr, FrontOpts } from "../bridge/toon";
+import { bodyFront, Expr, FrontOpts, Pen } from "../bridge/toon";
 import { idle, spring, wobble, blinkAt, ease } from "../bridge/life";
 import { person } from "../bridge/people";
 import { InkPass, NOINK } from "../bridge/ink";
@@ -39,7 +39,8 @@ const EXPRS: [Expr, string][] = [["neutral", "Neutral"], ["smile", "Smile"], ["g
   ["nervous", "Nervous"], ["shock", "Shock"], ["pained", "Pained"], ["dazed", "Dizzy"], ["whistle", "Whistle"], ["relief", "Relief"]];
 const POSE_S = 1.6, EXPR_S = 1.1, T_POSE = POSES.length * POSE_S;
 export const REEL_FRAMES = Math.round((T_POSE + EXPRS.length * EXPR_S) * FPS);
-const BEN = person(9), KIT = person(5);
+const WHITE = "#f6f3ee";   // white faces
+const BEN = { ...person(9), skin: WHITE }, KIT = { ...person(5), skin: WHITE };
 const REST: Hands = { L: { x: -49, y: 1.04 }, R: { x: 49, y: 1.04 } };
 const SWAPS = [...POSES.map((_, k) => Math.round(k * POSE_S * FPS)), ...EXPRS.map((_, k) => Math.round((T_POSE + k * EXPR_S) * FPS))];
 const lerpH = (a: Hand, b: Hand, k: number): Hand => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, front: k > 0.5 ? b.front : a.front });
@@ -103,6 +104,7 @@ const Inner: React.FC = () => {
   cam.position.set(...cpos);
   const gap = 0.46 - 0.15 * k;   // they step together for the close two-shot
   o.ben.place(-0.32 - gap, 0.25, cam.position); o.kit.place(-0.32 + gap, 0.25, cam.position);
+  Pen.gloss = 0.8;   // glossy sheen on faces, bodies, hands
   o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
   o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
   applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 110 }, "normal", "normal", 0);
