@@ -67,6 +67,82 @@ const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, 
   return b;
 };
 const CARD_K = 2;   // character canvas pixels per design unit
+
+// ---------------- set dressing: every wall and every depth layer carries something ----------------
+const BOOKS = ["#a8433a", "#3f6a8a", "#d6a84a", "#4f7a4a", "#7a4a8a", "#c8b89a", "#2e4a6a", "#b86a3a"];
+const plant = (R: THREE.Object3D, x: number, z: number, s: number) => {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.38 * s, 20), lam({ color: "#a65a38" }));
+  pot.position.set(x, 0.19 * s, z); pot.castShadow = true; R.add(pot);
+  const leafM = lam({ color: "#3f6e3a" }), leafM2 = lam({ color: "#5c8a46" });
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + 0.3, up = 0.55 + 0.35 * rnd(i + 40), len = (0.38 + 0.18 * rnd(i + 41)) * s;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), i % 2 ? leafM : leafM2);
+    leaf.scale.set(0.11 * s, 0.025 * s, len / 2);
+    leaf.position.set(x + Math.sin(a) * len * 0.45, (0.4 + up * 0.55) * s, z + Math.cos(a) * len * 0.45);
+    leaf.rotation.set(-0.5 - 0.5 * (1 - up), a, 0, "YXZ"); leaf.castShadow = true; R.add(leaf);
+  }
+};
+const dress = (R: THREE.Object3D, trimM: THREE.Material) => {
+  const wz = WALL_Z + 0.05;
+  // bookshelf, left of the hero's mark
+  const shelfM = lam({ color: "#4e3222" }), sx0 = -3.7, sx1 = -2.25, sz1 = wz + 0.38;
+  box(R, lam({ color: "#2e1c14" }), sx0, sx1, 0, 2.2, wz, wz + 0.02);
+  box(R, shelfM, sx0, sx0 + 0.06, 0, 2.22, wz, sz1); box(R, shelfM, sx1 - 0.06, sx1, 0, 2.22, wz, sz1);
+  [0, 0.56, 1.1, 1.64, 2.16].forEach((y) => box(R, shelfM, sx0, sx1, y, y + 0.06, wz, sz1));
+  [0.06, 0.62, 1.16, 1.7].forEach((y, row) => {
+    for (let x = sx0 + 0.08, i = 0; x < sx1 - 0.16; i++) {
+      const k = row * 31 + i, w = 0.04 + 0.05 * rnd(k), h = 0.26 + 0.18 * rnd(k + 7);
+      if (rnd(k + 3) < 0.12) { x += 0.12; continue; }   // gaps, so the rows do not read as a solid block
+      const b = box(R, lam({ color: BOOKS[Math.floor(rnd(k + 5) * BOOKS.length)] }), x, x + w, y, y + h, wz + 0.06, wz + 0.06 + 0.22 + 0.06 * rnd(k + 9));
+      if (rnd(k + 11) < 0.1) b.rotation.z = -0.2;
+      x += w + 0.006;
+    }
+  });
+  // window with a dusk sky (emissive, so it blooms a little) and mullions
+  const sky = canvasTex(256, 320, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, "#3a3a78"); gr.addColorStop(0.55, "#d9776a"); gr.addColorStop(0.8, "#f6c27a"); gr.addColorStop(1, "#f6c27a");
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 320);
+    g.fillStyle = "#2a2340"; for (let i = 0; i < 9; i++) { const w = 18 + 30 * rnd(i), h = 30 + 80 * rnd(i + 1), x = i * 30 - 10; g.fillRect(x, 320 - h, w, h); }
+    g.fillStyle = "rgba(255,240,200,0.9)"; g.beginPath(); g.arc(70, 200, 16, 0, 7); g.fill();
+  });
+  const wx0 = -5.6, wx1 = -4.4, wy0 = 1.45, wy1 = 2.95;
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, wy1 - wy0), new THREE.MeshBasicMaterial({ map: sky, color: new THREE.Color(1.15, 1.08, 1.0) }));
+  pane.position.set((wx0 + wx1) / 2, (wy0 + wy1) / 2, wz + 0.01); R.add(pane);
+  box(R, trimM, wx0 - 0.1, wx1 + 0.1, wy0 - 0.12, wy0, wz, wz + 0.14); box(R, trimM, wx0 - 0.1, wx1 + 0.1, wy1, wy1 + 0.1, wz, wz + 0.08);
+  box(R, trimM, wx0 - 0.1, wx0, wy0, wy1, wz, wz + 0.08); box(R, trimM, wx1, wx1 + 0.1, wy0, wy1, wz, wz + 0.08);
+  box(R, trimM, (wx0 + wx1) / 2 - 0.03, (wx0 + wx1) / 2 + 0.03, wy0, wy1, wz, wz + 0.06); box(R, trimM, wx0, wx1, 2.2, 2.25, wz, wz + 0.06);
+  // framed pictures and a clock on the wall
+  const frame = (x: number, y: number, w: number, h: number, i: number) => {
+    box(R, lam({ color: "#2a1a12" }), x - w / 2 - 0.05, x + w / 2 + 0.05, y - h / 2 - 0.05, y + h / 2 + 0.05, wz, wz + 0.04);
+    const art = canvasTex(160, 128, (g) => {
+      g.fillStyle = i ? "#e7d8b8" : "#7fa3b8"; g.fillRect(0, 0, 160, 128);
+      g.fillStyle = i ? "#c0573e" : "#3f6a4a"; g.beginPath(); g.moveTo(0, 128); g.lineTo(55, 50); g.lineTo(100, 100); g.lineTo(130, 70); g.lineTo(160, 128); g.fill();
+      g.fillStyle = i ? "#e0a84a" : "#f3e6b0"; g.beginPath(); g.arc(118, 34, 14, 0, 7); g.fill();
+    });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lam({ map: art })); p.position.set(x, y, wz + 0.042); R.add(p);
+  };
+  frame(0.25, 2.05, 0.7, 0.55, 0); frame(-3.0, 2.75, 0.5, 0.4, 1); frame(3.55, 2.0, 0.45, 0.6, 1);
+  const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32), [lam({ color: "#2a1a12" }), lam({ map: canvasTex(128, 128, (g) => {
+    g.fillStyle = "#efe4cc"; g.fillRect(0, 0, 128, 128); g.strokeStyle = "#2a1a12"; g.lineWidth = 5; g.lineCap = "round";
+    for (let i = 0; i < 12; i++) { const a = i * 0.5236; g.beginPath(); g.moveTo(64 + 50 * Math.cos(a), 64 + 50 * Math.sin(a)); g.lineTo(64 + 56 * Math.cos(a), 64 + 56 * Math.sin(a)); g.stroke(); }
+    g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 28); g.moveTo(64, 64); g.lineTo(90, 72); g.stroke();
+  }) }), lam({ color: "#2a1a12" })]);
+  clock.rotation.x = Math.PI / 2; clock.position.set(-1.55, 2.45, wz + 0.03); R.add(clock);
+  // side table + table lamp (emissive shade) right of the door; plant left of the door
+  const tableM = lam({ color: "#5a3a26" });
+  box(R, tableM, 3.15, 3.85, 0.66, 0.72, -2.95, -2.4);
+  for (const [lx, lz] of [[3.2, -2.9], [3.8, -2.9], [3.2, -2.45], [3.8, -2.45]]) box(R, tableM, lx - 0.03, lx + 0.03, 0, 0.66, lz - 0.03, lz + 0.03);
+  box(R, lam({ color: "#3a4a5a" }), 3.45, 3.53, 0.72, 1.05, -2.72, -2.64);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, 0.22, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.7), side: THREE.DoubleSide }));
+  shade.position.set(3.49, 1.13, -2.68); R.add(shade);
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 16), lam({ color: "#c8d6e0" })); mug.position.set(3.25, 0.77, -2.55); R.add(mug);
+  plant(R, 0.85, -2.6, 1.3);
+  // floor clutter: a cardboard box and a stack of books near the rug edge
+  const crate = box(R, lam({ color: "#b58a5a" }), 2.75, 3.25, 0, 0.38, -1.25, -0.85); crate.rotation.y = 0.25;
+  for (let i = 0; i < 4; i++) { const b = box(R, lam({ color: BOOKS[i * 2 % BOOKS.length] }), -2.85, -2.45, 0.07 * i, 0.07 * i + 0.065, -1.0, -0.72); b.rotation.y = 0.3 * rnd(i + 70) - 0.15; }
+  // foreground plants close to the lens: soft framing (lens blur) for the wide shots
+  plant(R, -1.95, 4.0, 1.9); plant(R, 2.35, 3.7, 1.6);
+};
 class Room {
   root = new THREE.Group();
   spot: THREE.SpotLight; fill = new THREE.PointLight("#ffd29a", 7, 10, 2); bulb: THREE.Mesh; cord: THREE.Mesh; cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; dust: THREE.Points;
@@ -92,6 +168,7 @@ class Room {
     // rug: a thin disc, so the ink pass outlines its edge
     const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.03, 96), [lam({ color: "#6a4228" }), lam({ map: rugTop() }), lam({ color: "#6a4228" })]);
     rug.position.set(0, 0.015, -0.2); rug.receiveShadow = true; R.add(rug);
+    dress(R, trimM);
     // light: cool fill + warm hanging lamp (spot with a shadow map that also sees the NOINK character card)
     R.add(new THREE.HemisphereLight("#9ea0c0", "#4a3a40", 1.3));
     this.spot = new THREE.SpotLight("#ffd9a0", 60, 14, 0.7, 0.5, 2);
@@ -190,7 +267,7 @@ class Room {
 }
 
 // ---------------- shots ----------------
-type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number };
+type ShotState = { cam: [number, number, number]; look: [number, number, number]; cInf: number; roll?: number };
 const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.PerspectiveCamera): ShotState => {
   const e = EXPR.at(t), blink = e === "shock" || e === "dazed" ? 0 : blinkAt(f, 2, EXPR.swaps), id = idle(t, 2);
   room.cards.forEach((c) => (c.visible = false));
@@ -217,7 +294,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     room.pose(X0 + dist, 0, 0, front, camObj.position, t, walking ? { mode: "march", phase, stride: STRIDE_K, stomp: 0.9, expr: e, blink, squash: id.squash } : undefined);
   } else if (s === 1) {
     const p = push(t, 3, 4.6, 0, 1), cx = -0.88;
-    st = { cam: [cx, 1.32, 2.5 - 0.2 * p], look: [cx, 1.24, 0], cInf: 9 };
+    st = { cam: [cx, 1.32, 2.5 - 0.2 * p - 0.04 * (t - 3)], look: [cx, 1.24, 0], cInf: 9 };
     room.lamp(-0.4, -0.9, 1, t, -1.0, 0);
     const tiltIn = spring((t - 3.15) / 0.5), wink = t > 3.72 && t < 4.08 ? -1 : undefined;
     camObj.position.set(...st.cam);
@@ -227,7 +304,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     }, camObj.position, t);
   } else if (s === 2) {
     const p = ease((t - 4.6) / 2.9), cx = 1.05 + 0.15 * p;
-    st = { cam: [cx, 1.3, 6.6 - 0.35 * p], look: [cx, 1.25, 0], cInf: 3.5 };
+    st = { cam: [cx, 1.3, 6.6 - 0.6 * p], look: [cx, 1.25, 0], cInf: 3.5 };
     room.lamp(1.15, -0.9, 1, t, 0.55, 0);
     camObj.position.set(...st.cam);
     room.pose(0.55, 0, 0, {
@@ -241,7 +318,7 @@ const animate = (room: Room, s: number, t: number, f: number, camObj: THREE.Pers
     });
   } else {
     const [sx, sy] = shake(t, HIT, 34), kick = t > HIT ? 0.18 * Math.exp(-6 * (t - HIT)) : 0, p = push(t, 7.5, HIT, 0, 1);
-    st = { cam: [DOOR_X + sx * 0.002, 1.25 + sy * 0.002, 3.4 - 0.55 * p - kick], look: [DOOR_X + sx * 0.0015, 1.3 + sy * 0.0015, -2.45], cInf: 5 };
+    st = { cam: [DOOR_X + sx * 0.002, 0.8 + sy * 0.002, 3.4 - 0.55 * p - kick], look: [DOOR_X + sx * 0.0015, 1.45 + sy * 0.0015, -2.45], cInf: 5, roll: -0.09 * spring((t - HIT) / 0.3) };   // low angle; dutch after the hit
     const flick = t > HIT && t < HIT + 0.35 ? 0.5 + 0.5 * Math.round(Math.sin(t * 90) * 0.5 + 0.5) : 1;
     room.lamp(DOOR_X + 0.3, -3.4, flick, t, DOOR_X, -2.45, 2.3, 2.8);
     const j = jolt(t, HIT), startled = t > HIT && t < 9.6, dazed = t >= 9.6;
@@ -293,7 +370,7 @@ const Inner: React.FC<{ s: number }> = ({ s }) => {
   ), [fx]);
   const cam = camera as THREE.PerspectiveCamera;
   const st = animate(room, s, t, f, cam);
-  cam.position.set(...st.cam); cam.lookAt(...st.look);
+  cam.position.set(...st.cam); cam.lookAt(...st.look); cam.rotateZ(st.roll ?? 0);
   cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.copy(room.hero.position).setY(1.3).sub(cam.position).dot(fwd));
   fx.lens.cInf = st.cInf;
