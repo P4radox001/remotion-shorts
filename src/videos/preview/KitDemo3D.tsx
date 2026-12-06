@@ -53,7 +53,7 @@ class Office {
     this.cal.group.position.set(0.75, 1.85, wz); R.add(this.cal.group);
     const sg = sign("STAFF\nONLY", "room 4B", 0.42); sg.position.set(dr + 0.45, 1.75, wz + 0.01); R.add(sg);
     // shelf with props (ghostified in the last shot) and the one gold cup
-    const sM = lam({ color: "#6a4630" }), sx = -2.9; box(this.shelf, sM, sx, sx + 1.2, 0, 1.9, wz, wz + 0.32);
+    const sM = lam({ color: "#6a4630" }), sx = -2.9; box(this.shelf, sM, sx, sx + 1.2, 0, 1.9, wz, wz + 0.03); box(this.shelf, sM, sx, sx + 0.04, 0, 1.9, wz, wz + 0.34); box(this.shelf, sM, sx + 1.16, sx + 1.2, 0, 1.9, wz, wz + 0.34); box(this.shelf, sM, sx, sx + 1.2, 1.86, 1.9, wz, wz + 0.34);
     [0.6, 1.2].forEach((y) => box(this.shelf, lam({ color: "#4e3222" }), sx + 0.04, sx + 1.16, y, y + 0.04, wz + 0.02, wz + 0.34));
     for (let i = 0; i < 4; i++) box(this.shelf, lam({ color: BOOKS[i * 2] }), sx + 0.1 + i * 0.07, sx + 0.16 + i * 0.07, 0.64, 0.95, wz + 0.05, wz + 0.25);
     const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.3, 16), lam({ color: "#4a8ac0" })); vase.position.set(sx + 0.85, 0.79, wz + 0.17); this.shelf.add(vase);
@@ -82,7 +82,7 @@ const animate = (o: Office, s: number, ts: number): { st: ShotState; mood: MoodN
     case 0: return { st: { cam: [-0.4, 1.35, 6.6 - 0.2 * ts], look: [-0.4, 1.3, -1], cInf: 3 }, mood: "normal" };
     case 1: return { st: { cam: [-0.4, 1.35, 6.4 - 0.2 * ts], look: [-0.4, 1.3, -1], cInf: 3 }, mood: "lonely" };
     case 2: return { st: insert([0.75, 1.8, WALL_Z + 0.06], 1.25, [0.1, -0.15, 1], ts, 9, 0.02), mood: "lonely" };
-    case 3: return { st: topDown([-0.3, 0.77, -0.78], 0.55 - 0.05 * ts, 0.4, 5), mood: "eerie" };
+    case 3: return { st: topDown([-0.22, 0.775, -0.76], 0.7 - 0.06 * ts, 0.4, 5), mood: "eerie" };
     case 4: return { st: peek([DOOR_X, 1.5, WALL_Z - 0.1], [-0.3, 1.0, -0.4], 1.6 + 0.1 * ts, 6), mood: "eerie" };
     default: return { st: insert([-2.25, 1.15, WALL_Z + 0.2], 1.6, [0.2, 0.08, 1], ts, 9), mood: "normal" };
   }
