@@ -21,7 +21,7 @@ import { applyMood, MoodName } from "../bridge/moods3d";
 import { calendar, phone, messagesScreen, sign, ghostify } from "../bridge/inserts3d";
 import { ShotState, topDown, insert } from "../bridge/shots3d";
 import { Card3D } from "../bridge/card3d";
-import { MARKET_CAST } from "../bridge/marketCast";
+import { person } from "../bridge/people";
 import { capWords, chunkWords, Word } from "../bridge/captions";
 
 const FPS = 30, W = 1080, H = 1920;
@@ -58,7 +58,7 @@ const CHUNKS = chunkWords(WORDS);
 const SHOTS = [0, 3.0, 6.2, 9.6, 12.4, 15.2];
 const YEARS = 17.84;
 const WALL_Z = -3, DOOR_X = 1.9, DOOR_W = 1.1, DOOR_H = 2.5;
-const ANA: Outfit = MARKET_CAST.teller, BEN: Outfit = MARKET_CAST.suitMan, KIT: Outfit = MARKET_CAST.waterMan, CLEANER: Outfit = MARKET_CAST.auntie;   // white-face cast
+const ANA: Outfit = person(4), BEN: Outfit = person(9), KIT: Outfit = person(5), CLEANER: Outfit = person(6);
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 class Office {
