@@ -3,7 +3,7 @@
 // seeded side bulge + tilt), bean torsos, single-stroke limbs with ink-dot hands, a thick-thin plum outline weighted
 // away from the light, soft painted crescents, deadpan lidded eyes, no blush, no catchlights.
 // Design space 600 x 1000 units (soles at y = 975); the canvas transform scales it.
-export const INK = "#241726";
+export const INK = "#271c22";   // brown-black, less purple (reference ink reads ~#2a1f27)
 export const SKIN = "#ffe2c2";
 const WHITE = "#ffffff";
 const MOUTH = "#5a1e28";
@@ -29,6 +29,8 @@ export type Outfit = {
    *  extras and brow thickness */
   hairStyle?: HairStyle; top?: Top; topCol?: string;
   glasses?: "round" | "square" | "shades"; beard?: string; freckles?: boolean; cheeks?: boolean; browK?: number;
+  /** body + head outline width multiplier (reference measures 5% of head width; default 1 = 5u) */
+  inkK?: number;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -87,6 +89,8 @@ export const townsfolk = (v = 0): Outfit => {
 export class Pen {
   g: CanvasRenderingContext2D;
   ol = 12;
+  /** glossy sheen strength (0 = matte, as before; ~0.6 = shiny like a lit 3D body). Global so every card picks it up. */
+  static gloss = 0;
   /** [angle, cx, cy] rotation about (cx, cy), optional post-translation [.., dx, dy] */
   rot: number[] | null = null;
   constructor(g: CanvasRenderingContext2D) { this.g = g; }
@@ -144,6 +148,28 @@ export class Pen {
     const gr = g.createRadialGradient(gx, gy, 0, gx, gy, r1 * R);
     gr.addColorStop(0, base); gr.addColorStop(r0 / r1, base); gr.addColorStop(1, shadow);
     this.path(pts, true); g.fillStyle = gr; g.fill();
+    this.sheen(pts, light, R, 1.5);   // heads, hair, hats: pale fills need a stronger spot to read
+  }
+  /** specular sheen inside a shape: a bright hot spot plus a soft halo, offset toward the light and a little up
+   *  (what makes a lit 3D body read as glossy). Off while Pen.gloss = 0. */
+  sheen(pts: P2[], light: number, R: number, k = 1) {
+    const s = Pen.gloss * k; if (s <= 0) return;
+    const g = this.g, n = pts.length;
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts) { cx += x / n; cy += y / n; }
+    const [hx, hy] = this.P(cx + Math.cos(light) * 0.34 * R, cy + Math.sin(light) * 0.34 * R - 0.05 * R);
+    this.clip(pts, () => {
+      // round falloff away from the spot (multiply), so the hot spot still reads on pale skin that is already near white
+      const v = Math.round(255 * (1 - 0.2 * Math.min(1, s))), fall = g.createRadialGradient(hx, hy, 0, hx, hy, 1.5 * R);
+      fall.addColorStop(0, "#ffffff"); fall.addColorStop(0.3, "#ffffff"); fall.addColorStop(1, `rgb(${v},${v},${v})`);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = fall; g.fillRect(hx - 2 * R, hy - 2 * R, 4 * R, 4 * R); g.globalCompositeOperation = "source-over";
+      const halo = g.createRadialGradient(hx, hy, 0, hx, hy, 0.62 * R);
+      halo.addColorStop(0, `rgba(255,255,255,${0.32 * s})`); halo.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = halo; g.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+      const hot = g.createRadialGradient(hx, hy, 0, hx, hy, 0.2 * R);
+      hot.addColorStop(0, `rgba(255,255,255,${0.9 * s})`); hot.addColorStop(0.55, `rgba(255,255,255,${0.55 * s})`); hot.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = hot; g.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+    });
   }
   /** broad gradient across a shape along the light: lit edge = base, far edge = shadow (torsos, coats) */
   gradFill(pts: P2[], base: string, shadow: string, light: number, flat = 0.22) {
@@ -155,6 +181,7 @@ export class Pen {
     const gr = g.createLinearGradient(ax, ay, bx, by);
     gr.addColorStop(0, base); gr.addColorStop(flat, base); gr.addColorStop(1, shadow);
     this.path(pts, true); g.fillStyle = gr; g.fill();
+    this.sheen(pts, light, 0.5 * (hi - lo), 0.8);
   }
   /** thick-thin ink ring: w(θ) = w0 (1 + k cos(θ − thick)), θ from the contour centroid (canvas angles) */
   inkRing(pts: P2[], w0: number, thick: number, k = 0.45, col = INK) {
@@ -347,9 +374,9 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
       eye(p, kind, x, ey, fu, side, look, skin);
       g.restore();
     } else eye(p, kind, x, ey, fu, side, look, skin);
-    const [dI, dO] = F.brow, by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
+    const [dI, dO] = F.brow, by = ey - ((brim ? 12 : 13) + 6 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-    else taper(p, [x - side * 8.5 * fu, by + dI * fu], [x + side * 8.5 * fu, by + dO * fu], 5 * fu * (fk > 1 ? 1.15 : 1) * bk, 2.5 * fu * bk);
+    else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
@@ -373,7 +400,7 @@ const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: nu
   eye(p, kind, ex, ey, fu, 1, 0.6, skin);
   const by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u, [dI, dO] = F.brow;
   if (kind === "shock" || kind === "shockHalf") p.arc(ex, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - fu + dO * fu], 5 * fu * bk, 2.5 * fu * bk);
+  else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - 2 * fu + dO * fu], 3.6 * fu * bk, 1.2 * fu * bk);
   p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);
   mouth(p, F.mouth, hx + 33 * u, hy + (21 + 5 * (fk - 1)) * u, fu, 0.62);
   if (moustache) taper(p, [hx + 41 * u, hy + 13.5 * u], [hx + 25 * u, hy + (stout ? 11.5 : 16) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
@@ -528,7 +555,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : 0.82 * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
@@ -540,17 +567,16 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   };
   const fill = (pts: P2[], c = col, w = ow) => { if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35); p.poly(pts, null, w); };
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
-  const scallop = (t: number) => (Math.round(t * 10) % 2 ? 4 * u : 0);
   switch (st) {
     case "buzz": fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.3), ow * 0.6); break;
-    case "side": { const c = cap(0.44); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 16 * u)); part(cx - s * 18 * u); break; }
+    case "side": { const c = cap(0.31); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 10 * u)); part(cx - s * 18 * u); break; }
     case "spiky": {
-      const c = cap(0.4), out: P2[] = [], step = Math.max(3, Math.round(c.length / 9));
+      const c = cap(0.3), out: P2[] = [], step = Math.max(3, Math.round(c.length / 9));
       c.forEach((q, i) => { out.push(q); if (i % step === Math.floor(step / 2) && i > 1 && i < c.length - 2) out.push([cx + (q[0] - cx) * 1.28, hc + (q[1] - hc) * 1.28]); });
-      if (out.length > 3) fill(edge(out, scallop)); break;
+      if (out.length > 3) fill(edge(out, (t) => 1 * u + 2.5 * u * Math.sin(Math.PI * t))); break;
     }
     case "curly": case "afro": {
-      const c = cap(st === "afro" ? 0.32 : 0.42, 1.0); if (c.length < 3) break;
+      const c = cap(st === "afro" ? 0.3 : 0.31, 1.0); if (c.length < 3) break;
       const ds: [number, number, number][] = [], step = Math.max(2, Math.round(c.length / 11)), r = (st === "afro" ? 13 : 11) * u;
       c.forEach((q, i) => { if (i % step === 0) ds.push([cx + (q[0] - cx) * 1.03, hc + (q[1] - hc) * 1.03, r]); });
       const [x0, y0] = c[c.length - 1], [x1, y1] = c[0];
@@ -559,11 +585,11 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       for (let i = 0; i < 3; i++) { const q = c[Math.floor(((i + 1) * c.length) / 4)]; p.arc(cx + (q[0] - cx) * 0.9, hc + (q[1] - hc) * 0.9, 5 * u, 4 * u, 200, 340, 1.4 * u, dark); }
       break;
     }
-    case "bob": { const c = cap(0.4); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
-    case "long": case "wavy": { const c = cap(0.42); if (c.length > 2) fill(edge(c, st === "wavy" ? (t) => 4 * u * Math.sin(t * Math.PI * 3) : (t) => (s > 0 ? t : 1 - t) * 14 * u)); break; }
+    case "bob": { const c = cap(0.3); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
+    case "long": case "wavy": { const c = cap(0.31); if (c.length > 2) fill(edge(c, st === "wavy" ? (t) => 4 * u * Math.sin(t * Math.PI * 3) : (t) => (s > 0 ? t : 1 - t) * 14 * u)); break; }
     case "ponytail": case "bun": case "pigtails": {
-      const c = cap(0.4); if (c.length < 3) break;
-      fill(edge(c, st === "ponytail" ? scallop : () => 2 * u)); if (st !== "ponytail" && !side) part(cx); break;
+      const c = cap(0.3); if (c.length < 3) break;
+      fill(edge(c, (t) => 1 * u + 2.5 * u * Math.sin(Math.PI * t))); if (!side) part(cx); break;   // smooth hairline + part
     }
     case "mohawk": {
       fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.55), ow * 0.5);
@@ -698,12 +724,19 @@ const topSideIn = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta
 // ---------------- bodies ----------------
 export type Arms = [P2[], P2[]];
 /** limb stroke: plain (default) or an inked tube with a lighter core (Outfit.limbs) */
-const limb = (p: Pen, pts: P2[], w: number, col: string, core?: string) => { if (!core) { p.stroke(pts, w, col); return; } p.stroke(pts, w, INK); p.stroke(pts, w * 0.48, core); };
-/** hand: ink dot (default) or a small mitten with the thumb up (side = which way the thumb points) */
-const handAt = (p: Pen, x: number, y: number, u: number, mitt: boolean, side = 1) => {
-  if (!mitt) { p.dot(x, y, 5.5 * u); return; }
-  p.ell(x, y, 5.4 * u, 4.6 * u, INK, 0); p.ell(x + side * 3.4 * u, y - 3.8 * u, 2 * u, 3 * u, INK, 0);
+const limb = (p: Pen, pts: P2[], w: number, col: string, core?: string) => {
+  if (!core) { p.stroke(pts, w, col); return; }
+  p.stroke(pts, w, INK); p.stroke(pts, w * 0.58, core);                      // dark tube: ink rim, slightly lighter core
+  if (Pen.gloss > 0) p.stroke(pts.map(([x, y]): P2 => [x - 0.14 * w, y - 0.1 * w]), w * 0.16, `rgba(255,240,235,${(0.35 * Pen.gloss).toFixed(3)})`);   // sheen line
 };
+/** hand: ink dot (default), or with tube limbs a round dark ball with a thin rim and a specular dot (side unused) */
+const handAt = (p: Pen, x: number, y: number, u: number, mitt: boolean, _side = 1) => {
+  if (!mitt) { p.dot(x, y, 5.5 * u); return; }
+  p.dot(x, y, 6.2 * u, INK); p.dot(x - 0.4 * u, y - 0.4 * u, 4.6 * u, "#3a2b30");
+  if (Pen.gloss > 0) { p.dot(x - 2.2 * u, y - 2.4 * u, 1.6 * u, `rgba(255,245,240,${(0.85 * Pen.gloss).toFixed(3)})`); p.dot(x - 1.6 * u, y - 1.8 * u, 3 * u, `rgba(255,245,240,${(0.18 * Pen.gloss).toFixed(3)})`); }
+};
+/** feet: with tube limbs a small dark nub like the legs (no coloured boots), else the outfit's boots */
+const footOf = (o: Outfit, u: number): [string, number, number] => (o.limbs ? [o.limbs.leg, 6.5 * u, 0.55] : [o.boots, 7.5 * u, 1]);
 const buildOf = (o: Outfit) => ({ ...BUILD[o.build ?? "adult"], ...(o.body ?? {}) });
 /** held prop; for the hammer the number is the strike 0 (raised) .. 1 (struck) */
 export type Prop = null | "icecream" | "shako" | ["hammer", number];
@@ -765,7 +798,8 @@ const squashHead = (p: Pen, s: number, cx: number, cy: number, draw: () => void)
   g.restore();
 };
 
-const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
+const footStroke = (p: Pen, a: P2, b0: P2, w: number, col: string, k = 1) => {
+  const b: P2 = [a[0] + (b0[0] - a[0]) * k, a[1] + (b0[1] - a[1]) * k];   // k < 1: a short nub
   if (col !== INK) p.stroke([a, b], w + 3, INK);
   p.stroke([a, b], w, col);
 };
@@ -781,16 +815,16 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const bob = mode === "march" ? 0.025 * tall * Math.cos(2 * two * phase) : mode === "stroll" ? 0.015 * tall * Math.cos(2 * two * phase) : 0;
   const torsoBot = mode === "sit" ? sole - 0.2 * HH : sole - Bd.legs * HH + bob;
   const chin = torsoBot - Bd.torso * HH, hc = chin - H.b, crown = hc - H.b, hipY = torsoBot - 0.12 * HH;
-  const thick = thickAngle(light), ow = 5 * u;
-  const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), footCol = o.boots;
-  const legW = 5.8 * u, footW = 7.5 * u, armW = (o.armW ?? 5.2) * u;
+  const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
+  const legCol = mix(o.pants, INK, 0.55), armCol = o.arms ?? mix(o.jacket, INK, 0.5), [footCol, footW, footK] = footOf(o, u);
+  const legW = 5.8 * u, armW = (o.armW ?? 5.2) * u;
   // ---- legs + feet (not rotated) ----
   p.rot = null;
   if (mode === "sit") {
     for (const side of [-1, 1]) {
       const h: P2 = [300 + side * 15 * u, hipY], k: P2 = [300 + side * 36 * u, hipY + 0.2 * HH], f: P2 = [300 + side * 44 * u, sole - 8 * u];
       limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
-      footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol);
+      footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol, footK);
     }
   } else if (mode === "fall") {
     const legs: [P2, P2, P2][] = [
@@ -799,13 +833,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     ];
     legs.forEach(([h, k, f], i) => {
       limb(p, curve(h, k, f), legW, legCol, o.limbs?.leg);
-      footStroke(p, f, [f[0] + (i ? 14 : -14) * u, f[1] + (i ? -6 : 4) * u], footW, footCol);
+      footStroke(p, f, [f[0] + (i ? 14 : -14) * u, f[1] + (i ? -6 : 4) * u], footW, footCol, footK);
     });
   } else if (o.dress) {
     for (const side of [-1, 1]) {
       const fx = 300 + side * 12 * u, fy = sole - 4 * u;
       p.stroke([[fx, sole - 0.4 * HH], [fx + side * u, fy]], legW, legCol);
-      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 12 * u, fy + u], footW, footCol);
+      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 12 * u, fy + u], footW, footCol, footK);
     }
   } else {
     const L = mode === "march" ? lift * 1.25 : mode === "stroll" ? lift * 0.55 : 0;
@@ -814,7 +848,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const hx = 300 + side * 15 * u, fx = 300 + side * 22 * u, fy = sole - 4 * u - up;
       const k: P2 = [(hx + fx) / 2 + side * (1.5 * u + up * 0.16), (hipY + fy) / 2 - up * 0.08];
       limb(p, curve([hx, hipY], k, [fx, fy]), legW, legCol, o.limbs?.leg);
-      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol);
+      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol, footK);
     }
   }
   // ---- upper body: rotates about the hips (tilt + a small weight-shift sway on every step) ----
@@ -973,9 +1007,9 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   const Bd = buildOf(o), skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
   const H: Blob = { ...headBlob(seed, Bd.a, 1), asym: 0.12, rot: rad(3 + 3 * (rnd(seed, 7) - 0.5)) };
   const W = 2 * H.a, HH = 2 * H.b, u = W / 100, sole = 975, ankY = sole - 4 * u;
-  const thick = thickAngle(light), ow = 5 * u;
+  const thick = thickAngle(light), ow = 5 * u * (o.inkK ?? 1);
   const legLen = (Bd.legs + 0.12) * HH - 4 * u, l1 = legLen / 2, l2 = legLen / 2;
-  const nearCol = mix(o.pants, INK, 0.55), farCol = mix(o.pants, INK, 0.75), footCol = o.boots;
+  const nearCol = mix(o.pants, INK, 0.55), farCol = mix(o.pants, INK, 0.75), [footCol, footW, footK] = footOf(o, u);
   type LegS = { ank: P2; pitch: number; near: boolean };
   const legs: LegS[] = [];
   let hipY = ankY - legLen * 0.995, lean = 0, nearFwd = 0;
@@ -1016,7 +1050,7 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     limb(p, [hp0, knee, L.ank], 5.8 * u, L.near ? nearCol : farCol, o.limbs ? (L.near ? o.limbs.leg : shade(o.limbs.leg, 0.78)) : undefined);
     const c = Math.cos(L.pitch), s = Math.sin(L.pitch);
     footStroke(p, [L.ank[0] - 3 * u * c, L.ank[1] - 3 * u * s], [L.ank[0] + 13 * u * c, L.ank[1] + 13 * u * s + 0.5 * u],
-      7.5 * u, L.near ? footCol : footCol === INK ? INK : shade(footCol, 0.82));
+      footW, L.near ? footCol : footCol === INK ? INK : shade(footCol, 0.82), footK);
   }
   // ---- upper body leans about the hip ----
   p.rot = lean ? [rad(lean), 300, hipY] : null;
