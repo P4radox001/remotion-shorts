@@ -159,7 +159,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
       if (tn < 4.3) return;
       for (let i = 0; i < 3; i++) {
         const age = ((tn - 4.3) * 0.9 + i / 3) % 1, g = p.g;
-        g.save(); g.globalAlpha = Math.min(1, 4 * (1 - age)) * Math.min(1, 6 * age); g.translate(330 + 70 * i + 30 * Math.sin(6 * age + i), 230 - 190 * age); g.scale(0.42, 0.42);
+        g.save(); g.globalAlpha = Math.min(1, 4 * (1 - age)) * Math.min(1, 6 * age); g.translate(330 + 70 * i + 30 * Math.sin(6 * age + i), 230 - 190 * age); g.scale(0.55, 0.55);
         fxNote(p, i % 2); g.restore();
       }
     };
@@ -190,7 +190,7 @@ const animate = (o: Office, s: number, t: number, f: number, cam: THREE.Vector3)
     can(p.g, hx, hy + 6, pour, t);
     for (const [dt, sx, sy] of [[0, 70, 150], [0.12, 500, 110], [0.24, 530, 330], [0.36, 40, 380]] as const) {   // sparkles on "eleven years"
       const u = (tn - 10.5 - dt) / 0.55; if (u <= 0 || u >= 1) continue;
-      p.g.save(); p.g.translate(sx - 50, sy - 50); p.g.scale(0.2, 0.2); fxBurst(p, u, "#fff3b0", 8, 30, 220); p.g.restore();
+      p.g.save(); p.g.translate(sx - 80, sy - 80); p.g.scale(0.32, 0.32); fxBurst(p, u, "#ffe36a", 8, 30, 220); p.g.restore();
     }
   }, 1);
   return { st: { cam: [-3.0, 1.45, 0.75 - 0.35 * ease((t - 15.2) / 6)], look: [-2.15, 1.15, -2.2], cInf: 9 }, mood: ["eerie", "normal", clamp01((t - 15.4) / 1.4)] };
