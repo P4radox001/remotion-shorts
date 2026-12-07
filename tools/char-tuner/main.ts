@@ -1,6 +1,7 @@
 // Character tuner: white background, front + side view, every kit option on a control. Build: node tools/char-tuner/build.mjs
 import { Pen, bodyFront, bodySide, Outfit, Expr, HAIR_STYLES, TOPS } from "../../src/videos/bridge/toon";
 import { person, ricksLook, ricksLight, SKIN_TONES } from "../../src/videos/bridge/people";
+import { CAST as STORY_CAST } from "../../src/videos/bridge/castlib";
 import { MARKET_CAST } from "../../src/videos/bridge/marketCast";
 import { rimLight } from "../../src/videos/bridge/look3d";
 import { make3D, View3D } from "./view3d";
@@ -8,7 +9,7 @@ import { make3D, View3D } from "./view3d";
 const EXPRS: Expr[] = ["neutral", "stern", "grin", "laugh", "whistle", "nervous", "shock", "relief", "relief_open", "dazed", "pained", "smile", "smile_closed", "lick", "smug"];
 const CAST: [string, number][] = [["Ana", 4], ["Ben", 9], ["Kit", 5], ["Cleaner", 6]];
 const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
-(window as unknown as Record<string, unknown>).toon = { Pen, bodyFront, bodySide, person, ricksLook, ricksLight };   // for scripted pose/expression sheets
+(window as unknown as Record<string, unknown>).toon = { Pen, bodyFront, bodySide, person, ricksLook, ricksLight, CAST: STORY_CAST };   // for scripted pose/expression sheets
 
 // control spec: [key, label, kind, options]
 type Ctl = [string, string, "select" | "color" | "range" | "check", (string | number)[]?];
