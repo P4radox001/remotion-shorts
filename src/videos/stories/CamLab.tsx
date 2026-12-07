@@ -33,6 +33,7 @@ const SHOTS: Shot[] = [
   { name: "over the shoulder", st: ots(maya, dan, -1), dan: "nervous", mayaBack: true },
   { name: "two-shot", st: two(maya, dan), dan: "grin", maya: "laugh" },
   { name: "cu dutch", st: frame(dan, "cu", { roll: 0.14 }), dan: "scared" },
+  { name: "wide, toward the glass", st: frame(maya, "wide", { dir: [-0.55, 1] }), dan: "neutral", maya: "smile" },
 ];
 export const CAMLAB_FRAMES = SHOTS.length;
 

@@ -12,7 +12,7 @@ import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { bodyFront, bodySide, handPoint, Expr, Outfit, INK, Pen, fxNote, fxPuff, fxBurst } from "../bridge/toon";
 import { idle, blinkAt, gesture, spring, ease, exprTrack } from "../bridge/life";
-import { InkPass } from "../bridge/ink";
+import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { SU } from "../bridge/cast";
@@ -95,16 +95,50 @@ const dressOffice = (S: THREE.Group, wz: number) => {
   }
   box(S, M("#dfe2e8"), -1.65, -1.2, 0.74, 0.95, WALL_Z + 0.06, WALL_Z + 0.42); box(S, dark, -1.6, -1.25, 0.87, 0.885, WALL_Z + 0.42, WALL_Z + 0.425);   // printer
   for (let i = 0; i < 5; i++) box(S, M(BOOKS[i]), -0.92 + 0.07 * i, -0.86 + 0.07 * i, 0.74, 1.04 - 0.02 * (i % 2), WALL_Z + 0.08, WALL_Z + 0.36);   // binders
-  const clock = new THREE.Group(); clock.position.set(-0.6, 3.05, wz + 0.03); S.add(clock);
+  const clock = new THREE.Group(); clock.position.set(-2.75, 2.75, wz + 0.03); S.add(clock);   // above the glass, clear of the close-ups on the desks
   const face = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 32), M("#fbfbf8")); face.rotation.x = Math.PI / 2;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.02, 8, 32), M("#c0392b"));
   const hh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.1, 0.01), dark); hh.position.set(0.03, 0.04, 0.03); hh.rotation.z = -0.9;
   const mh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.15, 0.01), dark); mh.position.set(0, 0.075, 0.035);
   clock.add(face, rim, hh, mh);
-  box(S, M("#b07a48"), -3.75, -2.85, 1.35, 2.05, WALL_Z, WALL_Z + 0.04); box(S, M("#d2a066"), -3.7, -2.9, 1.4, 2.0, WALL_Z + 0.04, WALL_Z + 0.05);   // corkboard
-  for (const [i, c] of (["#fff176", "#ff9aa2", "#9ad0ff", "#ffffff", "#b5e6a0"] as const).entries()) { const n = box(S, M(c), -3.62 + 0.15 * i, -3.5 + 0.15 * i, 1.55 + 0.2 * (i % 2), 1.7 + 0.2 * (i % 2), WALL_Z + 0.05, WALL_Z + 0.055); n.rotation.z = 0.08 * (i % 3 - 1); }
+  box(S, M("#b07a48"), 3.35, 4.25, 1.35, 2.05, WALL_Z, WALL_Z + 0.04); box(S, M("#d2a066"), 3.4, 4.2, 1.4, 2.0, WALL_Z + 0.04, WALL_Z + 0.05);   // corkboard, right of the cooler
+  for (const [i, c] of (["#fff176", "#ff9aa2", "#9ad0ff", "#ffffff", "#b5e6a0"] as const).entries()) { const n = box(S, M(c), 3.48 + 0.15 * i, 3.6 + 0.15 * i, 1.55 + 0.2 * (i % 2), 1.7 + 0.2 * (i % 2), WALL_Z + 0.05, WALL_Z + 0.055); n.rotation.z = 0.08 * (i % 3 - 1); }
   box(S, M("#e9edf2"), 2.8, 3.12, 0, 0.95, WALL_Z + 0.05, WALL_Z + 0.37);   // water cooler
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.34, 20), M("#8cc4ee")); bottle.position.set(2.96, 1.12, WALL_Z + 0.21); S.add(bottle);
+};
+const GX = -1.95;   // right edge of the glass partition
+/** the second open office seen through the glass: carpet, ceiling with panels, two rows of desks with monitors and a
+ *  few seated coworkers (cheap static cards facing the room), all a little cooler so the near room stays the subject */
+const backOffice = (S: THREE.Group, wallM: THREE.Material, trimM: THREE.Material, z0: number) => {
+  const BZ = -8.2, M = (c: string) => lam({ color: c }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.25, 2.35) });
+  // glass: mullions, sill, head and a faint blue pane
+  box(S, trimM, -8, GX, 0.92, 0.97, z0 - 0.02, WALL_Z + 0.06); box(S, trimM, -8, GX, 2.33, 2.38, z0 - 0.02, WALL_Z + 0.04);
+  for (let x = GX; x > -8; x -= 1.3) box(S, trimM, x - 0.04, x, 0.95, 2.35, z0, WALL_Z + 0.03);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, 1.4), new THREE.MeshBasicMaterial({ color: "#bfe0ff", transparent: true, opacity: 0.16, depthWrite: false }));
+  pane.position.set((GX - 8) / 2, 1.65, WALL_Z - 0.1); pane.layers.set(NOINK); S.add(pane);
+  // room shell
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: carpet(), color: "#dfe6ff" })); fl.rotation.x = -Math.PI / 2; fl.position.set((GX - 8) / 2, 0.002, (z0 + BZ) / 2); fl.receiveShadow = true; S.add(fl);
+  const cl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: ceilTiles(), color: "#ffffff", emissive: new THREE.Color("#55534f") })); cl.rotation.x = Math.PI / 2; cl.position.set((GX - 8) / 2, 3.3, (z0 + BZ) / 2); S.add(cl);
+  box(S, wallM, -8, GX, 0, 3.3, BZ - 0.1, BZ); box(S, wallM, GX, GX + 0.1, 0, 3.3, BZ, z0);
+  for (let x = -6.6; x <= -2.6; x += 1.6) for (const z of [-4.4, -6.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.2), glow); p.position.set(x, 3.29, z); S.add(p); }
+  // two rows of desks, each with a monitor beside the seat and a chair
+  const desk = M("#b8a27a"), mon = M("#2a2e36"), scr = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.8, 1.15) }), chair = M("#3d5f9a");
+  const seats: [number, number][] = [];
+  for (const z of [-4.3, -6.5]) for (const x of [-6.9, -5.3, -3.7, -2.6]) {
+    if (x > -2.7 && z > -5) continue;   // keep the near corner clear behind the plant
+    box(S, desk, x - 0.6, x + 0.6, 0.72, 0.77, z, z + 0.65); box(S, desk, x - 0.58, x + 0.58, 0.1, 0.72, z + 0.62, z + 0.65);
+    box(S, mon, x + 0.12, x + 0.5, 0.82, 1.1, z + 0.2, z + 0.24); box(S, mon, x + 0.29, x + 0.33, 0.77, 0.82, z + 0.22, z + 0.26);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), scr); sc.position.set(x + 0.31, 0.96, z + 0.19); sc.rotation.y = Math.PI; S.add(sc);
+    box(S, chair, x - 0.42, x - 0.02, 0.42, 1.0, z - 0.45, z - 0.38);
+    seats.push([x - 0.22, z - 0.2]);
+  }
+  // coworkers: our own cast (people.ts), seated, drawn once onto small cards
+  const who = [11, 14, 7, 12, 3], eye = new THREE.Vector3(-3, 1.5, 9);
+  seats.filter((_, i) => i % 2 === 0 || i === 3).slice(0, who.length).forEach(([x, z], i) => {
+    const c = new Card3D(0.7); c.lit(0.75, 0.25); c.place(x, z, eye, 0.35);
+    c.draw((p) => bodyFront(p, person(who[i]), { mode: "sit", expr: (["neutral", "smile", "bored", "neutral", "smug"] as Expr[])[i], seed: who[i], blink: 0, facing: i % 2 ? 0.3 : -0.3, look: i % 2 ? 0.5 : -0.5 }), 1);
+    S.add(c.group);
+  });
 };
 class Office {
   root = new THREE.Group(); set = new THREE.Group(); chairs = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();
@@ -118,16 +152,20 @@ class Office {
    *  back wall). Off = the original Plant/Sticky look, unchanged. */
   constructor(opts: { bright?: boolean } = {}) {
     const B = (this.bright = !!opts.bright);
-    const S = this.set, wallM = B ? lam({ color: "#e3e7ea" }) : lam({ map: plaster("#86a6b8") }), trimM = lam({ color: B ? "#f2f2ee" : "#e6d6b4" }), woodM = lam({ color: B ? "#8b97a6" : "#34506a" });
+    // bright walls: a neutral emissive lift so the violet shade fill does not turn white paint lavender
+    const S = this.set, wallM = B ? lam({ color: "#eef0f1", emissive: new THREE.Color("#5a5854") }) : lam({ map: plaster("#86a6b8") }), trimM = lam({ color: B ? "#f2f2ee" : "#e6d6b4" }), woodM = lam({ color: B ? "#8b97a6" : "#34506a" });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: B ? carpet() : woodPlanks("#8a6040", 8, [4, 4]) }));
     floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; S.add(floor);
     const z0 = WALL_Z - 0.2, dl = DOOR_X - DOOR_W / 2, dr = DOOR_X + DOOR_W / 2, wz = WALL_Z + 0.05;
-    box(S, wallM, -8, dl, 0, 9, z0, WALL_Z); box(S, wallM, dr, 8, 0, 9, z0, WALL_Z); box(S, wallM, dl, dr, DOOR_H, 9, z0, WALL_Z);
+    if (B) {   // left of GX the back wall is a glass partition (sill 0.95 m, head 2.35 m) onto a second open office
+      box(S, wallM, GX, dl, 0, 9, z0, WALL_Z); box(S, wallM, -8, GX, 0, 0.95, z0, WALL_Z); box(S, wallM, -8, GX, 2.35, 9, z0, WALL_Z);
+      backOffice(S, wallM, trimM, z0);
+    } else box(S, wallM, -8, dl, 0, 9, z0, WALL_Z); box(S, wallM, dr, 8, 0, 9, z0, WALL_Z); box(S, wallM, dl, dr, DOOR_H, 9, z0, WALL_Z);
     const wh = B ? 0.12 : 1.0;   // bright: a skirting board, not a dark wainscot
     box(S, woodM, -8, dl - 0.12, 0, wh, WALL_Z, wz); box(S, woodM, dr + 0.12, 8, 0, wh, WALL_Z, wz);
     box(S, trimM, dl - 0.12, dl, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dr, dr + 0.12, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dl - 0.12, dr + 0.12, DOOR_H, DOOR_H + 0.12, z0, WALL_Z + 0.08);
     box(S, lam({ color: "#e0cc9a", emissive: new THREE.Color("#4a3418") }), dl - 1, dr + 1, 0, 3.2, -6, -5.9); box(S, lam({ color: "#5a4a3a" }), dl - 1, dr + 1, 0, 0.01, -6, z0);
-    if (B) closeRoom(S, trimM, WALL_Z, 3.9, lam({ map: ceilTiles(), color: "#ffffff" })); else closeRoom(S, trimM, WALL_Z);
+    if (B) closeRoom(S, trimM, WALL_Z, 3.9, lam({ map: ceilTiles(), color: "#ffffff", emissive: new THREE.Color("#55534f") })); else closeRoom(S, trimM, WALL_Z);
     // two desks with chairs, a mug, the phone, a sign by the door, the calendar
     const deskM = lam({ color: "#a8946e" }), chM = lam({ color: "#3d5f9a" });
     for (const dx of [-1.3, 0.2]) {
