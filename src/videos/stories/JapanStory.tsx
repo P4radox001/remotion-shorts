@@ -166,9 +166,9 @@ class Extras {
     tower(0, -32, 16, 58, 14, facade(8, 30, ["#5f8fbf", "#a9cbe6"], "#d9dee4", 7), "#c7ccd2");                  // the company
     box(T, lam({ map: facade(6, 3, ["#7aa4c8", "#bcd7ec"], "#cfd5dc", 9) }), -6, 6, 58, 64, -37, -27);           // stepped crown
     box(T, lam({ color: "#9aa2ab" }), -0.25, 0.25, 64, 74, -32.25, -31.75);                                      // mast
-    box(T, lam({ color: "#2b3340" }), -8.2, 8.2, 0, 5.5, -39.2, -24.8);                                          // dark lobby band
+    box(T, lam({ map: facade(10, 1, ["#4d6a86", "#9fbcd6"], "#3a4350", 2) }), -8.2, 8.2, 0, 5.5, -39.2, -24.8);   // glass lobby, door frames
     box(T, lam({ color: "#e9ecef" }), -4, 4, 5.5, 6.0, -24.8, -22.5);                                            // entrance canopy
-    const corp = sign("MIRAI CORP.", "", 4.2, "#c0392b"); corp.position.set(0, 8.2, -24.85); T.add(corp);
+    const corp = sign("MIRAI CORP.", "", 9, "#c0392b"); corp.position.set(0, 9.6, -24.85); T.add(corp);
     tower(-23, -38, 18, 44, 14, facade(6, 18, ["#c9b48e", "#e6d6b4"], "#efe6d2", 3, true), "#d8cbb0");            // stone neighbour
     tower(22, -36, 15, 38, 12, facade(7, 20, ["#3d4f63", "#6f8aa3"], "#2e3946", 5), "#3a4654");                  // dark neighbour
     const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 60), lam({ map: canvasTex(256, 256, (c) => {
@@ -176,11 +176,11 @@ class Extras {
     }, [10, 1]) })); road.rotation.x = -Math.PI / 2; road.position.z = 5; road.receiveShadow = true; T.add(road);
     box(T, lam({ color: "#b9b2a6" }), -80, 80, 0, 0.18, -24.8, -17);                                             // pavement
     for (const lx of [-14, 14]) { box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 0.12, 0, 7, -18.3, -18.06); box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 1.6, 6.9, 7.1, -18.3, -18.06); }
-    const city = new THREE.Mesh(new THREE.PlaneGeometry(240, 170), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 720, (c) => {
+    const city = new THREE.Mesh(new THREE.PlaneGeometry(520, 360), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 720, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, "#5fa2e0"); g.addColorStop(0.75, "#cfe6f6"); g.addColorStop(1, "#e8f2f8"); c.fillStyle = g; c.fillRect(0, 0, 1024, 720);
       c.fillStyle = "rgba(255,255,255,0.9)"; for (const [x, y, s] of [[160, 140, 1], [620, 90, 1.3], [880, 200, 0.8]]) { c.beginPath(); for (const [dx, dy, rr] of [[0, 0, 34], [40, -14, 42], [86, 0, 32], [44, 12, 36]]) c.arc(x + dx * s, y + dy * s, rr * s, 0, 7); c.fill(); }
       c.fillStyle = "#a9bccd"; for (let i = 0; i < 26; i++) { const w = 28 + (i * 37) % 34, h = 60 + (i * 53) % 120; c.fillRect(i * 40 - 6, 720 - h, w, h); }
-    }) })); city.position.set(0, 58, -52); city.layers.set(NOINK); T.add(city);
+    }) })); city.position.set(0, 120, -140); city.layers.set(NOINK); T.add(city);
     const sun = new THREE.SpotLight("#fff1dc", 2.6, 0, 0.55, 0.3, 0); sun.position.set(30, 70, 30); sun.target.position.set(0, 15, -30);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; T.add(sun, sun.target); this.lamps.push(sun);
   }
@@ -373,6 +373,7 @@ const Inner: React.FC = () => {
   const { st, mood } = animate(o, x, t, f, cam.position);
   applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 100 }, ...mood);
   o.hemi.intensity *= 0.65;
+  const far = SH[shotAt(t)][1] === "tower" ? 300 : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); }   // the street needs a far sky
   cam.position.set(...st.cam); cam.lookAt(...st.look); cam.rotateZ(st.roll ?? 0); cam.getWorldDirection(fwd);
   fx.lens.focus = Math.max(0.3, tmp.set(...st.look).sub(cam.position).dot(fwd)); fx.lens.cInf = st.cInf; fx.grain.seed = f;
   return (<><primitive object={o.root} dispose={null} />{post}</>);
