@@ -330,6 +330,13 @@ const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number,
   // waltz: open solid oval eyes for the calm faces (their neutral is wide awake, never a half lid)
   if (FS.waltz && (kind === "dot" || kind === "small" || kind === "lid")) { p.ell(lx, ey, 4.2 * u, 5.8 * u, INK, 0); return; }
   if (FS.waltz && kind === "slit") { p.ell(lx, ey + 0.5 * u, 4.2 * u, 3.6 * u, INK, 0); return; }
+  // ricks: small eyes. lid = thick flat lid line with a small half-dot hanging under it (narrower than the lid)
+  if (FS.ricks && (kind === "lid" || kind === "slit")) {   // pupil about half the lid width, as tall as it is wide
+    p.ell(lx, ey - 0.8 * u, 4.1 * u, kind === "lid" ? 6.4 * u : 3 * u, INK, 0, 0, 180);
+    p.stroke(curve([x - 8.5 * u, ey], [x, ey - 1.6 * u], [x + 8.5 * u, ey], 6), 2.8 * u); return;   // lid: slight arch
+  }
+  if (FS.ricks && kind === "dot") { p.ell(lx, ey, 3.4 * u, 4.6 * u, INK, 0); return; }
+  if (FS.ricks && kind === "small") { p.ell(lx, ey, 2.8 * u, 3.8 * u, INK, 0); return; }
   switch (kind) {
     case "dot": p.ell(lx, ey, 3.8 * u, 5.5 * u, INK, 0); break;
     case "small": p.ell(lx, ey, 3 * u, 4.4 * u, INK, 0); break;
@@ -361,6 +368,7 @@ const dmouth = (p: Pen, mx: number, y: number, rx: number, ry: number, u: number
 const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) => {
   const mw = 4 * u * FS.line;
   if ((FS.dots || FS.waltz) && kind === "dash") { p.ell(mx, my, 2.8 * u, 1.9 * u, INK, 0); return; }   // tiny closed mouth
+  if (FS.ricks && kind === "dash") { taper(p, [mx - 4.5 * u, my + 0.6 * u], [mx + 4 * u, my - 1.2 * u], 3.6 * u, 1.4 * u); return; }   // small tilted brush comma
   switch (kind) {
     case "dash": p.stroke([[mx - 5.5 * u * k, my], [mx + 5.5 * u * k, my - 0.8 * u]], mw); break;
     case "frown": p.arc(mx, my + 3 * u, 6.5 * u * k, 3.5 * u, 200, 340, mw); break;
@@ -393,7 +401,7 @@ const talkMouth = (p: Pen, mx: number, my: number, u: number, k: number) => {
 const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing: number, look: number, lid: number, brim: boolean,
   skin: string, moustache?: string, stout = false, talk = 0, fxs: FaceFx = {}, turnDepth = 0, fk = 1, bk = 1) => {
   const u = W / 100, F = FACE[expr], fx = cx + (7 + 5 * turnDepth) * u * facing, fs = Math.sign(facing), fu = u * fk;   // fu: feature size
-  const ex = (F.eye[0] === "shock" ? 12 : 13) * u * (1 + 0.3 * (fk - 1)), ey = cy;
+  const ex = (F.eye[0] === "shock" ? 12 : FS.ricks ? 10.5 : 13) * u * (1 + 0.3 * (fk - 1)), ey = cy;   // ricks: eyes close together
   if (fxs.blush) for (const side of [-1, 1]) { // under the eyes, faded
     p.g.save(); p.g.globalAlpha = 0.45 * Math.min(1, fxs.blush); p.ell(fx + side * 19 * u, ey + 11 * u, 8 * u, 4.5 * u, "#f08a8a", 0); p.g.restore();
   }
@@ -410,9 +418,11 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     } else eye(p, kind, x, ey, fu, side, look, skin);
     const [dI, dO] = F.brow, by = ey - ((brim ? 12 : 13) + 6 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-    else if (FS.ricks) {   // ricks-like: bold tapered brows 17u long, 5u -> 2.5u, higher on the forehead (measured spec)
-      const ry = ey - (brim ? 17 : 19) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
-      taper(p, [x - side * 8.5 * fu, ry + dI * fu], [x + side * 8.5 * fu, ry + dO * fu], 5 * fu * bk, 2.5 * fu * bk);
+    else if (FS.ricks) {   // ricks-like: arched brush stroke, thick inside -> thin outside, well above the eye; one brow cocked
+      const cock = dI === 0 && dO === -1 && side === (fs || 1) ? 2.2 : 0;
+      const ry = ey - (brim ? 14 : 16) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
+      const a: P2 = [x - side * 7.5 * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * 7.5 * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.8 * fu];
+      taper(p, a, m, 4 * fu * bk, 3 * fu * bk); taper(p, m, b, 3 * fu * bk, 1.5 * fu * bk);
     } else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
@@ -592,7 +602,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK * (FS.ricks ? 0.8 : 1)) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };

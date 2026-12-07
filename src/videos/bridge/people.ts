@@ -15,7 +15,15 @@ const SHOES = ["#4a3426", "#2a2230", "#7a4a2a", "#f4f1ea", "#a8433a"];
 const ACCENTS = ["#f3ead8", "#ffd84a", "#e0453c", "#4a8ac0", "#8ac07a", "#f0a0c0"];
 const LONGISH: HairStyle[] = ["bob", "long", "ponytail", "bun", "pigtails", "wavy"];
 
-export const person = (seed: number, over: Partial<Outfit> = {}): Outfit => {
+/** Ricks-like construction on top of any person(): white head, small close eyes + short thick brows (faceStyle "ricks"),
+ *  narrow bean torso, long legs, thin plain ink-stroke limbs with dot hands (no tube limbs) */
+export const ricksLook = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({
+  ...o, skin: "#e9eef9", faceStyle: "ricks", cheeks: false, freckles: false, faceK: 1, browK: 1,
+  limbs: undefined, arms: "#241726", armW: 4, legW: 4.2, inkK: 1.1,
+  body: { torso: 1.0, legs: 1.6, tw: 0.7, egg: 0.14 }, ...over,
+});
+
+export const person =(seed: number, over: Partial<Outfit> = {}): Outfit => {
   const kid = rr(seed, 1) < 0.12, stout = !kid && rr(seed, 2) < 0.2;
   const hairStyle: HairStyle = over.hairStyle ?? pick(HAIR_STYLES, seed, 3);
   const old = !kid && rr(seed, 4) < 0.18;
