@@ -642,9 +642,13 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
     const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK * (FS.ricks ? 0.8 : 1)) * HH,
-      keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+      rs = side && FS.rl, cutR = crown + 0.24 * HH,   // ricks side view: high hairline, hair only down the back to ear level
+      keep = rs ? (x: number, y: number) => y < cutR || (x < cx - 0.3 * a && y < hc + 0.15 * b)
+        : (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
-    return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
+    const arc = [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
+    if (rs && arc.length > 2) arc.push([cx - 0.3 * a, cutR + 0.04 * b]);   // hairline corner above the ear: no diagonal edge across the face
+    return arc;
   };
   /** close the cap with an edge from its last point back to its first; dy(t) shapes it (t 0 -> 1) */
   const edge = (arc: P2[], dy: (t: number) => number, n = 10): P2[] => {
