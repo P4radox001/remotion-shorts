@@ -961,12 +961,16 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
     }
   } else {
     const L = mode === "march" ? lift * 1.25 : mode === "stroll" ? lift * 0.55 : 0;
+    // ricks: legs follow the turned torso and stand closer, a soft bow; feet are tiny dark nubs (leg colour) that
+    // point the way the body faces (outward only when square to camera)
+    const rk = FS.ricks, fs = Math.sign(facing), td = rk && fs ? Math.max(0.35, turnDepth) : 0, shx = rk ? (3 + 6 * turnDepth) * u * facing : 0;
     for (const [side, ph] of [[-1, 0], [1, 0.5]] as const) {
       const up = Math.max(0, Math.sin(two * (phase + ph))) * L;
-      const hx = 300 + side * 15 * u, fx = 300 + side * 22 * u, fy = sole - 4 * u - up;
-      const k: P2 = [(hx + fx) / 2 + side * (1.5 * u + up * 0.16), (hipY + fy) / 2 - up * 0.08];
+      const hx = 300 + shx + side * (rk ? 12 : 15) * u, fx = 300 + shx + side * (rk ? 19 - 7 * td : 22) * u, fy = sole - 4 * u - up;
+      const k: P2 = [(hx + fx) / 2 + side * ((rk ? 2.5 : 1.5) * u + up * 0.16), (hipY + fy) / 2 - up * 0.08];
       limb(p, curve([hx, hipY], k, [fx, fy]), legW, legCol, o.limbs?.leg);
-      footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol, footK);
+      if (rk) { const d = fs || side; p.stroke([[fx - d * u, fy + 0.6 * u], [fx + d * (fs ? 9 : 7) * u, fy + 1.2 * u]], legW * 1.7, legCol); }
+      else footStroke(p, [fx - side * 3 * u, fy], [fx + side * 13 * u, fy + 0.5 * u], footW, footCol, footK);
     }
   }
   // ---- upper body: rotates about the hips (tilt + a small weight-shift sway on every step) ----
