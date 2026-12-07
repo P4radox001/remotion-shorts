@@ -629,7 +629,7 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
     }
   } else if (o.hat === "cap" || o.hat === "hair") {
     if (o.hat === "hair" && o.hairStyle && o.hairStyle !== "classic") { hairOn(p, o, hp, H, cx, hc, light, facing, side); return; }
-    const cut = crown + (o.hat === "cap" ? 0.3 : 0.42) * HH;
+    const cut = crown + (o.hat === "cap" ? 0.3 : FS.ricks ? 0.27 : 0.42) * HH;   // ricks brows sit high: the fringe stops above them
     const keep = (x: number, y: number) => y < cut || (side && o.hat === "hair" && x < cx - 6 * u && y < hc + 0.42 * H.b);
     // start the arc at the first kept point after a dropped one, so the kept run is contiguous and the cut closes it
     const n = hp.length, startIdx = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
@@ -795,7 +795,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       const ds: [number, number, number][] = [], step = Math.max(2, Math.round(c.length / 11)), r = (st === "afro" ? 13 : 11) * u;
       c.forEach((q, i) => { if (i % step === 0) ds.push([cx + (q[0] - cx) * 1.03, hc + (q[1] - hc) * 1.03, r]); });
       const [x0, y0] = c[c.length - 1], [x1, y1] = c[0];
-      for (let i = 1; i < 6; i++) ds.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + 3 * u, r * 0.85]);
+      for (let i = 1; i < 6; i++) ds.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + (FS.ricks ? -4 : 3) * u, r * (FS.ricks ? 0.7 : 0.85)]);   // ricks: curls stay above the brows
       cloud(p, ds, col, ow, c);
       if (FS.rl) {   // a small light curl on each lit, upper bump
         const lc = mix(col, "#ffffff", 0.6), lx = Math.cos(light), ly = Math.sin(light);
@@ -805,7 +805,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       break;
     }
     case "bob": { const c = cap(0.3); if (c.length > 2) fill(edge(c, () => 0)); break; }                       // straight fringe
-    case "bowl": { const c = cap(0.6, 1.07); if (c.length > 2) fill(edge(c, () => 0)); break; }                // low, full, straight-cut fringe
+    case "bowl": { const c = cap(0.42, 1.07); if (c.length > 2) fill(edge(c, () => 0)); break; }                // low, full, straight-cut fringe
     case "quiff": {   // swept up and forward over the forehead into a rounded crest
       const c = cap(0.28); if (c.length < 3) break;
       const out = c.map(([x, y]) => { const up = Math.max(0, (hc - y) / b), fw = 0.5 + 0.5 * Math.max(-1, Math.min(1, (s * (x - cx)) / a));
