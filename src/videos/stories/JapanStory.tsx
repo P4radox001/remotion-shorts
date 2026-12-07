@@ -10,7 +10,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { bodyFront, bodySide, handPoint, Expr, FrontOpts, Outfit, Pen, fxBurst } from "../bridge/toon";
+import { bodyFront, bodySide, handPoint, Expr, FrontOpts, Outfit, Pen } from "../bridge/toon";
 import { idle, beatsFrom, blinkAt, ease, spring, wobble, gesture, jolt } from "../bridge/life";
 import { SU } from "../bridge/cast";
 import { InkPass, NOINK } from "../bridge/ink";
@@ -254,7 +254,13 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       const o = pose(seed, t, f, a); if (j) o.squash = (o.squash ?? 0) + j.squash;
       bodyFront(p, who, o);
       const u = a.hit !== undefined ? (t - a.hit) / 0.45 : -1;
-      if (u > 0 && u < 1) { p.g.save(); p.g.translate(300, 230); p.g.scale(0.62, 0.62); fxBurst(p, u, "#fff3b0", 12, 150, 330); p.g.restore(); }
+      if (u > 0 && u < 1) {   // short yellow rays around the head (no flash disc: it covered the face)
+        const hc = a.opts?.mode === "sit" ? 566 : 291, e = 1 - (1 - u) ** 3;
+        for (let k = 0; k < 10; k++) {
+          const an = (k / 10) * Math.PI * 2 + 0.3, r0 = 150 + 20 * e, r1 = r0 + 70 * e * (k % 2 ? 0.7 : 1) * (1 - 0.4 * u);
+          p.poly([[300 + r0 * Math.cos(an + 0.07), hc + r0 * Math.sin(an + 0.07)], [300 + r1 * Math.cos(an), hc + r1 * Math.sin(an)], [300 + r0 * Math.cos(an - 0.07), hc + r0 * Math.sin(an - 0.07)]], "#ffd84a", Math.max(2, 5 * (1 - u)));
+        }
+      }
       extra?.(p);
     }, 1);
   };

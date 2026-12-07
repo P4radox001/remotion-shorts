@@ -202,7 +202,7 @@ export class Inserts {
         return { cam: [ROOMS_X + 0.45, h, 0.45 + 0.02 * h], look: [ROOMS_X + 0.45, 0, 0.45], cInf: 3, roll: 0.25 } as ShotState;
       }
       case "roomsOut": {   // the ending: from Dan's room, a slow rise until he is one dot among 200
-        const h = 1.4 + 12 * ease(ramp(lt, 0.3, dur));
+        const h = 2.8 + 11 * ease(ramp(lt, 0.3, dur));   // starts high enough to read as a room with a desk and a man
         return { cam: [ROOMS_X + 0.45, h, 0.45 + 0.02 * h], look: [ROOMS_X + 0.45, 0, 0.45], cInf: 3, roll: -0.15 * ease(lt / dur) } as ShotState;
       }
     }
