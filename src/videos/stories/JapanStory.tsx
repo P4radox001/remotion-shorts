@@ -278,8 +278,8 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       dan.draw((p) => (out > 0 && out < 0.97 ? bodySide(p, DAN, { mode: "stroll", phase: (t * 1.2) % 1, expr: "pained", seed: 4, blink: blinkAt(f, 4, SWAPS) })
         : bodyFront(p, DAN, pose(4, t, f, { expr: "nervous", opts: { facing: 0.3 } }))), 1);
       // high angle looking down on the room: Dan is small as he is sent out
-      // from high front-right, down the line boss -> Dan, so Dan walks out past the camera to frame right
-      return { st: { cam: [2.4, 2.6, 1.6 - 0.25 * ease(lt / 2.4)], look: [-0.6, 0.9, -1.6], cInf: 4 }, mood: ["normal", "normal", 0] };
+      // from high front-left: the boss on the left, Dan to his right, and Dan walks away to frame right
+      return { st: { cam: [-3.0, 2.6, 2.6 - 0.25 * ease(lt / 2.4)], look: [-0.8, 0.95, -1.5], cInf: 4 }, mood: ["normal", "normal", 0] };
     }
     case "court1": case "court2": {   // the court: the gavel comes down for the worker
       const C = COURT_X, first = s === "court1";
