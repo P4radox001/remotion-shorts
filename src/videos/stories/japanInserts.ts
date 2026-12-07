@@ -116,7 +116,7 @@ export class Inserts {
 
     // 7. in-tray: labelled IN, completely empty, one fly doing laps over it
     { const p = part("intray", 11);
-      const tray = lam({ color: "#3c4450" });
+      const tray = lam({ color: "#6f87a6" });
       box(p, tray, -0.22, 0.22, 0.75, 0.765, -0.16, 0.16); box(p, tray, -0.22, 0.22, 0.765, 0.83, 0.15, 0.16); box(p, tray, -0.22, 0.22, 0.765, 0.83, -0.16, -0.15);
       box(p, tray, -0.22, -0.21, 0.765, 0.83, -0.16, 0.16); box(p, tray, 0.21, 0.22, 0.765, 0.83, -0.16, 0.16);
       const lab = plane(0.12, 0.05, tex(120, 50, (c) => { c.fillStyle = "#f6f2e6"; c.fillRect(0, 0, 120, 50); c.fillStyle = INK; c.font = F(34); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("IN", 60, 27); }));

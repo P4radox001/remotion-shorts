@@ -127,7 +127,8 @@ class Extras {
 
     // expulsion room (oidashibeya): bare grey walls, one desk pushed against the wall, a flickering tube light
     const R = new THREE.Group(); R.position.x = ROOM_X; G.add(R);
-    const grey = lam({ map: plaster("#9aa1a8") }), lino = lam({ color: "#8d9296" });
+    // lonely but clean: flat cool blue-grey paint (no mottled smudges), a paler floor
+    const grey = lam({ color: "#aebdc7", emissive: new THREE.Color("#1e2a33") }), lino = lam({ color: "#a3aab0" });
     const rf = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), lino); rf.rotation.x = -Math.PI / 2; rf.position.z = 0.5; rf.receiveShadow = true; R.add(rf);
     box(R, grey, -2.4, 2.4, 0, 3.4, -3.2, -3); box(R, grey, -2.6, -2.4, 0, 3.4, -3.2, 3); box(R, grey, 2.4, 2.6, 0, 3.4, -3.2, 3);
     box(R, lam({ color: "#cfd3d6" }), -2.4, 2.4, 3.4, 3.5, -3.2, 3);
@@ -350,7 +351,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     case "tumble": {   // "Nothing to do": a tumbleweed rolls across his empty desk; he watches it go by
       const X = NOOK_X, k = ramp(lt, 0.1, dur - 0.1), wx = -0.55 + 1.1 * k;   // stays inside the frame (half width ~0.34 m at the desk)
       sitAt(dan, X, -2.45);
-      x.weed.visible = true; x.weed.position.set(wx, 0.77 + 0.11 + 0.03 * Math.abs(Math.sin(k * 14)), -1.75); x.weed.rotation.z = -k * 9;
+      x.weed.visible = true; x.weed.position.set(wx, 0.77 + 0.15 + 0.04 * Math.abs(Math.sin(k * 14)), -1.75); x.weed.rotation.z = -k * 9;
       draw(dan, DAN, 4, { expr: "bored", opts: { mode: "sit", facing: 0, look: Math.max(-1, Math.min(1, wx / 0.7)), headTilt: -3 } });
       return { st: { cam: [X + 0.05, 0.98, -0.25], look: [X, 0.92, -1.9], cInf: 9 }, mood: ["normal", "lonely", 0.4] };
     }
