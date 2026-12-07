@@ -347,10 +347,6 @@ export const JapanStory: React.FC = () => (
       <Inner />
     </ThreeCanvas>
     <Captions />
-    {P.map(([a, b], k) => (
-      <Sequence key={k} from={Math.round(PV[k] * FPS)} durationInFrames={Math.ceil((b - a + 0.35) * FPS)}>
-        <Audio src={staticFile("japan/voice.mp3")} startFrom={Math.round(a * FPS)} endAt={Math.ceil((b + 0.3) * FPS)} />
-      </Sequence>
-    ))}
+    <Audio src={staticFile("japan/mix.wav")} />{/* voice paragraphs + score + SFX, built by scripts/soundtrack-JapanStory.py */}
   </AbsoluteFill>
 );
