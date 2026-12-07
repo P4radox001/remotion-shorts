@@ -119,7 +119,7 @@ const backOffice = (S: THREE.Group, wallM: THREE.Material, trimM: THREE.Material
   // room shell
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: carpet(), color: "#dfe6ff" })); fl.rotation.x = -Math.PI / 2; fl.position.set((GX - 8) / 2, 0.002, (z0 + BZ) / 2); fl.receiveShadow = true; S.add(fl);
   const cl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: ceilTiles(), color: "#ffffff", emissive: new THREE.Color("#55534f") })); cl.rotation.x = Math.PI / 2; cl.position.set((GX - 8) / 2, 3.3, (z0 + BZ) / 2); S.add(cl);
-  box(S, M("#6fa8dc"), -8, GX, 0, 3.3, BZ - 0.1, BZ); box(S, wallM, GX, GX + 0.1, 0, 3.3, BZ, z0);   // sky-blue accent far wall: the glass never reads as blank
+  box(S, M("#6fa8dc"), -8, GX, 0, 3.3, BZ - 0.1, BZ); box(S, wallM, GX, GX + 0.1, 0, 3.3, BZ, z0); box(S, wallM, -8.1, -8, 0, 3.3, BZ, z0);   // side walls close the room (no void at grazing angles); sky-blue accent far wall: the glass never reads as blank
   for (let x = -7.4; x < GX - 0.6; x += 1.5) box(S, M("#f2c230"), x, x + 0.9, 1.6, 2.2, BZ, BZ + 0.03);   // yellow pin boards on it
   for (let x = -6.6; x <= -2.6; x += 1.6) for (const z of [-4.4, -6.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.2), glow); p.position.set(x, 3.29, z); S.add(p); }
   // two rows of desks, each with a monitor beside the seat and a chair
