@@ -468,10 +468,6 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
   if (moustache) for (const s of [-1, 1])
     taper(p, [mx + s * 1.5 * u, cy + 12.5 * u], [mx + s * (stout ? 19 : 15) * u, cy + (stout ? 10.5 : 15) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
-  if (FS.ricks && fs && turnDepth > 0.25) {   // 3/4 view: small nose tick on the facing side, between the eyes and the mouth
-    const nx = fx + fs * (16 + 6 * turnDepth) * u, ny = cy + 10 * u;
-    p.stroke([[nx, ny - 3 * u], [nx + fs * 3.5 * u, ny + 3.5 * u], [nx - fs * 0.5 * u, ny + 4.5 * u]], 2.6 * u);
-  }
   if (expr === "nervous") p.ell(cx + 40 * u * (facing || 1), cy - 22 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
   if (fxs.sweat) { // a drop sliding down the temple
     const s = -(fs || 1), k = Math.min(1, fxs.sweat), sx = cx + s * 42 * u, sy = cy - 26 * u + 14 * u * k;
@@ -491,7 +487,7 @@ const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: nu
   const by = ey - ((brim ? 17 : 20) + 9 * (fk - 1)) * u, [dI, dO] = F.brow;
   if (kind === "shock" || kind === "shockHalf") p.arc(ex, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
   else taper(p, [ex + 8 * fu, by + dI * fu], [ex - 7 * fu, by - 2 * fu + dO * fu], 3.6 * fu * bk, 1.2 * fu * bk);
-  p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);
+  if (!FS.rl) p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);   // our new cast has no nose
   mouth(p, F.mouth, hx + 33 * u, hy + (21 + 5 * (fk - 1)) * u, fu, 0.62);
   if (moustache) taper(p, [hx + 41 * u, hy + 13.5 * u], [hx + 25 * u, hy + (stout ? 11.5 : 16) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
   if (expr === "nervous") p.ell(hx - 30 * u, hy - 24 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
