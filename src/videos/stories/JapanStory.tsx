@@ -17,7 +17,7 @@ import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect, SharpenEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { applyMood, MoodName } from "../bridge/moods3d";
-import { lam, box, plaster, woodPlanks, canvasTex, closeRoom } from "../bridge/look3d";
+import { lam, prop, box, plaster, woodPlanks, canvasTex, closeRoom } from "../bridge/look3d";
 import { sign, doc } from "../bridge/inserts3d";
 import { ShotState, insert, frame, V3, HEAD_Y } from "../bridge/shots3d";
 import { Card3D } from "../bridge/card3d";
@@ -77,10 +77,10 @@ class Extras {
     const G = this.g; G.add(this.ins.g);
     // office additions: a coffee mug on Dan's desk (it tips over), a TOKYO sign, wall signs that pop in
     this.mug = new THREE.Group();
-    const mugM = lam({ color: "#f2f2ee" }), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 18), mugM); cup.position.y = 0.05; cup.castShadow = true;
-    const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), lam({ color: "#5a3420" })); coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.092;
+    const mugM = prop("#f2f2ee"), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 18), mugM); cup.position.y = 0.05; cup.castShadow = true;
+    const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), prop("#5a3420")); coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.092;
     this.mug.add(cup, coffee); this.mug.position.set(0.48, 0.77, -0.82); G.add(this.mug);
-    this.puddle = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), lam({ color: "#6a3e24" })); this.puddle.rotation.x = -Math.PI / 2; this.puddle.position.set(0.36, 0.772, -0.8); G.add(this.puddle);
+    this.puddle = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), prop("#6a3e24")); this.puddle.rotation.x = -Math.PI / 2; this.puddle.position.set(0.36, 0.772, -0.8); G.add(this.puddle);
     const pin = (m: THREE.Mesh, x: number, y: number, z = -2.94) => { m.position.set(x, y, z); G.add(m); return m; };
     this.tokyo = pin(sign("TOKYO", "", 0.5, "#c0392b"), -0.6, 2.25);
     this.art16 = pin(sign("ARTICLE 16", "LABOR CONTRACT ACT", 0.62, "#2f5fa8"), -1.3, 1.95);
@@ -100,7 +100,7 @@ class Extras {
 
     // window nook (madogiwa): back wall with a big window onto a bright city sky, one desk, a chair, a dead plant
     const N = new THREE.Group(); N.position.x = NOOK_X; G.add(N);
-    const nWall = lam({ map: plaster("#a9b8c0") }), trim = lam({ color: "#e6d6b4" });
+    const nWall = lam({ map: plaster("#a9b8c0") }), trim = prop("#e6d6b4");
     const nf = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), lam({ map: woodPlanks("#8a6040", 8, [3, 3]) })); nf.rotation.x = -Math.PI / 2; nf.position.z = 1; nf.receiveShadow = true; N.add(nf);
     const wx0 = -1.1, wx1 = 1.1, wy0 = 0.85, wy1 = 2.45;
     box(N, nWall, -5, wx0, 0, 4, -3.2, -3); box(N, nWall, wx1, 5, 0, 4, -3.2, -3); box(N, nWall, wx0, wx1, 0, wy0, -3.2, -3); box(N, nWall, wx0, wx1, wy1, 4, -3.2, -3);
@@ -111,8 +111,8 @@ class Extras {
       c.fillStyle = "#9cb2c6"; for (let i = 0; i < 14; i++) { const w = 26 + (i * 37) % 30, h = 90 + (i * 53) % 150; c.fillRect(i * 38 - 8, 340 - h, w, h); }
       c.fillStyle = "#b8c8d6"; for (let i = 0; i < 10; i++) { const h = 60 + (i * 71) % 90; c.fillRect(i * 55 + 12, 340 - h, 40, h); }
     }) })); sky.position.set(0, 1.6, -3.6); sky.layers.set(NOINK); N.add(sky);
-    box(N, lam({ color: "#a8946e" }), -0.65, 0.65, 0.72, 0.77, -2.15, -1.5); box(N, lam({ color: "#a8946e" }), -0.63, 0.63, 0.1, 0.72, -2.13, -2.1);
-    for (const sx of [-0.6, 0.6]) box(N, lam({ color: "#a8946e" }), sx - 0.03, sx + 0.03, 0, 0.72, -1.56, -1.5);
+    box(N, prop("#a8946e"), -0.65, 0.65, 0.72, 0.77, -2.15, -1.5); box(N, prop("#a8946e"), -0.63, 0.63, 0.1, 0.72, -2.13, -2.1);
+    for (const sx of [-0.6, 0.6]) box(N, prop("#a8946e"), sx - 0.03, sx + 0.03, 0, 0.72, -1.56, -1.5);
     closeRoom(N, trim, -3);
     this.nookSign = sign("MADOGIWA-ZOKU", "window-side tribe", 0.62, "#8a4f2f"); this.nookSign.position.set(-1.75, 1.8, -2.95); N.add(this.nookSign);
     const nl = new THREE.SpotLight("#fff4e0", 60, 12, 0.9, 0.6, 2); nl.position.set(0.3, 2.6, -3.3); nl.target.position.set(0, 0.4, -1.2); nl.castShadow = true; nl.shadow.mapSize.set(1024, 1024); nl.shadow.bias = -0.0004;
@@ -131,8 +131,8 @@ class Extras {
     const grey = lam({ color: "#aebdc7", emissive: new THREE.Color("#1e2a33") }), lino = lam({ color: "#a3aab0" });
     const rf = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), lino); rf.rotation.x = -Math.PI / 2; rf.position.z = 0.5; rf.receiveShadow = true; R.add(rf);
     box(R, grey, -2.4, 2.4, 0, 3.4, -3.2, -3); box(R, grey, -2.6, -2.4, 0, 3.4, -3.2, 3); box(R, grey, 2.4, 2.6, 0, 3.4, -3.2, 3);
-    box(R, lam({ color: "#cfd3d6" }), -2.4, 2.4, 3.4, 3.5, -3.2, 3);
-    const dk = lam({ color: "#b9b4a8" });
+    box(R, prop("#cfd3d6"), -2.4, 2.4, 3.4, 3.5, -3.2, 3);
+    const dk = prop("#b9b4a8");
     box(R, dk, -0.55, 0.55, 0.72, 0.76, -3.0, -2.45); box(R, dk, -0.53, 0.53, 0.1, 0.72, -2.99, -2.96);
     for (const sx of [-0.5, 0.5]) box(R, dk, sx - 0.025, sx + 0.025, 0, 0.72, -2.5, -2.45);
     this.stack = new THREE.Group();   // a pile of pointless forms that grows during "pointless tasks"
@@ -144,12 +144,12 @@ class Extras {
 
     // courtroom: wood panels, a raised bench, a gavel on its block
     const C = new THREE.Group(); C.position.x = COURT_X; G.add(C);
-    const panel = lam({ map: woodPlanks("#6a4a32", 6, [2, 1]) }), bench = lam({ color: "#5a3a24" });
+    const panel = lam({ map: woodPlanks("#6a4a32", 6, [2, 1]) }), bench = prop("#5a3a24");
     const cf = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), lam({ color: "#7a5a44" })); cf.rotation.x = -Math.PI / 2; cf.position.z = 0.5; cf.receiveShadow = true; C.add(cf);
-    box(C, panel, -3, 3, 0, 4, -3.2, -3); box(C, bench, -1.4, 1.4, 0, 1.15, -2.4, -1.6); box(C, lam({ color: "#7a5236" }), -1.5, 1.5, 1.15, 1.22, -2.45, -1.5);
+    box(C, panel, -3, 3, 0, 4, -3.2, -3); box(C, bench, -1.4, 1.4, 0, 1.15, -2.4, -1.6); box(C, prop("#7a5236"), -1.5, 1.5, 1.15, 1.22, -2.45, -1.5);
     const seal = sign("COURT", "", 0.5, "#5a3a24"); seal.position.set(0, 2.45, -2.95); C.add(seal);
     this.gavel = new THREE.Group();
-    const gm = lam({ color: "#4a2a18" }), head = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 18), gm); head.rotation.z = Math.PI / 2; head.castShadow = true;
+    const gm = prop("#4a2a18"), head = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 18), gm); head.rotation.z = Math.PI / 2; head.castShadow = true;
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 10), gm); handle.position.set(0, 0, 0.15); handle.rotation.x = Math.PI / 2;
     const g2 = new THREE.Group(); g2.add(head, handle); g2.position.set(0, 0.06, -0.14); this.gavel.add(g2);
     const block = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.04, 20), gm); block.position.set(0.0, 1.24, -1.85); block.castShadow = true; C.add(block);
@@ -178,17 +178,17 @@ class Extras {
     };
     tower(0, -32, 16, 58, 14, facade(8, 30, ["#5f8fbf", "#a9cbe6"], "#d9dee4", 7), "#c7ccd2");                  // the company
     box(T, lam({ map: facade(6, 3, ["#7aa4c8", "#bcd7ec"], "#cfd5dc", 9) }), -6, 6, 58, 64, -37, -27);           // stepped crown
-    box(T, lam({ color: "#9aa2ab" }), -0.25, 0.25, 64, 74, -32.25, -31.75);                                      // mast
+    box(T, prop("#9aa2ab"), -0.25, 0.25, 64, 74, -32.25, -31.75);                                      // mast
     box(T, lam({ map: facade(10, 1, ["#4d6a86", "#9fbcd6"], "#3a4350", 2) }), -8.2, 8.2, 0, 5.5, -39.2, -24.8);   // glass lobby, door frames
-    box(T, lam({ color: "#e9ecef" }), -4, 4, 5.5, 6.0, -24.8, -22.5);                                            // entrance canopy
+    box(T, prop("#e9ecef"), -4, 4, 5.5, 6.0, -24.8, -22.5);                                            // entrance canopy
     const corp = sign("MIRAI CORP.", "", 9, "#c0392b"); corp.position.set(0, 9.6, -24.85); T.add(corp);
     tower(-23, -38, 18, 44, 14, facade(6, 18, ["#c9b48e", "#e6d6b4"], "#efe6d2", 3, true), "#d8cbb0");            // stone neighbour
     tower(22, -36, 15, 38, 12, facade(7, 20, ["#3d4f63", "#6f8aa3"], "#2e3946", 5), "#3a4654");                  // dark neighbour
     const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 60), lam({ map: canvasTex(256, 256, (c) => {
       c.fillStyle = "#5c6168"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#eef0f2"; for (let i = 0; i < 8; i++) c.fillRect(i * 32 + 6, 0, 18, 256);   // crossing
     }, [10, 1]) })); road.rotation.x = -Math.PI / 2; road.position.z = 5; road.receiveShadow = true; T.add(road);
-    box(T, lam({ color: "#b9b2a6" }), -80, 80, 0, 0.18, -24.8, -17);                                             // pavement
-    for (const lx of [-14, 14]) { box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 0.12, 0, 7, -18.3, -18.06); box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 1.6, 6.9, 7.1, -18.3, -18.06); }
+    box(T, prop("#b9b2a6"), -80, 80, 0, 0.18, -24.8, -17);                                             // pavement
+    for (const lx of [-14, 14]) { box(T, prop("#3a4048"), lx - 0.12, lx + 0.12, 0, 7, -18.3, -18.06); box(T, prop("#3a4048"), lx - 0.12, lx + 1.6, 6.9, 7.1, -18.3, -18.06); }
     const city = new THREE.Mesh(new THREE.PlaneGeometry(520, 360), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 720, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, "#5fa2e0"); g.addColorStop(0.75, "#cfe6f6"); g.addColorStop(1, "#e8f2f8"); c.fillStyle = g; c.fillRect(0, 0, 1024, 720);
       c.fillStyle = "rgba(255,255,255,0.9)"; for (const [x, y, s] of [[160, 140, 1], [620, 90, 1.3], [880, 200, 0.8]]) { c.beginPath(); for (const [dx, dy, rr] of [[0, 0, 34], [40, -14, 42], [86, 0, 32], [44, 12, 36]]) c.arc(x + dx * s, y + dy * s, rr * s, 0, 7); c.fill(); }

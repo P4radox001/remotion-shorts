@@ -2,7 +2,7 @@
 // off to the side of the office (own lamp, warm wood, a painted wall behind), plus a top-down field of 200 tiny rooms.
 // Every insert is a group shown only during its shot; shot(name, t, lt) hides the rest and returns the camera.
 import * as THREE from "three";
-import { canvasTex, lam, box, woodPlanks, plaster } from "../bridge/look3d";
+import { canvasTex, lam, prop, box, woodPlanks, plaster } from "../bridge/look3d";
 import { calendar } from "../bridge/inserts3d";
 import { ShotState, insert, V3 } from "../bridge/shots3d";
 import { spring, ease, wobble } from "../bridge/life";
@@ -30,13 +30,13 @@ export class Inserts {
     const S = new THREE.Group(); S.position.x = INS_X; this.g.add(S);
     // the insert table: warm wood top, a painted wall, one warm lamp from the upper left
     const top = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), lam({ map: woodPlanks("#b07a4a", 6, [6, 1]) })); top.rotation.x = -Math.PI / 2; top.position.set(4, 0.75, 0); top.receiveShadow = true; S.add(top);
-    box(S, lam({ color: "#8a5a36" }), -3, 11, 0, 0.75, -1.5, 1.5);
+    box(S, prop("#8a5a36"), -3, 11, 0, 0.75, -1.5, 1.5);
     box(S, lam({ map: plaster("#e8c9a0") }), -3, 11, 0.75, 4, -1.6, -1.5);
     const key = new THREE.SpotLight("#ffe6c0", 90, 20, 0.9, 0.6, 1.6); key.position.set(2, 4, 3); key.target.position.set(4, 0.75, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; S.add(key, key.target);
     const part = (name: string, x: number) => { const p = new THREE.Group(); p.position.x = x; S.add(p); this.parts[name] = p; return p; };
 
     // 1. screen: Dan's laptop drowning in error pop-ups
-    { const p = part("screen", 0), silver = lam({ color: "#c3c9d2" });
+    { const p = part("screen", 0), silver = prop("#c3c9d2");
       box(p, silver, -0.3, 0.3, 0.75, 0.77, -0.2, 0.2);
       const scr = box(p, silver, -0.29, 0.29, 0.77, 1.12, -0.21, -0.19); scr.rotation.x = -0.12;
       const desk = plane(0.54, 0.31, tex(540, 310, (c) => { const g = c.createLinearGradient(0, 0, 0, 310); g.addColorStop(0, "#4b8fd8"); g.addColorStop(1, "#9fd0f0"); c.fillStyle = g; c.fillRect(0, 0, 540, 310); }), true);
@@ -56,7 +56,7 @@ export class Inserts {
 
     // 2. clock: a big wall clock whose hands race to twelve ("fired by lunch")
     { const p = part("clock", 2.2);
-      const back = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 48), lam({ color: "#fbfaf4" })); back.rotation.x = Math.PI / 2; back.position.set(0, 1.55, -1.45); p.add(back);
+      const back = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 48), prop("#fbfaf4")); back.rotation.x = Math.PI / 2; back.position.set(0, 1.55, -1.45); p.add(back);
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.34, 48), lam({ map: tex(512, 512, (c) => {
         c.fillStyle = "#fbfaf4"; c.fillRect(0, 0, 512, 512); c.fillStyle = INK; c.textAlign = "center"; c.textBaseline = "middle"; c.font = F(64);
         for (let h = 1; h <= 12; h++) { const a = (h / 12) * Math.PI * 2; c.fillText(String(h), 256 + 190 * Math.sin(a), 256 - 190 * Math.cos(a)); }
@@ -64,8 +64,8 @@ export class Inserts {
         c.fillStyle = "#d8453a"; c.font = F(30); c.fillText("LUNCH", 256, 330);
       }) }));
       face.position.set(0, 1.55, -1.424); p.add(face);   // a flat face disc: 12 at the top
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 12, 48), lam({ color: "#d8453a" })); rim.position.set(0, 1.55, -1.42); p.add(rim);
-      const hand = (len: number, w: number) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.012), lam({ color: INK })); b.position.y = len / 2 - 0.03; g.add(b); g.position.set(0, 1.55, -1.405); p.add(g); return g; };
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 12, 48), prop("#d8453a")); rim.position.set(0, 1.55, -1.42); p.add(rim);
+      const hand = (len: number, w: number) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.012), prop(INK)); b.position.y = len / 2 - 0.03; g.add(b); g.position.set(0, 1.55, -1.405); p.add(g); return g; };
       this.hourH = hand(0.19, 0.03); this.minH = hand(0.28, 0.018); }
 
     // 3. stamp: the boss's FIRED stamp bounces off the page as if the paper refuses it
@@ -75,13 +75,13 @@ export class Inserts {
       this.mark = plane(0.2, 0.09, tex(200, 90, (c) => { c.strokeStyle = "rgba(200,58,58,0.55)"; c.lineWidth = 6; c.strokeRect(6, 6, 188, 78); c.fillStyle = "rgba(200,58,58,0.45)"; c.font = F(40); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("FIR", 90, 46); }));
       this.mark.rotation.x = -Math.PI / 2; this.mark.position.set(0.02, 0.7535, 0.04); this.mark.rotation.z = 0.2; p.add(this.mark);
       this.stamp = new THREE.Group(); p.add(this.stamp);
-      const wood = lam({ color: "#6a3e22" });
+      const wood = prop("#6a3e22");
       const handle = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), wood); handle.position.y = 0.2; const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.14, 14), wood); neck.position.y = 0.11;
-      const block = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), wood); block.position.y = 0.035; const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.012, 0.09), lam({ color: "#c83a3a" })); rubber.position.y = 0.006;
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), wood); block.position.y = 0.035; const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.012, 0.09), prop("#c83a3a")); rubber.position.y = 0.006;
       for (const m of [handle, neck, block, rubber]) { m.castShadow = true; this.stamp.add(m); } }
 
     // 4. book: the law, open at Article 16, a yellow marker sweeps the line
-    { const p = part("book", 5.8), coverM = lam({ color: "#2f4f7a" });
+    { const p = part("book", 5.8), coverM = prop("#2f4f7a");
       box(p, coverM, -0.42, 0.42, 0.75, 0.79, -0.28, 0.28);
       const pageTex = (left: boolean) => tex(400, 520, (c) => {
         c.fillStyle = "#f7f1e2"; c.fillRect(0, 0, 400, 520); c.fillStyle = "rgba(30,24,32,0.22)";
@@ -112,36 +112,36 @@ export class Inserts {
         c.fillStyle = "rgba(30,24,32,0.1)"; for (let r = 0; r < 8; r++) c.fillRect(0, 100 + r * 40, 620, 2);
       }));
       pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.752, 0); p.add(pl);
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 10), lam({ color: "#2f6fb0" })); pen.rotation.set(Math.PI / 2, 0, 0.6); pen.position.set(0.24, 0.762, 0.12); p.add(pen); }
+      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 10), prop("#2f6fb0")); pen.rotation.set(Math.PI / 2, 0, 0.6); pen.position.set(0.24, 0.762, 0.12); p.add(pen); }
 
     // 7. in-tray: labelled IN, completely empty, one fly doing laps over it
     { const p = part("intray", 11);
-      const tray = lam({ color: "#6f87a6" });
+      const tray = prop("#6f87a6");
       box(p, tray, -0.22, 0.22, 0.75, 0.765, -0.16, 0.16); box(p, tray, -0.22, 0.22, 0.765, 0.83, 0.15, 0.16); box(p, tray, -0.22, 0.22, 0.765, 0.83, -0.16, -0.15);
       box(p, tray, -0.22, -0.21, 0.765, 0.83, -0.16, 0.16); box(p, tray, 0.21, 0.22, 0.765, 0.83, -0.16, 0.16);
       const lab = plane(0.12, 0.05, tex(120, 50, (c) => { c.fillStyle = "#f6f2e6"; c.fillRect(0, 0, 120, 50); c.fillStyle = INK; c.font = F(34); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("IN", 60, 27); }));
       lab.position.set(0, 0.8, 0.1625); p.add(lab);
-      this.fly = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), lam({ color: "#111" })); p.add(this.fly); }
+      this.fly = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), prop("#111")); p.add(this.fly); }
 
     // 8. days: a calendar on the expulsion-room-grey wall, flipping day after day
     { const p = part("days", 9.0);   // shares the back wall, above the planner and in-tray, raised on a grey board
-      box(p, lam({ color: "#9aa1a8" }), -0.6, 0.6, 1.0, 2.4, -1.5, -1.45);
+      box(p, prop("#9aa1a8"), -0.6, 0.6, 1.0, 2.4, -1.5, -1.45);
       this.cal.group.position.set(0, 2.0, -1.44); p.add(this.cal.group); }
 
     // 9. rooms: 200 tiny identical rooms seen from above, each with a desk and one bored person
     { const R = new THREE.Group(); R.position.x = ROOMS_X; this.g.add(R); this.parts.rooms = R;
       const cols = 20, rows = 10, cw = 0.9, ch = 0.9;
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * cw + 4, rows * ch + 4), lam({ color: "#8d9296" })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; R.add(floor);
-      const wallM = lam({ color: "#c7ccd1" }), wallGeo = new THREE.BoxGeometry(cw, 0.5, 0.03);
+      const wallM = prop("#c7ccd1"), wallGeo = new THREE.BoxGeometry(cw, 0.5, 0.03);
       const walls = new THREE.InstancedMesh(wallGeo, wallM, (cols + 1) * rows + (rows + 1) * cols), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1);
       let k = 0; const x0 = -(cols * cw) / 2, z0 = -(rows * ch) / 2;
       for (let r = 0; r <= rows; r++) for (let c = 0; c < cols; c++) { m.compose(new THREE.Vector3(x0 + (c + 0.5) * cw, 0.25, z0 + r * ch), q.identity(), sc); walls.setMatrixAt(k++, m); }
       const rotY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
       for (let c = 0; c <= cols; c++) for (let r = 0; r < rows; r++) { m.compose(new THREE.Vector3(x0 + c * cw, 0.25, z0 + (r + 0.5) * ch), rotY, sc); walls.setMatrixAt(k++, m); }
       walls.count = k; walls.castShadow = walls.receiveShadow = true; R.add(walls);
-      const n = cols * rows, desks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.06, 0.18), lam({ color: "#b9b4a8" }), n);
-      const bodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 12), lam({ color: "#3a5a46" }), n);
-      const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 14, 10), lam({ color: "#f5dcc0" }), n);
+      const n = cols * rows, desks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.06, 0.18), prop("#b9b4a8"), n);
+      const bodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 12), prop("#3a5a46"), n);
+      const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 14, 10), prop("#f5dcc0"), n);
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const i = r * cols + c, cx = x0 + (c + 0.5) * cw, cz = z0 + (r + 0.5) * ch;
         m.compose(new THREE.Vector3(cx, 0.3, cz - 0.22), q.identity(), sc); desks.setMatrixAt(i, m);
@@ -150,7 +150,7 @@ export class Inserts {
       }
       for (const im of [desks, bodies, heads]) { im.castShadow = true; R.add(im); }
       // Dan's room: the one in the middle, his suit green and hair on top
-      this.dan = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), lam({ color: "#2e2230" }), 1);
+      this.dan = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), prop("#2e2230"), 1);
       m.compose(new THREE.Vector3(x0 + 10.5 * cw, 0.32, z0 + 5.5 * ch + 0.02), q.identity(), sc); this.dan.setMatrixAt(0, m); R.add(this.dan);
       const sun = new THREE.DirectionalLight("#fff4e4", 2.2); sun.position.set(ROOMS_X + 6, 14, 6); sun.target.position.set(ROOMS_X, 0, 0); sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); sun.shadow.camera.updateProjectionMatrix(); this.g.add(sun, sun.target);

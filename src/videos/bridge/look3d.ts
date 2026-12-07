@@ -3,6 +3,7 @@
 // MotionDemo3D unchanged, so every story built on it gets the same look and every fix lands everywhere.
 import * as THREE from "three";
 import { NOINK } from "./ink";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 // ---------------- painted textures ----------------
 export const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); };
@@ -39,18 +40,38 @@ export const dotTex = () => canvasTex(64, 64, (g) => {
 // two-tone world shading: where the lamps do not reach, a flat light blue-violet fill replaces the grey hemisphere
 // term (the warm lamps still paint the lit side), so shadows read as colour, not as dirt. Moods change SHADE_FILL.
 export const SHADE_FILL = { value: new THREE.Vector3(0.46, 0.43, 0.7) };
-export const lam = (o: THREE.MeshLambertMaterialParameters) => {
+/** look: round = soft light lift toward the silhouette (reads as a rounded, solid object); gloss = one broad soft
+ *  highlight from the upper-left key (plastic, metal, lacquer). Both 0 for walls, floors and other big flat surfaces. */
+export const lam = (o: THREE.MeshLambertMaterialParameters, look: { round?: number; gloss?: number } = {}) => {
   const m = new THREE.MeshLambertMaterial(o);
+  const uRound = { value: look.round ?? 0 }, uGloss = { value: look.gloss ?? 0 };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uShadeFill = SHADE_FILL;
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uShadeFill;")
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse = diffuseColor.rgb * uShadeFill;");
+    sh.uniforms.uShadeFill = SHADE_FILL; sh.uniforms.uRound = uRound; sh.uniforms.uGloss = uGloss;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uShadeFill;\nuniform float uRound;\nuniform float uGloss;")
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse = diffuseColor.rgb * uShadeFill;
+  {
+    vec3 nV = normalize(normal), vV = normalize(vViewPosition);
+    float ndv = clamp(dot(nV, vV), 0.0, 1.0);
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * uRound * 0.35 * pow(1.0 - ndv, 2.5);
+    vec3 L = normalize(vec3(-0.45, 0.75, 0.5));
+    float sp = pow(max(dot(reflect(-L, nV), vV), 0.0), 18.0);
+    reflectedLight.directSpecular += vec3(1.0, 0.97, 0.92) * uGloss * 0.55 * smoothstep(0.25, 0.75, sp);
+  }`);
   };
-  m.customProgramCacheKey = () => "roomTone1";
+  m.customProgramCacheKey = () => "roomTone2";
   return m;
 };
+/** a solid prop: rounded read + a soft highlight (gloss 0 = matte wood/paper, 0.5 plastic, 0.9 metal/lacquer) */
+export const prop = (color: string, gloss = 0.45, round = 1) => lam({ color }, { round, gloss });
+/** rounded edges on every box (the reference look: nothing is knife-sharp, each edge catches a soft highlight and the
+ *  ink line rides the bevel). radius = 30 % of the thinnest side, capped at 1.8 cm; slivers stay plain boxes. */
+const BEVEL = { on: true, max: 0.018 };
+export const setBevel = (on: boolean, max = 0.018) => { BEVEL.on = on; BEVEL.max = max; };
 export const box = (parent: THREE.Object3D, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0, r = Math.min(BEVEL.max, 0.3 * Math.min(Math.abs(w), Math.abs(h), Math.abs(d)));
+  const geo = BEVEL.on && r > 0.002 ? new RoundedBoxGeometry(Math.abs(w), Math.abs(h), Math.abs(d), 2, r) : new THREE.BoxGeometry(w, h, d);
+  const b = new THREE.Mesh(geo, m);
   b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; b.receiveShadow = true; parent.add(b);
   return b;
 };

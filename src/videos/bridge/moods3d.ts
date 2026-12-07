@@ -15,7 +15,7 @@ export const MOODS = {
   /** warm lamps, cool violet shadows (MotionDemo3D's look) */
   normal: { grade: GRADE_ROOM, fill: [0.46, 0.43, 0.7], hemi: ["#b8c8ea", "#5a4a44", 1.7], lamp: "#ffd9a0", lampK: 1 },
   /** bright modern office (Office bright): white panel light, near-neutral shadows so white walls stay white */
-  office: { grade: GRADE_ROOM, fill: [0.66, 0.66, 0.74], hemi: ["#eef2fa", "#8a8278", 1.9], lamp: "#fff0dc", lampK: 0.9 },
+  office: { grade: { ...GRADE_ROOM, ky: [0.035, 0.14, 0.32, 0.55, 0.74, 0.89, 1], sat: [1.18, 1.32, 1.12] }, fill: [0.66, 0.66, 0.74], hemi: ["#eef2fa", "#8a8278", 1.9], lamp: "#fff0dc", lampK: 0.9 },
   /** flat, cool green-cyan, less colour: an office where nothing happens */
   lonely: {
     grade: { ky: [0.04, 0.16, 0.33, 0.51, 0.68, 0.83, 0.97], sat: [0.8, 0.82, 0.85], tintS: [0.01, -0.02], tintM: [0.004, -0.012], tintH: [0, -0.004], vig: [0.22, 0.45] },
