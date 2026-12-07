@@ -14,6 +14,8 @@ const mk = (role: string, seed: number, over: Partial<Outfit>): Entry => {
 };
 
 export const CAST = {
+  // lead: the main character (motion reference for every move, see MotionLab)
+  dan:    mk("lead office worker", 4, { top: "suit", tie: "#c83a3a", hairStyle: "side", hair: "#2e2230", jacket: "#3a4a3a", pants: "#3a4a3a" }),
   // office / city
   ben:    mk("office worker", 9,  { top: "hoodie", hairStyle: "classic", hair: "#c8963e", jacket: "#e0703a", pants: "#3b3f52" }),
   kit:    mk("office worker", 5,  { top: "suit", hairStyle: "spiky", hair: "#e0c070", jacket: "#2e3a52", pants: "#2e3a52" }),
