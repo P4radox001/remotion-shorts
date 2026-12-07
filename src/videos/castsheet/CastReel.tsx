@@ -89,7 +89,7 @@ const Inner: React.FC = () => {
     of.spot.position.set(-2.4, 3.4, 1.8); of.spot.target.position.set(-0.32, 0.5, 0.0); of.spot.angle = 0.7; of.spot.penumbra = 0.6;
     of.spot.shadow.radius = 4; of.spot.shadow.camera.near = 0.5; of.spot.shadow.camera.far = 12;
     of.spot.shadow.camera.layers.enable(NOINK);   // the cards live on the NOINK layer: without this the shadow map skips them
-    const chair = sofa({ seats: 1 }); chair.position.set(0.55, 0, -0.35); chair.rotation.y = -0.45; of.root.add(chair);   // soft 3D armchair, no ink
+    const chair = sofa({ seats: 1 }); chair.position.set(0.72, 0, -0.15); chair.rotation.y = -0.75; of.root.add(chair);   // soft 3D armchair, no ink
     return of; }, []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera), lens: new LensBlur({ maxCoC: 20, nearScale: 1.2 }),

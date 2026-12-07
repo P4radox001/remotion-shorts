@@ -44,7 +44,7 @@ export const sofa = ({ seats = 1, base = "#c4452c", line = "#6a1c16", line2 = "#
   const root = new THREE.Group(), W = 0.62 * seats + 0.36, D = 0.82;
   const part = (w: number, h: number, d: number, x: number, y: number, z: number, r: number) => {
     const geo = new RoundedBoxGeometry(w, h, d, 4, r);   // per-face 0..1 uvs: the ao map darkens every face toward its rim
-    const m = new THREE.MeshLambertMaterial({ map: plaidTex(base, line, line2, plaid, Math.max(w, d) * 3, h * 3), aoMap: edge(), aoMapIntensity: 1 });
+    const m = new THREE.MeshLambertMaterial({ map: plaidTex(base, line, line2, plaid, Math.max(w, d) * 1.5, h * 1.5), aoMap: edge(), aoMapIntensity: 1 });
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; mesh.layers.set(NOINK);
     root.add(mesh); return mesh;
   };
