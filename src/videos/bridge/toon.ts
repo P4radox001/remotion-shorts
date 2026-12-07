@@ -10,6 +10,7 @@ const MOUTH = "#5a1e28";
 const TONGUE = "#e86e78";
 type C3 = [number, number, number];
 const SH_SKIN: C3 = [0.96, 0.86, 0.84]; // measured shadow/lit ratio on skin heads
+const SH_WHITE: C3 = [0.92, 0.9, 0.96];  // white heads: lavender crescent (ricks face style)
 const SH_CLOTH: C3 = [0.64, 0.66, 0.74]; // torsos: lit side -> far side ~0.65
 const SH_FELT: C3 = [0.62, 0.62, 0.7];
 
@@ -42,7 +43,7 @@ export type Outfit = {
   /** leg width in u (default 5.8) */
   legW?: number;
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
-  faceStyle?: "dots" | "waltz"; matte?: boolean;
+  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -313,12 +314,12 @@ const eyeKind = (k: EyeK, lid: number): EyeK =>
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
 /** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
-const FS = { line: 1, dots: false, waltz: false };
+const FS = { line: 1, dots: false, waltz: false, ricks: false };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, g0 = Pen.gloss;
-  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; if (o.matte) Pen.gloss = 0;
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; Pen.gloss = g0; }
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, g0 = Pen.gloss;
+  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks"; if (o.matte) Pen.gloss = 0;
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; Pen.gloss = g0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
@@ -409,7 +410,10 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     } else eye(p, kind, x, ey, fu, side, look, skin);
     const [dI, dO] = F.brow, by = ey - ((brim ? 12 : 13) + 6 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
-    else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
+    else if (FS.ricks) {   // ricks-like: bold tapered brows 17u long, 5u -> 2.5u, higher on the forehead (measured spec)
+      const ry = ey - (brim ? 17 : 19) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
+      taper(p, [x - side * 8.5 * fu, ry + dI * fu], [x + side * 8.5 * fu, ry + dO * fu], 5 * fu * bk, 2.5 * fu * bk);
+    } else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
@@ -1067,7 +1071,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   squashHead(p, squash, cpx, cpy, () => {
     hatBehind(p, o, H, 300, hc, light, thick, ow, false);
     const hp = blobPts(300, hc, H);
-    p.shadedFill(hp, skin, mul(skin, SH_SKIN), light, H.a);
+    p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, 300, hc, H, hf, false));
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, 300, hc, light, seed, hf, false, hatLag);
@@ -1202,7 +1206,7 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
   squashHead(p, squash, scx, scy, () => {
     hatBehind(p, o, H, hx, hc, light, thick, ow, true);
     const hp = blobPts(hx, hc, H);
-    p.shadedFill(hp, skin, mul(skin, SH_SKIN), light, H.a);
+    p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, hx, hc, H, 1, true));
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, hx, hc, light, seed, 1, true, hatLag);
