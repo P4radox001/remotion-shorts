@@ -30,7 +30,7 @@ const POSES: Beat[] = [
   { name: "Point", expr: "stern", hands: { R: { x: 80, y: 0.2 } } },
   { name: "Hands on hips", expr: "smug", hands: { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } },
   { name: "Think", expr: "neutral", hands: { R: { x: 12, y: -0.02, front: true } }, o: { look: 0.6 } },
-  { name: "Facepalm", expr: "pained", hands: { R: { x: 4, y: -0.45, front: true } } },
+  { name: "Facepalm", expr: "pained", hands: { R: { x: 2, y: -0.8, front: true } } },
   { name: "Shrug", expr: "nervous", hands: { L: { x: -58, y: 0.25 }, R: { x: 58, y: 0.25 } } },
   { name: "Walk", expr: "whistle", o: { mode: "stroll", facing: 0.4 } },
   { name: "Back", expr: "neutral", o: { back: true } },

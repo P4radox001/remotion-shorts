@@ -65,11 +65,25 @@ export const MotionLab: React.FC = () => {
           headTilt: id.headTilt + wobble(bt, 0, 5, 3), squash: id.squash + wobble(bt, 0, 0.05, 4) });
         break;
       }
-      case "Turn around": {   // pose-to-pose turn: dip before each drawing, springy squash after
-        const i = Math.min(TURN.length - 1, Math.floor(lt / TURN_STEP)), v = TURN[i], st = lt - i * TURN_STEP;
-        const sq = id.squash + wobble(st, 0, 0.08, 4) - (TURN_STEP - st < 0.08 ? 0.05 : 0);
-        if (v.kind === "side") side({ mode: "stand", squash: sq }, v.f < 0);
-        else front({ mode: "stand", expr: "neutral", facing: v.f, turnDepth: Math.abs(v.f) * 0.8, back: v.kind === "back", squash: sq, idle: 0 });
+      case "Turn around": {   // pose-to-pose turn: the head leads, an in-between drawing bridges each view change,
+        // dip before each change, springy squash after
+        const i = Math.min(TURN.length - 1, Math.floor(lt / TURN_STEP)), v = TURN[i], pv = TURN[Math.max(0, i - 1)], nx = TURN[Math.min(TURN.length - 1, i + 1)];
+        const st = lt - i * TURN_STEP, left = TURN_STEP - st;
+        const sq = id.squash + wobble(st, 0, 0.08, 4) - (left < 0.08 ? 0.05 : 0);
+        const fr = (facing: number, head: number, back = false) =>
+          front({ mode: "stand", expr: "neutral", facing, headFacing: head, turnDepth: Math.min(1, Math.abs(facing) * 0.8 + (Math.abs(facing) >= 1 ? 0.2 : 0)), back, squash: sq, idle: 0 });
+        const IN = 0.1;   // in-between hold: 3 frames
+        if (i > 0 && st < 0.22 && pv.kind === "front" && v.kind === "front") {   // within the front range: smooth slide, head 2 frames ahead
+          fr(pv.f + (v.f - pv.f) * ease(st / 0.22), pv.f + (v.f - pv.f) * ease((st + 0.07) / 0.22));
+        } else if (i > 0 && st < IN && pv.kind !== v.kind) {   // in-between drawing for a view change
+          const sd = Math.sign(v.kind === "side" ? v.f : pv.f) || 1;
+          if (v.kind === "back" || pv.kind === "back") fr(0.55 * sd, 0.55 * sd, true);   // back seen a little from the side
+          else fr(sd, sd);   // front view turned as far as it goes, just before / after the profile
+        } else if (v.kind === "side") side({ mode: "stand", squash: sq }, v.f < 0);
+        else {   // hold; in the last frames the head starts toward the next view (it leads the body)
+          const lead = left < 0.08 && nx !== v && v.kind === "front" ? 0.22 * (Math.sign(nx.f - v.f) || Math.sign(nx.kind === "side" ? nx.f : 0)) : 0;
+          fr(v.f, v.f + lead, v.kind === "back");
+        }
         break;
       }
       case "Walk": {   // walking toward the lens: starts far (small, higher up) and comes closer, easy stroll, eyes wandering
@@ -78,7 +92,7 @@ export const MotionLab: React.FC = () => {
         break;
       }
       case "Walk side": {   // crossing the frame left to right; the planted foot does not slide (370 design units/s at stride 0.5)
-        side({ mode: "march", phase: lt % 1, stride: 0.5, expr: "neutral" } as SideOpts, false, -700 + lt * 370 * K);
+        side({ mode: "stroll", phase: lt % 1, stride: 0.5, expr: "neutral" }, false, -700 + lt * 370 * K);
         break;
       }
       case "Walk away": {   // back to the lens, getting smaller and higher on screen
