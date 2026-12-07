@@ -137,3 +137,24 @@ export class GrainEffect extends Effect {
   set seed(v: number) { this.uniforms.get("seed")!.value = v; }
   set amount(v: number) { this.uniforms.get("amount")!.value = v; }
 }
+
+// ---------------- mild unsharp mask (after the grade, before the grain) ----------------
+// 4-neighbour unsharp mask at a 1 px radius (scaled to 1080x1920): crisp ink edges with a thin light halo beside them,
+// the clean 2D look. Blurred backgrounds have no fine detail, so they stay soft. Change is clamped so edges never ring.
+const sharpFrag = /* glsl */ `
+uniform float amount;
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 d = texelSize * max(1.0, resolution.y / 1920.0);
+  vec3 n = texture2D(inputBuffer, uv + vec2(d.x, 0.0)).rgb + texture2D(inputBuffer, uv - vec2(d.x, 0.0)).rgb
+         + texture2D(inputBuffer, uv + vec2(0.0, d.y)).rgb + texture2D(inputBuffer, uv - vec2(0.0, d.y)).rgb;
+  vec3 hp = clamp(inputColor.rgb - 0.25 * n, -0.12, 0.12);
+  outputColor = vec4(clamp(inputColor.rgb + amount * hp, 0.0, 1.0), inputColor.a);
+}`;
+export class SharpenEffect extends Effect {
+  constructor({ amount = 0.6 }: { amount?: number } = {}) {
+    super("SharpenEffect", sharpFrag, {
+      blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.CONVOLUTION,
+      uniforms: new Map<string, Uniform>([["amount", new Uniform(amount)]]),
+    });
+  }
+}

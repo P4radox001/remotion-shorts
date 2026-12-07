@@ -8,11 +8,12 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { bodyFront, Expr, FrontOpts, Pen } from "../bridge/toon";
+import { bodyFront, Expr, FrontOpts } from "../bridge/toon";
 import { idle, spring, wobble, blinkAt, ease } from "../bridge/life";
-import { person } from "../bridge/people";
+import { person, ricksLook } from "../bridge/people";
 import { InkPass, NOINK } from "../bridge/ink";
-import { LensBlur, GrainEffect } from "../bridge/lensblur";
+import { LensBlur, GrainEffect, SharpenEffect } from "../bridge/lensblur";
+import { Card3D } from "../bridge/card3d";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { applyMood } from "../bridge/moods3d";
 import { Office } from "../stories/PlantStory";
@@ -39,8 +40,7 @@ const EXPRS: [Expr, string][] = [["neutral", "Neutral"], ["smile", "Smile"], ["g
   ["nervous", "Nervous"], ["shock", "Shock"], ["pained", "Pained"], ["dazed", "Dizzy"], ["whistle", "Whistle"], ["relief", "Relief"]];
 const POSE_S = 1.6, EXPR_S = 1.1, T_POSE = POSES.length * POSE_S;
 export const REEL_FRAMES = Math.round((T_POSE + EXPRS.length * EXPR_S) * FPS);
-const WHITE = "#e9eef9";   // white faces: cool so the warm key light + room grade land near white
-const BEN = { ...person(9), skin: WHITE }, KIT = { ...person(5), skin: WHITE };
+const BEN = ricksLook(person(9)), KIT = ricksLook(person(5));   // ricksLook sets the cool white face
 const REST: Hands = { L: { x: -49, y: 1.04 }, R: { x: 49, y: 1.04 } };
 const SWAPS = [...POSES.map((_, k) => Math.round(k * POSE_S * FPS)), ...EXPRS.map((_, k) => Math.round((T_POSE + k * EXPR_S) * FPS))];
 const lerpH = (a: Hand, b: Hand, k: number): Hand => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, front: k > 0.5 ? b.front : a.front });
@@ -79,8 +79,9 @@ const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
 const Inner: React.FC = () => {
   const f = useCurrentFrame(), t = f / FPS;
   const { camera, scene } = useThree();
-  const o = useMemo(() => { const of = new Office(); of.wilt(0); of.cal.set(3, 0); of.ana.group.visible = false; of.cleaner.group.visible = false;
-    of.ben.lit(); of.kit.lit();
+  const o = useMemo(() => { Card3D.res = 2.4; const of = new Office(); Card3D.res = 1.2;   // 2.4: twice the card pixels for close-ups
+    of.wilt(0); of.cal.set(3, 0); of.ana.group.visible = false; of.cleaner.group.visible = false;
+    of.ben.lit(0.8); of.kit.lit(0.8);   // keep the painted values bright (reference face luma ~0.93)
     // key from the upper left (matches the painted light, -120 deg) so the cast shadows fall back-right onto the floor and desks
     of.spot.position.set(-2.4, 3.4, 1.8); of.spot.target.position.set(-0.32, 0.5, 0.0); of.spot.angle = 0.7; of.spot.penumbra = 0.6;
     of.spot.shadow.radius = 4; of.spot.shadow.camera.near = 0.5; of.spot.shadow.camera.far = 12;
@@ -88,13 +89,13 @@ const Inner: React.FC = () => {
     return of; }, []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera), lens: new LensBlur({ maxCoC: 20, nearScale: 1.2 }),
-    tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade: new GradeEffect(GRADE_ROOM, 1), grain: new GrainEffect({ amount: 0.012, cellPx: 1.5 }),
+    tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), grade: new GradeEffect(GRADE_ROOM, 1), grain: new GrainEffect({ amount: 0.012, cellPx: 1.5 }), sharp: new SharpenEffect({ amount: 0.6 }),
   }), [camera, scene]);
   useEffect(() => () => InkPass.prototype.dispose.call(fx.ink), [fx]);
   const post = useMemo(() => (
     <EffectComposer multisampling={4}>
       <primitive object={fx.ink} dispose={null} /><primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />
-      <primitive object={fx.tone} dispose={null} /><primitive object={fx.grade} dispose={null} /><primitive object={fx.grain} dispose={null} />
+      <primitive object={fx.tone} dispose={null} /><primitive object={fx.grade} dispose={null} /><primitive object={fx.sharp} dispose={null} /><primitive object={fx.grain} dispose={null} />
     </EffectComposer>
   ), [fx]);
   const cam = camera as THREE.PerspectiveCamera;
@@ -104,7 +105,6 @@ const Inner: React.FC = () => {
   cam.position.set(...cpos);
   const gap = 0.46 - 0.15 * k;   // they step together for the close two-shot
   o.ben.place(-0.32 - gap, 0.25, cam.position); o.kit.place(-0.32 + gap, 0.25, cam.position);
-  Pen.gloss = 1.0;   // glossy sheen on faces, bodies, hands
   o.ben.draw((p) => bodyFront(p, BEN, poseAt(t, f, 9, 0)), 1);
   o.kit.draw((p) => bodyFront(p, KIT, poseAt(t, f, 5, 0.08)), 1);
   applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 110 }, "normal", "normal", 0);

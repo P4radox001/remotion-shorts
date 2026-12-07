@@ -32,15 +32,18 @@ let blobTex: THREE.CanvasTexture | undefined;
 export class Card3D {
   group = new THREE.Group(); mesh: THREE.Mesh; shadow: THREE.Mesh; cv = document.createElement("canvas"); tex: THREE.CanvasTexture;
   inkCv = document.createElement("canvas"); inkTex: THREE.CanvasTexture;
-  constructor() {
-    this.cv.width = 600 * K; this.cv.height = 1000 * K;
+  res: number;
+  /** res: canvas pixels per design unit. 1.2 suits a small figure; ~2.4 keeps close-ups crisp (the ink copy costs res^2) */
+  static res = K;   // default for new cards (a scene can raise it before building its set)
+  constructor(res = Card3D.res) {
+    this.res = res; this.cv.width = 600 * res; this.cv.height = 1000 * res;
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
     const geo = new THREE.PlaneGeometry(600 * SU, 1000 * SU); geo.translate(0, (975 - 500) * SU, 0);   // design sole (y 975) at y = 0
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: this.tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, emissiveMap: this.tex, emissive: new THREE.Color(EMI, EMI, EMI) }));
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: this.tex, transparent: true, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide, emissiveMap: this.tex, emissive: new THREE.Color(EMI, EMI, EMI) }));
     this.mesh.layers.set(NOINK);
     this.inkCv.width = this.cv.width; this.inkCv.height = this.cv.height;
     this.inkTex = new THREE.CanvasTexture(this.inkCv); this.inkTex.colorSpace = THREE.SRGBColorSpace; this.inkTex.anisotropy = 8;
-    const ink = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.inkTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const ink = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.inkTex, transparent: true, alphaTest: 0.02, alphaToCoverage: true, side: THREE.DoubleSide }));   // MSAA coverage: smooth edges, no alphaTest stairs
     ink.position.z = 0.0015; ink.layers.set(NOINK); this.mesh.add(ink);       // child: turns and mirrors with the card
     if (!blobTex) {
       const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
@@ -66,7 +69,7 @@ export class Card3D {
    *  rim read as a white line beside the outline, so it was removed */
   draw(fn: (p: Pen) => void, _rim = 1) {
     const g = this.cv.getContext("2d")!;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.setTransform(K, 0, 0, K, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.setTransform(this.res, 0, 0, this.res, 0, 0);
     fn(new Pen(g));
     inkOnly(this.cv, this.inkCv);
     this.tex.needsUpdate = true; this.inkTex.needsUpdate = true;

@@ -43,7 +43,7 @@ export type Outfit = {
   /** leg width in u (default 5.8) */
   legW?: number;
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
-  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks"; sideHair?: boolean;
+  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks"; sideHair?: boolean; shiny?: boolean;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -635,6 +635,11 @@ const hairBehind = (p: Pen, o: Outfit, H: Blob, cx: number, hc: number, light: n
     for (const s of side ? [-1] : [-1, 1]) { const [q] = R([[cx + s * 1.0 * a, hc - 0.05 * b]]); fill(tear(q[0], q[1], 0.26 * a, 1.0 * b, s < 0 ? 105 : 75)); p.ell(q[0], q[1], 6 * u, 6 * u, o.topCol ?? "#e0453c", 1.6 * u); }
   }
 };
+/** draw() softened by a blur of `r` design units, at alpha `al` (soft gloss bands; blur follows the canvas scale) */
+const glow = (p: Pen, r: number, draw: () => void, al = 1) => {
+  const g = p.g, k = Math.hypot(g.getTransform().a, g.getTransform().b) || 1;
+  g.save(); g.globalAlpha *= al; g.filter = `blur(${(r * k).toFixed(2)}px)`; draw(); g.restore();
+};
 /** hair on the head (replaces the classic hair cap) */
 const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, facing: number, side: boolean) => {
   const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, W = 2 * a, HH = 2 * b, u = W / 100, crown = hc - b, ow = 0.85 * 5 * u * Math.min(1, o.inkK ?? 1);
@@ -662,7 +667,9 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const bx = (x0 + x1) / 2, by = (y0 + y1) / 2 + 0.15 * (y1 - y0), L = (light * 180) / Math.PI, sc = mix(c, "#ffffff", 0.7);
-      p.clip(pts, () => { p.arc(bx, by, 0.36 * (x1 - x0), 0.5 * (y1 - y0), L - 30, L + 12, 1.5 * u, sc); p.arc(bx, by, 0.26 * (x1 - x0), 0.36 * (y1 - y0), L - 18, L + 6, 1.1 * u, sc); });
+      p.clip(pts, () => {   // broad soft gloss band under the strands (the glossy 2D hair shine)
+        glow(p, (y1 - y0) * 0.05, () => p.arc(bx, by, 0.32 * (x1 - x0), 0.44 * (y1 - y0), L - 55, L + 35, 0.2 * (y1 - y0), mix(c, "#ffffff", 0.5)), 0.8);
+        p.arc(bx, by, 0.36 * (x1 - x0), 0.5 * (y1 - y0), L - 30, L + 12, 1.5 * u, sc); p.arc(bx, by, 0.26 * (x1 - x0), 0.36 * (y1 - y0), L - 18, L + 6, 1.1 * u, sc); });
     }
     p.poly(pts, null, w);
   };
@@ -1189,6 +1196,10 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       }
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
       if (o.top) topFront(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
+      if (FS.rl && (o.top === "suit" || o.shiny)) {   // satin / pressed suit: a broad soft sheen down the lit side
+        const lx = tcx + Math.sign(Math.cos(light) || 1) * 0.5 * T.a;
+        glow(p, 0.07 * T.a, () => p.stroke([[lx, chin + 0.12 * HH], [lx + 0.04 * T.a, torsoBot - 0.18 * HH]], 0.2 * T.a, mix(o.jacket, "#ffffff", 0.4)), 0.5);
+      }
       if (FS.rl) ricksDetail(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
       else for (let i = 0; i < 4; i++) {
         const y = chin + 0.12 * HH + i * 0.2 * HH;
