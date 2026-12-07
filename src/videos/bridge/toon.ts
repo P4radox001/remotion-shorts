@@ -1356,7 +1356,7 @@ const ik = (hip: P2, ank: P2, l1: number, l2: number): P2 => {
 /** hip height of the seated kid in `swing` mode (design units); swingKid seats the torso bottom on the plank */
 const SWING_HIP = 733;
 
-const PUSH_FRONT = 0.3, PUSH_BACK = 0.55, PUSH_STANCE = 0.6;
+const PUSH_FRONT = 0.22, PUSH_BACK = 0.32, PUSH_STANCE = 0.6;   // short, heavy steps under load
 /** push-walk ground speed in design units per phase cycle (move the character this far per cycle so planted feet don't slide) */
 export const pushStride = (o: Outfit, seed = 1) => {
   const Bd = buildOf(o), H0 = headBlob(seed, Bd.a, 1), HH = 2 * H0.b, u = (2 * H0.a) / 100;

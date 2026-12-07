@@ -99,8 +99,8 @@ export const MotionLab: React.FC = () => {
       }
       case "Push": {   // set the hands, lean in, strain (pose ramps), the box gives: he walks it forward step by step
         // phase cycles once the walk starts; body + box move pushStride per cycle so the planted foot never slides
-        const pose = ease(lt / 1.2), wk = ease((lt - 1.4) / 0.4), cyc = Math.max(0, lt - 1.4) * 0.75;
-        const move = cyc * pushStride(DAN, 4) * K * (0.5 + 0.5 * wk) - 300;   // starts left so the box stays in frame
+        const pose = ease(lt / 1.2), wk = ease((lt - 1.4) / 0.4), cyc = Math.max(0, lt - 1.4) * 0.55;
+        const move = cyc * pushStride(DAN, 4) * K - 420;   // starts left so the box stays in frame
         const bx = X0 + 470 * K + move, by = Y0 + 640 * K, bw = 230 * K, bh = 335 * K;
         g.fillStyle = "#c98a4a"; g.strokeStyle = "#271c22"; g.lineWidth = 9;
         g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill(); g.stroke();
