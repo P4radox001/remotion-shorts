@@ -26,7 +26,7 @@ export type Outfit = {
   faceK?: number; scarf?: string; pocket?: boolean;
   /** volume shading strength for the ricks cast (default 1, 0 = the old crescent look) */
   vol?: number;
-  /** ricks-face brow shape (default "brush": tapered arch) */
+  /** ricks-face brow shape (default "ricks": low, short, close over the eye; "brush" = the older high arch) */
   browStyle?: BrowStyle;
   /** inked-tube limbs: dark outline with a lighter core (arm / leg core colours), and mitten hands with a thumb */
   limbs?: { arm: string; leg: string }; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
@@ -49,7 +49,7 @@ export type Outfit = {
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
   faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks"; sideHair?: boolean; shiny?: boolean;
 };
-export type BrowStyle = "brush" | "bold" | "thin" | "bushy" | "bean" | "angular";
+export type BrowStyle = "ricks" | "brush" | "bold" | "thin" | "bushy" | "bean" | "angular";
 export type HairStyle ="classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald"
   | "quiff" | "middle" | "slick" | "bowl";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald",
@@ -413,7 +413,7 @@ const luma = (c: string) => { const n = parseInt(c.slice(1), 16); return (0.2126
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
   const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss, v0 = Pen.vol, b0 = FS.brow;
-  FS.brow = o.browStyle ?? "brush";
+  FS.brow = o.browStyle ?? "ricks";
   FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks";
   FS.rl = FS.ricks || o.lightStyle === "ricks"; if (o.matte || FS.rl) Pen.gloss = 0;   // ricks light: no round shine, rim lines instead
   if (FS.rl && o.vol !== 0) Pen.vol = o.vol ?? 1;   // ricks cast: volume shading (round 3D read) unless the outfit opts out
@@ -549,11 +549,14 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     else if (FS.ricks) {   // ricks-like: arched brush stroke, thick inside -> thin outside, well above the eye; one brow cocked
       // cocked look: the OTHER brow drops (raising one pushed it into the fringe, where dark brow on dark hair vanished)
       const cock = dI === 0 && dO === -1 && side !== (fs || 1) ? -2.2 : 0;
-      const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
-      const a: P2 = [x - side * 7.5 * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * 7.5 * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.8 * fu];
+      // "ricks" brows sit low and close over the eye (lifted clear of big round eyes), shorter, with a flatter arch
+      const rb = FS.brow === "ricks", big = kind === "wide" || kind === "roll" || kind === "star" || kind === "heart";
+      const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u + (rb && !big ? (kind === "dash" || kind === "slit" ? 2.5 : 5) * u : 0);   // flat eyes: a little more gap so it never reads as "="
+      const bl = rb ? 6.6 : 7.5, arch = rb ? 1 : 1.8;
+      const a: P2 = [x - side * bl * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * bl * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - arch * fu];
       const hw = 2.4 * fu;   // skin halo: a brow that meets the hairline (head tilt, squash, talk nods) still reads
       // brow shape: [inner, middle, outer] widths in fu along a -> m -> b (m can be replaced by a sharp kink)
-      const st = FS.brow, W3: [number, number, number] = st === "bold" ? [5.6, 5.4, 4.4] : st === "thin" ? [2.2, 2, 1.1] : st === "bushy" ? [6.5, 5.5, 2.4] : [4, 3, 1.5];
+      const st = FS.brow, W3: [number, number, number] = st === "bold" ? [5.6, 5.4, 4.4] : st === "thin" ? [2.2, 2, 1.1] : st === "bushy" ? [6.5, 5.5, 2.4] : st === "ricks" ? [3.8, 3, 1.1] : [4, 3, 1.5];
       const mm: P2 = st === "angular" ? [a[0] + (b[0] - a[0]) * 0.38, a[1] + (b[1] - a[1]) * 0.38 - 3.2 * fu] : m;
       if (st === "bean") {   // short soft dash in the middle of the brow line, tilted with it
         const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, cxb = (a[0] + b[0]) / 2, cyb = (a[1] + b[1]) / 2 - 0.6 * fu;
