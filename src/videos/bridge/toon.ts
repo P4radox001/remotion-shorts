@@ -106,8 +106,11 @@ export class Pen {
   static gloss = 0;
   /** [angle, cx, cy] rotation about (cx, cy), optional post-translation [.., dx, dy] */
   rot: number[] | null = null;
+  /** optional bend applied before rot (clothing wrapped round the torso); paths are subdivided while it is on */
+  warp: ((x: number, y: number) => P2) | null = null;
   constructor(g: CanvasRenderingContext2D) { this.g = g; }
   P(x: number, y: number): P2 {
+    if (this.warp) [x, y] = this.warp(x, y);
     if (!this.rot) return [x, y];
     const r = this.rot, a = r[0], cx = r[1], cy = r[2], dx = r.length > 3 ? r[3] : 0, dy = r.length > 4 ? r[4] : 0, c = Math.cos(a), s = Math.sin(a);
     return [cx + (x - cx) * c - (y - cy) * s + dx, cy + (x - cx) * s + (y - cy) * c + dy];
@@ -115,6 +118,11 @@ export class Pen {
   path(pts: P2[], close: boolean) {
     const g = this.g;
     g.beginPath();
+    if (this.warp && pts.length > 1) {   // subdivide so straight seams bend with the wrap
+      const q: P2[] = [pts[0]], all = close ? [...pts, pts[0]] : pts;
+      for (let i = 1; i < all.length; i++) for (let k = 1; k <= 6; k++) q.push([all[i - 1][0] + (all[i][0] - all[i - 1][0]) * k / 6, all[i - 1][1] + (all[i][1] - all[i - 1][1]) * k / 6]);
+      pts = q;
+    }
     pts.forEach((p, i) => { const [x, y] = this.P(p[0], p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
     if (close) g.closePath();
   }
@@ -716,6 +724,12 @@ const clownMask = (p: Pen, hp: P2[], cx: number, cy: number, W: number, H: Blob,
   p.stroke([[fx - 22 * u, my + 2 * u], [fx, my + 11 * u], [fx + 22 * u, my + 2 * u]], 2 * u);
   p.ell(fx, cy + 1 * u, 7 * u, 6.5 * u, "#e3302a", 2.4 * u); p.ell(fx - 2.5 * u, cy - 1.5 * u, 2.2 * u, 1.6 * u, "#ffb0a0", 0);   // nose
 };
+/** clothing on a cylinder: a point at angle asin((x - cx) / R) round the torso turns by phi (details slide toward the
+ *  facing side and squeeze at the far edge); horizontal seams sag as seen from a little above */
+const wrapWarp = (cx: number, R: number, phi: number, sag: number) => (x: number, y: number): P2 => {
+  const s = Math.max(-1, Math.min(1, (x - cx) / R)), th = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.asin(s) + phi));
+  return [cx + R * Math.sin(th) + (x - cx - R * s), y + sag * Math.cos(th)];
+};
 /** clothing details on the torso (front view, inside the torso clip) */
 const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
   const j = o.jacket, acc = o.topCol, f = facing, lw = 1.8 * u, dk = shade(j, 0.8);
@@ -1026,7 +1040,14 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
     p.inkRing(sp, ow * 0.9, thick);
   } else {
     p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light);
+    // ricks: clothes wrap round the body (turning slides the front details toward the facing side)
+    const wrap = FS.ricks ? wrapWarp(tcx, 1.08 * T.a, (facing || 0) * (0.22 + 0.6 * turnDepth), 0.05 * T.a) : null;
     p.clip(tp, () => {
+      p.warp = wrap;
+      if (wrap && facing) {   // side seam + a soft shade band on the far side, showing the body's side
+        const sx = tcx - Math.sign(facing) * 0.97 * 1.08 * T.a;
+        p.stroke([[sx, chin - 0.1 * HH], [sx, torsoBot + 0.1 * HH]], 1.4 * u, shade(o.jacket, 0.66));
+      }
       if (o.belt) {
         for (const s of [-1, 1]) p.band([[tcx - s * 0.75 * T.a, chin - 0.05 * HH], [tcx + s * 0.8 * T.a, torsoBot - 0.1 * HH]], o.belt!, 5.5 * u, 1.8 * u);
         const xc = tcx + 0.025 * T.a, yc = chin - 0.05 * HH + (torsoBot - 0.1 * HH - (chin - 0.05 * HH)) * (0.75 / 1.55);
@@ -1040,6 +1061,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
       }
       if (o.pocket) { const px = tcx - 0.5 * T.a + 4 * u * facing, py = chin + 0.4 * HH; p.poly([[px - 10 * u, py], [px + 10 * u, py], [px + 9 * u, py + 15 * u], [px - 9 * u, py + 15 * u]], shade(o.jacket, 0.9), 1.8 * u); p.stroke([[px + 4 * u, py - 7 * u], [px + 4 * u, py + 2 * u]], 3 * u, "#3a6fb0"); }
+      p.warp = null;
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
     p.inkRing(tp, ow, thick);
@@ -1050,8 +1072,10 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.stroke([[tcx + 0.3 * T.a, y0 + 2 * u], [tcx + 0.22 * T.a, y1 - 2 * u]], 1.6 * u, shade(o.skirt, 0.72));   // wrap fold
       p.band([[tcx - w0, y0 + 3 * u], [tcx + w0, y0 + 3 * u]], shade(o.skirt, 0.8), 3 * u, 0);
     }
+    p.warp = wrap;
     if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, facing, false);
     if (o.scarf) scarfFront(p, o.scarf, tcx, chin, T.a, HH, u, facing);
+    p.warp = null;
   }
   // in front of the body: hands holding props
   for (const a of arms) if (a.front && !a.over) {

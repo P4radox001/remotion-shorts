@@ -19,7 +19,7 @@ const LONGISH: HairStyle[] = ["bob", "long", "ponytail", "bun", "pigtails", "wav
  *  narrow bean torso, long legs, thin plain ink-stroke limbs with dot hands (no tube limbs) */
 export const ricksLook = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({
   ...o, skin: "#e9eef9", faceStyle: "ricks", cheeks: false, freckles: false, faceK: 1, browK: 1,
-  limbs: undefined, arms: "#241726", armW: 4, legW: 4.2, inkK: 1.1,
+  limbs: undefined, arms: "#241726", armW: 4, legW: 4.2, inkK: 0.72,   // reference outline ~3.5 % of head width
   body: { torso: 1.0, legs: 1.6, tw: 0.7, egg: 0.14 }, ...over,
 });
 
