@@ -16,7 +16,7 @@ import { InkPass } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { SU } from "../bridge/cast";
-import { plaster, woodPlanks, lam, box, plant, closeRoom } from "../bridge/look3d";
+import { plaster, woodPlanks, lam, box, plant, closeRoom, canvasTex, BOOKS } from "../bridge/look3d";
 import { applyMood, MoodName } from "../bridge/moods3d";
 import { calendar, phone, messagesScreen, sign, ghostify } from "../bridge/inserts3d";
 import { ShotState, topDown, insert } from "../bridge/shots3d";
@@ -61,6 +61,51 @@ const WALL_Z = -3, DOOR_X = 1.9, DOOR_W = 1.1, DOOR_H = 2.5;
 const ANA: Outfit = person(4), BEN: Outfit = person(9), KIT: Outfit = person(5), CLEANER: Outfit = person(6);
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+// ---- bright office set dressing (our own designs: generic office furniture, no props from any reference) ----
+/** blue carpet tiles: flat colour, 0.5 m tiles with thin seams and a faint alternating pile direction */
+const carpet = () => canvasTex(512, 512, (g) => {
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? "#2d4fbf" : "#2a4ab6"; g.fillRect(i * 128, j * 128, 128, 128); }
+  g.fillStyle = "rgba(10,20,60,0.35)"; for (let k = 0; k <= 4; k++) { g.fillRect(k * 128 - 1, 0, 2, 512); g.fillRect(0, k * 128 - 1, 512, 2); }
+}, [8, 7]);
+/** suspended ceiling: off-white 0.6 m tiles with thin grey grid lines */
+const ceilTiles = () => canvasTex(256, 256, (g) => {
+  g.fillStyle = "#eceef2"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#a9b0bc"; g.fillRect(0, 0, 256, 4); g.fillRect(0, 0, 4, 256);
+}, [16 / 0.6, 12 / 0.6]);
+const dressOffice = (S: THREE.Group, wz: number) => {
+  const M = (c: string) => lam({ color: c }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.45, 2.5) });
+  // light panels in the ceiling grid
+  for (let x = -3; x <= 3; x += 1.8) for (let z = -2.1; z <= 4.5; z += 2.2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.2), glow); p.position.set(x, 3.89, z); S.add(p); }
+  // desks: an open laptop (back to camera), a pen cup, a paper tray, a desk lamp
+  const silver = M("#c3c9d2"), dark = M("#2a2e36");
+  const laptop = (x: number) => { box(S, silver, x - 0.16, x + 0.16, 0.775, 0.79, -0.98, -0.74); const s = box(S, silver, x - 0.16, x + 0.16, 0.79, 1.0, -0.735, -0.72); s.rotation.x = -0.18; };
+  laptop(-0.2);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.11, 14), M("#e0453c")); cup.position.set(-1.85, 0.83, -0.72); S.add(cup);
+  for (const [i, c] of (["#f2c230", "#3a6ad0", "#2a2e36"] as const).entries()) { const pc = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.17, 6), M(c)); pc.position.set(-1.86 + 0.012 * i, 0.9, -0.72 + 0.01 * (i - 1)); pc.rotation.z = 0.12 * (i - 1); S.add(pc); }
+  box(S, M("#3c4450"), -0.9, -0.62, 0.775, 0.8, -1.05, -0.82); box(S, M("#f6f6f2"), -0.88, -0.64, 0.8, 0.83, -1.03, -0.84);   // tray + papers
+  const lamp = new THREE.Group(); lamp.position.set(0.82, 0.775, -1.0); S.add(lamp);
+  const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 18), dark); lb.position.y = 0.012;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8), dark); arm.position.set(-0.04, 0.19, 0); arm.rotation.z = 0.25;
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.11, 18, 1, true), M("#2f8a5f")); shade.position.set(-0.1, 0.36, 0); shade.rotation.z = 0.7; (shade.material as THREE.Material).side = THREE.DoubleSide;
+  lamp.add(lb, arm, shade);
+  // back wall: two filing cabinets with a printer and binders, a wall clock up high, a corkboard, a water cooler
+  const cab = M("#b9c3ce"), hand = M("#5a6470");
+  for (const x0 of [-1.75, -1.05]) {
+    box(S, cab, x0, x0 + 0.68, 0, 0.74, WALL_Z, WALL_Z + 0.46);
+    for (const y of [0.2, 0.44, 0.66]) box(S, hand, x0 + 0.26, x0 + 0.42, y - 0.012, y + 0.012, WALL_Z + 0.46, WALL_Z + 0.48);
+  }
+  box(S, M("#dfe2e8"), -1.65, -1.2, 0.74, 0.95, WALL_Z + 0.06, WALL_Z + 0.42); box(S, dark, -1.6, -1.25, 0.87, 0.885, WALL_Z + 0.42, WALL_Z + 0.425);   // printer
+  for (let i = 0; i < 5; i++) box(S, M(BOOKS[i]), -0.92 + 0.07 * i, -0.86 + 0.07 * i, 0.74, 1.04 - 0.02 * (i % 2), WALL_Z + 0.08, WALL_Z + 0.36);   // binders
+  const clock = new THREE.Group(); clock.position.set(-0.6, 3.05, wz + 0.03); S.add(clock);
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 32), M("#fbfbf8")); face.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.02, 8, 32), M("#c0392b"));
+  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.1, 0.01), dark); hh.position.set(0.03, 0.04, 0.03); hh.rotation.z = -0.9;
+  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.15, 0.01), dark); mh.position.set(0, 0.075, 0.035);
+  clock.add(face, rim, hh, mh);
+  box(S, M("#b07a48"), -3.75, -2.85, 1.35, 2.05, WALL_Z, WALL_Z + 0.04); box(S, M("#d2a066"), -3.7, -2.9, 1.4, 2.0, WALL_Z + 0.04, WALL_Z + 0.05);   // corkboard
+  for (const [i, c] of (["#fff176", "#ff9aa2", "#9ad0ff", "#ffffff", "#b5e6a0"] as const).entries()) { const n = box(S, M(c), -3.62 + 0.15 * i, -3.5 + 0.15 * i, 1.55 + 0.2 * (i % 2), 1.7 + 0.2 * (i % 2), WALL_Z + 0.05, WALL_Z + 0.055); n.rotation.z = 0.08 * (i % 3 - 1); }
+  box(S, M("#e9edf2"), 2.8, 3.12, 0, 0.95, WALL_Z + 0.05, WALL_Z + 0.37);   // water cooler
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.34, 20), M("#8cc4ee")); bottle.position.set(2.96, 1.12, WALL_Z + 0.21); S.add(bottle);
+};
 class Office {
   root = new THREE.Group(); set = new THREE.Group(); chairs = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();
   hemi = new THREE.HemisphereLight("#b8c8ea", "#5a4a44", 1.7); spot = new THREE.SpotLight("#ffd9a0", 80, 14, 0.8, 0.5, 2);
@@ -68,16 +113,21 @@ class Office {
   cal = calendar(0.42, 2, 0); ph = phone(messagesScreen("Team chat", [["Ana", "lunch at 12?"], ["Ben", "meeting moved to 3"], ["Kit", "who took my mug?"], ["Ana", "lol"]]));
   ana = new Card3D(); ben = new Card3D(); kit = new Card3D(); cleaner = new Card3D();
   leaves: { m: THREE.MeshLambertMaterial; c: THREE.Color }[] = [];
-  constructor() {
-    const S = this.set, wallM = lam({ map: plaster("#86a6b8") }), trimM = lam({ color: "#e6d6b4" }), woodM = lam({ color: "#34506a" });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: woodPlanks("#8a6040", 8, [4, 4]) }));
+  bright: boolean;
+  /** bright: clean modern office (flat pale walls, blue carpet tiles, ceiling grid with light panels, dressed desks and
+   *  back wall). Off = the original Plant/Sticky look, unchanged. */
+  constructor(opts: { bright?: boolean } = {}) {
+    const B = (this.bright = !!opts.bright);
+    const S = this.set, wallM = B ? lam({ color: "#e3e7ea" }) : lam({ map: plaster("#86a6b8") }), trimM = lam({ color: B ? "#f2f2ee" : "#e6d6b4" }), woodM = lam({ color: B ? "#8b97a6" : "#34506a" });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: B ? carpet() : woodPlanks("#8a6040", 8, [4, 4]) }));
     floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; S.add(floor);
     const z0 = WALL_Z - 0.2, dl = DOOR_X - DOOR_W / 2, dr = DOOR_X + DOOR_W / 2, wz = WALL_Z + 0.05;
     box(S, wallM, -8, dl, 0, 9, z0, WALL_Z); box(S, wallM, dr, 8, 0, 9, z0, WALL_Z); box(S, wallM, dl, dr, DOOR_H, 9, z0, WALL_Z);
-    box(S, woodM, -8, dl - 0.12, 0, 1.0, WALL_Z, wz); box(S, woodM, dr + 0.12, 8, 0, 1.0, WALL_Z, wz);
+    const wh = B ? 0.12 : 1.0;   // bright: a skirting board, not a dark wainscot
+    box(S, woodM, -8, dl - 0.12, 0, wh, WALL_Z, wz); box(S, woodM, dr + 0.12, 8, 0, wh, WALL_Z, wz);
     box(S, trimM, dl - 0.12, dl, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dr, dr + 0.12, 0, DOOR_H + 0.12, z0, WALL_Z + 0.08); box(S, trimM, dl - 0.12, dr + 0.12, DOOR_H, DOOR_H + 0.12, z0, WALL_Z + 0.08);
     box(S, lam({ color: "#e0cc9a", emissive: new THREE.Color("#4a3418") }), dl - 1, dr + 1, 0, 3.2, -6, -5.9); box(S, lam({ color: "#5a4a3a" }), dl - 1, dr + 1, 0, 0.01, -6, z0);
-    closeRoom(S, trimM, WALL_Z);
+    if (B) closeRoom(S, trimM, WALL_Z, 3.9, lam({ map: ceilTiles(), color: "#ffffff" })); else closeRoom(S, trimM, WALL_Z);
     // two desks with chairs, a mug, the phone, a sign by the door, the calendar
     const deskM = lam({ color: "#a8946e" }), chM = lam({ color: "#3d5f9a" });
     for (const dx of [-1.3, 0.2]) {
@@ -97,7 +147,7 @@ class Office {
     this.hall.position.set(DOOR_X, 2.0, -4.6);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.4, 3.2) })); bulb.position.copy(this.spot.position);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), new THREE.MeshBasicMaterial({ color: "#140d0a" })); cord.position.set(-0.6, 3.8, -0.9);
-    S.add(bulb, cord);
+    if (B) dressOffice(S, wz); else S.add(bulb, cord);   // bright: the light comes from the ceiling panels
     for (const c of [this.ana, this.ben, this.kit, this.cleaner]) this.cast.add(c.group);
     this.root.add(this.set, this.plantG, this.cast, this.hemi, this.spot, this.spot.target, this.hall);
   }

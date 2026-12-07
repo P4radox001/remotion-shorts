@@ -345,7 +345,7 @@ const Inner: React.FC = () => {
   const f = useCurrentFrame(), t = f / FPS;
   const { camera, scene } = useThree();
   const W3 = useMemo(() => {
-    Card3D.res = 2.4; const o = new Office(); Card3D.res = 1.2;
+    Card3D.res = 2.4; const o = new Office({ bright: true }); Card3D.res = 1.2;
     o.wilt(0); o.cal.set(4, 0); o.ph.group.visible = false;
     for (const c of [o.ana, o.ben, o.kit, o.cleaner]) c.lit(0.8);
     const x = new Extras(); o.root.add(x.g);
