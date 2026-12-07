@@ -839,8 +839,52 @@ const ricksDetail = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, 
     }
   }
 };
+/** back view, inside the torso clip: collar band, shoulder yoke / centre seam / vent per top, creases, stitched hem */
+const backDetail = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number) => {
+  const j = o.jacket, st = shade(j, 0.62), cr = shade(j, 0.74), g = p.g, t = o.top;
+  const dash = (pts: P2[], col = st, w = 1 * u) => { g.setLineDash([2.6 * u, 2 * u]); p.stroke(pts, w, col); g.setLineDash([]); };
+  // collar: a band round the back of the neck (shirt / suit / doctor / school), a rib for knits
+  if (t === "suit" || t === "shirt" || t === "doctor" || t === "school") p.arc(tcx, chin - 0.06 * HH, 0.42 * Ta, 0.14 * HH, 20, 160, 5 * u, shade(j, t === "suit" ? 0.8 : 0.92));
+  else p.arc(tcx, chin - 0.05 * HH, 0.4 * Ta, 0.12 * HH, 25, 155, 2 * u, cr);
+  if (t === "shirt" || t === "school") p.stroke(curve([tcx - 0.95 * Ta, chin + 0.2 * HH], [tcx, chin + 0.26 * HH], [tcx + 0.95 * Ta, chin + 0.2 * HH], 8), 1.2 * u, st);   // yoke seam
+  if (t === "suit") {   // centre back seam into a vent
+    p.stroke([[tcx, chin + 0.08 * HH], [tcx, bot - 0.3 * HH]], 1.3 * u, st);
+    p.stroke([[tcx, bot - 0.3 * HH], [tcx + 2 * u, bot]], 1.8 * u, shade(j, 0.55));
+  }
+  if (t === "doctor") { const y = bot - 0.5 * HH; p.band([[tcx - 0.45 * Ta, y], [tcx + 0.45 * Ta, y]], shade(j, 0.93), 6 * u, 1.2 * u); p.dot(tcx - 0.38 * Ta, y, 1.6 * u, st); p.dot(tcx + 0.38 * Ta, y, 1.6 * u, st); }   // half belt
+  for (const sd of [-1, 1]) {   // shoulder-blade pulls + waist folds
+    p.stroke(curve([tcx + sd * 0.85 * Ta, chin + 0.18 * HH], [tcx + sd * 0.55 * Ta, chin + 0.32 * HH], [tcx + sd * 0.35 * Ta, chin + 0.36 * HH], 6), 1.2 * u, cr);
+    p.stroke(curve([tcx + sd * 0.9 * Ta, bot - 0.4 * HH], [tcx + sd * 0.72 * Ta, bot - 0.34 * HH], [tcx + sd * 0.62 * Ta, bot - 0.24 * HH], 6), 1.1 * u, cr);
+  }
+  if (t !== "sweater" && t !== "hoodie" && t !== "apron") dash([[tcx - 1.3 * Ta, bot - 0.1 * HH], [tcx + 1.3 * Ta, bot - 0.1 * HH]]);
+  else p.band([[tcx - 1.3 * Ta, bot - 0.08 * HH], [tcx + 1.3 * Ta, bot - 0.08 * HH]], shade(j, 0.9), 0.08 * HH, 0);   // ribbed waistband
+};
+/** back view: the hood lying on the upper back, opening up toward the neck */
+const hoodBack = (p: Pen, o: Outfit, tcx: number, chin: number, Ta: number, HH: number, u: number, light: number, ow: number, thick: number) => {
+  const hb = blobPts(tcx, chin + 0.13 * HH, { a: 0.72 * Ta, b: 0.22 * HH, nTop: 2.2, nBot: 2.0, egg: -0.25, asym: 0, rot: 0, noise: 0.004, seed: 11 });
+  p.gradFill(hb, shade(o.jacket, 1.04), mul(o.jacket, SH_CLOTH), light); p.inkRing(hb, ow * 0.8, thick);
+  p.arc(tcx, chin + 0.02 * HH, 0.42 * Ta, 0.1 * HH, 15, 165, 1.4 * u, shade(o.jacket, 0.6));   // opening edge
+  p.stroke(curve([tcx, chin + 0.12 * HH], [tcx + 0.04 * Ta, chin + 0.22 * HH], [tcx, chin + 0.32 * HH], 6), 1.2 * u, shade(o.jacket, 0.7));   // centre seam
+};
+/** back of the head: hair down to the nape (curved edge), gloss band, a few strands; bald heads stay bare */
+const hairBack = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, u: number) => {
+  const st = o.hairStyle, col = o.hair ?? "#2a2230";
+  if (!o.hairStyle || st === "bald" || (o.hat && o.hat !== "hair")) return;
+  const a = H.a, b = H.b, nape = hc + (st === "buzz" ? 0.62 : 0.8) * b, L = (light * 180) / Math.PI;
+  // nape low (only a sliver of neck shows: a high edge read as a grin), nearly flat with a soft point at the centre
+  const edgeN = curve([cx + 0.9 * a, nape - 0.2 * b], [cx, nape + 0.06 * b], [cx - 0.9 * a, nape - 0.2 * b], 10);
+  const cut: P2[] = [[cx - 1.3 * a, hc - 1.3 * b], [cx + 1.3 * a, hc - 1.3 * b], [cx + 1.3 * a, nape - 0.3 * b], ...edgeN, [cx - 1.3 * a, nape - 0.3 * b]];
+  p.clip(hp, () => {
+    p.shadedFill(cut, col, mul(col, SH_FELT), light, a, 0.35);
+    const sc = mix(col, "#ffffff", 0.7);
+    glow(p, 0.08 * b, () => p.arc(cx, hc - 0.05 * b, 0.62 * a, 0.7 * b, L - 50, L + 30, 0.28 * b, mix(col, "#ffffff", 0.5)), 0.8);
+    p.arc(cx, hc, 0.72 * a, 0.8 * b, L - 30, L + 10, 1.5 * u, sc); p.arc(cx, hc, 0.5 * a, 0.6 * b, L - 18, L + 4, 1.1 * u, sc);
+    if (st !== "buzz") p.stroke(curve([cx, hc - b], [cx - 0.08 * a, hc - 0.55 * b], [cx + 0.05 * a, hc - 0.2 * b], 6), 1.2 * u, mul(col, SH_FELT));   // crown whorl
+    p.stroke(edgeN, 2.2 * u, shade(col, 0.6));   // nape edge
+  });
+};
 /** clothing details on the torso (front view, inside the torso clip) */
-const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
+const topFront =(p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
   const j = o.jacket, acc = o.topCol, f = facing, lw = 1.8 * u, dk = shade(j, 0.8);
   const vee = (w: number, d: number, col: string) => p.poly([[tcx - w, chin - 4 * u], [tcx + w, chin - 4 * u], [tcx + 2 * u * f, chin + d * HH]], col, lw);
   const lapels = (col: string, d: number) => { for (const sd of [-1, 1]) p.poly([[tcx + sd * 14 * u, chin - 4 * u], [tcx + sd * 28 * u, chin + 0.1 * HH], [tcx + sd * 17 * u, chin + 0.17 * HH], [tcx + 2 * u * f, chin + d * HH]], col, lw); };
@@ -1005,6 +1049,8 @@ export type FrontOpts = {
   turnDepth?: number;
   /** ricks light style, standing: idle pose variant (1 hand on hip, 2 hand at the chest, 3 hand raised out, 0 off); default from the outfit */
   idle?: number;
+  /** seen from behind: no face, hair covers the head, back-of-clothes details (seams, vent, hood) */
+  back?: boolean;
 };
 /** hand target: x in u (1 % of head width) from the body centre line, y in head-heights from the chin (+ = down).
  *  over = drawn in front of the head (face palm, scratch); front = in front of the torso */
@@ -1054,7 +1100,8 @@ const ricksIdle = (o: Outfit, opts: FrontOpts): FrontOpts => {
   return { ...opts, hands: side > 0 ? { R: hand } : { L: hand }, tilt: opts.tilt ?? -side * 3, headTilt: opts.headTilt ?? side * (v === 3 ? 7 : 3) };
 };
 const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
-  if (FS.rl) opts = ricksIdle(o, opts);
+  const back = !!opts.back;
+  if (FS.rl && !back) opts = ricksIdle(o, opts);
   FS.td = opts.turnDepth ?? 0;
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
     light = DEF_LIGHT, facing = 0, seed = 1, squash = 0, talk = 0, hatLag = 0, hands, face, turnDepth = 0 } = opts;
@@ -1168,7 +1215,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const s0: P2 = [tcx - 0.75 * T.a, torsoBot - 0.2 * HH];
     p.band([s0, [s0[0] - Math.sin(rad(25)) * 0.8 * HH, s0[1] + Math.cos(rad(25)) * 0.8 * HH]], "#c9ccd2", 3 * u, 1.2 * u, "round");
   }
-  for (const a of arms) if (!a.front && !a.over) drawArm(a);
+  for (const a of arms) if (back ? !a.over : !a.front && !a.over) drawArm(a);   // from behind, hands held in front are hidden by the body
   // torso / dress: shaded fill -> clothing clipped to it -> thick-thin ink ring
   if (dress) {
     const D: Blob = { a: 0.5 * W * 0.98, b: 0.5 * ((sole - 0.35 * HH) - (chin - 0.2 * HH)), nTop: 2.0, nBot: 3.0, egg: 0.35, asym: 0.03 * facing, rot: 0, noise: 0.006, seed: seed + 9 };
@@ -1195,18 +1242,20 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.poly([[xc - 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc + 3.5 * u], [xc - 3.5 * u, yc + 3.5 * u]], "#d9dde0", 1.5 * u);
       }
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
-      if (o.top) topFront(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
+      if (back) backDetail(p, o, tcx, chin, torsoBot, T.a, HH, u);
+      else if (o.top) topFront(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
       if (FS.rl && (o.top === "suit" || o.shiny)) {   // satin / pressed suit: a broad soft sheen down the lit side
         const lx = tcx + Math.sign(Math.cos(light) || 1) * 0.5 * T.a;
         glow(p, 0.07 * T.a, () => p.stroke([[lx, chin + 0.12 * HH], [lx + 0.04 * T.a, torsoBot - 0.18 * HH]], 0.2 * T.a, mix(o.jacket, "#ffffff", 0.4)), 0.5);
       }
-      if (FS.rl) ricksDetail(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
+      if (back) { /* back details drawn above */ }
+      else if (FS.rl) ricksDetail(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
       else for (let i = 0; i < 4; i++) {
         const y = chin + 0.12 * HH + i * 0.2 * HH;
         if (o.sash && Math.abs(y - (torsoBot - 0.32 * HH)) < 0.08 * HH) continue;
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
       }
-      if (o.pocket) { const px = tcx - 0.5 * T.a + 4 * u * facing, py = chin + 0.4 * HH; p.poly([[px - 10 * u, py], [px + 10 * u, py], [px + 9 * u, py + 15 * u], [px - 9 * u, py + 15 * u]], shade(o.jacket, 0.9), 1.8 * u); p.stroke([[px + 4 * u, py - 7 * u], [px + 4 * u, py + 2 * u]], 3 * u, "#3a6fb0"); }
+      if (o.pocket && !back) { const px = tcx - 0.5 * T.a + 4 * u * facing, py = chin + 0.4 * HH; p.poly([[px - 10 * u, py], [px + 10 * u, py], [px + 9 * u, py + 15 * u], [px - 9 * u, py + 15 * u]], shade(o.jacket, 0.9), 1.8 * u); p.stroke([[px + 4 * u, py - 7 * u], [px + 4 * u, py + 2 * u]], 3 * u, "#3a6fb0"); }
       p.warp = null;
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
@@ -1220,12 +1269,13 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.band([[tcx - w0, y0 + 3 * u], [tcx + w0, y0 + 3 * u]], shade(o.skirt, 0.8), 3 * u, 0);
     }
     p.warp = wrap;
-    if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, facing, false);
-    if (o.scarf) scarfFront(p, o.scarf, tcx, chin, T.a, HH, u, facing);
+    if (o.top && !back) topOver(p, o, tcx, chin, T.a, HH, u, facing, false);
+    if (back && o.top === "hoodie") hoodBack(p, o, tcx, chin, T.a, HH, u, light, ow, thick);
+    if (o.scarf && !back) scarfFront(p, o.scarf, tcx, chin, T.a, HH, u, facing);
     p.warp = null;
   }
   // in front of the body: hands holding props
-  for (const a of arms) if (a.front && !a.over) {
+  for (const a of arms) if (a.front && !a.over && !back) {
     drawArm(a);
     const [hx, hy] = a.pts[2];
     if (prop === "icecream") {
@@ -1250,10 +1300,18 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const Ah = A + headTilt, [cpx, cpy] = rotAbout([300, chin], rad(A), [300, hipY]);
   p.rot = Ah ? [rad(Ah), 300, chin, cpx - 300, cpy - chin] : null;
   squashHead(p, squash, cpx, cpy, () => {
-    hatBehind(p, o, H, 300, hc, light, thick, ow, false);
+    if (!back) hatBehind(p, o, H, 300, hc, light, thick, ow, false);
     const hp = blobPts(300, hc, H);
     p.shadedFill(hp, skin, mul(skin, FS.rl && luma(skin) > 0.82 ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, 300, hc, H, hf, false));
+    if (back) {   // back of the head: hair over it, long hair falls over the shoulders in front of the body
+      if (FS.rl) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
+      hairBack(p, o, hp, H, 300, hc, light, u);
+      p.inkRing(hp, ow, thick);
+      hatBehind(p, o, H, 300, hc, light, thick, ow, false);   // long hair mass: in front of the head from behind
+      if (o.hat && o.hat !== "hair") hatOn(p, o, hp, H, 300, hc, light, seed, 0, false, hatLag);
+      return;
+    }
     if (FS.rl) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, 300, hc, light, seed, hf, false, hatLag);
