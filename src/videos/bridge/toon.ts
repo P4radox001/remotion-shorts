@@ -677,6 +677,10 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
       const [x0, y0] = c[c.length - 1], [x1, y1] = c[0];
       for (let i = 1; i < 6; i++) ds.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + 3 * u, r * 0.85]);
       cloud(p, ds, col, ow, c);
+      if (FS.rl) {   // a small light curl on each lit, upper bump
+        const lc = mix(col, "#ffffff", 0.6), lx = Math.cos(light), ly = Math.sin(light);
+        for (const [x, y, rr] of ds) if (y < hc && (x - cx) * lx + (y - hc) * ly > -0.2 * a) p.arc(x + lx * 0.3 * rr, y + ly * 0.3 * rr, 0.45 * rr, 0.4 * rr, 190, 290, 1.2 * u, lc);
+      }
       for (let i = 0; i < 3; i++) { const q = c[Math.floor(((i + 1) * c.length) / 4)]; p.arc(cx + (q[0] - cx) * 0.9, hc + (q[1] - hc) * 0.9, 5 * u, 4 * u, 200, 340, 1.4 * u, dark); }
       break;
     }
@@ -770,6 +774,45 @@ const wrapWarp = (cx: number, R: number, phi: number, sag: number) => (x: number
   const s = Math.max(-1, Math.min(1, (x - cx) / R)), th = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.asin(s) + phi));
   return [cx + R * Math.sin(th) + (x - cx - R * s), y + sag * Math.cos(th)];
 };
+/** ricks light/detail: stitching, fabric creases and pockets on top of topFront (inside the clip, wrap on).
+ *  Thin dashed seams ~1u, creases in the cloth shadow colour, all slid toward the facing side by the wrap. */
+const ricksDetail = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
+  const j = o.jacket, st = shade(j, 0.62), cr = shade(j, 0.74), g = p.g, f = facing;
+  const dash = (pts: P2[], col = st, w = 1 * u) => { g.setLineDash([2.6 * u, 2 * u]); p.stroke(pts, w, col); g.setLineDash([]); };
+  // hem: a stitched band edge near the bottom (sags round the bean through the wrap)
+  if (o.top !== "sweater" && o.top !== "hoodie" && o.top !== "apron") dash([[tcx - 1.3 * Ta, bot - 0.1 * HH], [tcx + 1.3 * Ta, bot - 0.1 * HH]]);
+  // creases: armpit pulls and waist folds, on both sides (the far side ones squeeze into the edge)
+  for (const sd of [-1, 1]) {
+    p.stroke(curve([tcx + sd * 0.82 * Ta, chin + 0.14 * HH], [tcx + sd * 0.62 * Ta, chin + 0.2 * HH], [tcx + sd * 0.5 * Ta, chin + 0.3 * HH], 6), 1.2 * u, cr);
+    p.stroke(curve([tcx + sd * 0.9 * Ta, bot - 0.42 * HH], [tcx + sd * 0.7 * Ta, bot - 0.36 * HH], [tcx + sd * 0.6 * Ta, bot - 0.26 * HH], 6), 1.2 * u, cr);
+    p.stroke(curve([tcx + sd * 0.95 * Ta, bot - 0.3 * HH], [tcx + sd * 0.8 * Ta, bot - 0.25 * HH], [tcx + sd * 0.74 * Ta, bot - 0.18 * HH], 6), 1 * u, cr);
+  }
+  switch (o.top) {
+    case "suit": {   // breast welt pocket + stitched lapel edge + flap pockets
+      const px = tcx + 0.5 * Ta + 2 * u * f, py = chin + 0.3 * HH;
+      p.stroke([[px - 9 * u, py], [px + 9 * u, py - 1 * u]], 2.2 * u, shade(j, 0.55));
+      for (const sd of [-1, 1]) { const qx = tcx + sd * 0.55 * Ta + 2 * u * f, qy = bot - 0.38 * HH; p.poly([[qx - 11 * u, qy], [qx + 11 * u, qy], [qx + 10 * u, qy + 6 * u], [qx - 10 * u, qy + 6 * u]], shade(j, 0.85), 1.4 * u); }
+      for (const sd of [-1, 1]) dash([[tcx + sd * 16 * u, chin - 2 * u], [tcx + sd * 25 * u, chin + 0.1 * HH], [tcx + sd * 15 * u, chin + 0.17 * HH]], shade(j, 1.25));
+      break;
+    }
+    case "shirt": {   // placket stitching both sides of the buttons + chest pocket
+      for (const sd of [-1, 1]) dash([[tcx + 2 * u * f + sd * 4.5 * u, chin + 0.1 * HH], [tcx + 2 * u * f + sd * 4.5 * u, bot]], st, 0.9 * u);
+      const px = tcx - 0.45 * Ta + 2 * u * f, py = chin + 0.3 * HH;
+      p.poly([[px - 9 * u, py], [px + 9 * u, py], [px + 8 * u, py + 13 * u], [px, py + 15 * u], [px - 8 * u, py + 13 * u]], shade(j, 0.93), 1.3 * u);
+      dash([[px - 8 * u, py + 3 * u], [px + 8 * u, py + 3 * u]], st, 0.8 * u);
+      break;
+    }
+    case "hoodie":   // stitched kangaroo pocket edge + cuff seam
+      dash([[tcx - 27 * u, bot - 0.38 * HH], [tcx + 27 * u, bot - 0.38 * HH], [tcx + 35 * u, bot - 0.1 * HH]], st, 0.9 * u);
+      dash([[tcx - 27 * u, bot - 0.38 * HH], [tcx - 35 * u, bot - 0.1 * HH]], st, 0.9 * u);
+      break;
+    case "doctor": case "tee": case "sweater": {   // centre seam / side seams
+      if (o.top === "doctor") dash([[tcx + 2 * u * f + 3 * u, chin + 0.45 * HH], [tcx + 2 * u * f + 3 * u, bot]], st, 0.9 * u);
+      if (o.top === "tee") for (const sd of [-1, 1]) p.stroke(curve([tcx + sd * 0.95 * Ta, chin + 0.02 * HH], [tcx + sd * 0.8 * Ta, chin + 0.15 * HH], [tcx + sd * 0.9 * Ta, chin + 0.3 * HH], 6), 1.2 * u, cr);
+      break;
+    }
+  }
+};
 /** clothing details on the torso (front view, inside the torso clip) */
 const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta: number, HH: number, u: number, facing: number) => {
   const j = o.jacket, acc = o.topCol, f = facing, lw = 1.8 * u, dk = shade(j, 0.8);
@@ -809,7 +852,13 @@ const topFront = (p: Pen, o: Outfit, tcx: number, chin: number, bot: number, Ta:
       if (o.tie) {   // knot + long blade inside the vee
         const x = tcx + 2 * u * f;
         p.poly([[x - 5 * u, chin - 3 * u], [x + 5 * u, chin - 3 * u], [x + 3.5 * u, chin + 0.07 * HH], [x - 3.5 * u, chin + 0.07 * HH]], o.tie, lw);
-        p.poly([[x - 3.5 * u, chin + 0.07 * HH], [x + 3.5 * u, chin + 0.07 * HH], [x + 7 * u, chin + 0.36 * HH], [x, chin + 0.43 * HH], [x - 7 * u, chin + 0.36 * HH]], o.tie, lw);
+        const blade: P2[] = [[x - 3.5 * u, chin + 0.07 * HH], [x + 3.5 * u, chin + 0.07 * HH], [x + 7 * u, chin + 0.36 * HH], [x, chin + 0.43 * HH], [x - 7 * u, chin + 0.36 * HH]];
+        p.poly(blade, o.tie, lw);
+        if (FS.rl) {   // diagonal stripes on the blade + a dimple under the knot
+          p.clip(blade, () => { for (let k = 0; k < 6; k++) { const y = chin + (0.08 + k * 0.065) * HH; p.stroke([[x - 9 * u, y + 4 * u], [x + 9 * u, y - 4 * u]], 1.6 * u, shade(o.tie!, 0.7)); } });
+          p.poly(blade, null, lw);
+          p.stroke([[x, chin + 0.075 * HH], [x, chin + 0.12 * HH]], 1 * u, shade(o.tie, 0.65));
+        }
       }
       lapels(shade(j, 0.78), 0.46); btns([0.56, 0.72]);
       if (o.square) {   // pocket square peeking out of the chest pocket (screen-left), zigzag top
@@ -1099,6 +1148,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       }
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
       if (o.top) topFront(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
+      if (FS.rl) ricksDetail(p, o, tcx, chin, torsoBot, T.a, HH, u, facing);
       else for (let i = 0; i < 4; i++) {
         const y = chin + 0.12 * HH + i * 0.2 * HH;
         if (o.sash && Math.abs(y - (torsoBot - 0.32 * HH)) < 0.08 * HH) continue;
