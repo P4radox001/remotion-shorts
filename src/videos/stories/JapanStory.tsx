@@ -23,6 +23,7 @@ import { Card3D } from "../bridge/card3d";
 import { CAST } from "../bridge/castlib";
 import { capWords, chunkWords, Word } from "../bridge/captions";
 import { Office } from "./PlantStory";
+import { Inserts } from "./japanInserts";
 import WORDS_RAW from "../../../public/japan/words.json";
 import PARAS from "../../../public/japan/paras.json";
 
@@ -48,17 +49,18 @@ const ramp = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const DAN = CAST.dan.o, BOSS = CAST.boss.o, MAYA = CAST.maya.o, LEO = CAST.leo.o;
 
 // ---- shots: [start (video s), id]; paragraph starts from PV, mid-paragraph cuts on word indices (see words.json) ----
+// one picture per sentence: the office scenes are cut with close-up inserts (japanInserts.ts) on the key words
 const SH: [number, string][] = [
-  [0, "tower"], [vw(2), "hook"], [vw(10), "lunch"], [vw(19), "japan"],
-  [PV[1], "law"], [vw(31), "article"], [vw(54), "invalid"],
-  [PV[2], "fired"], [vw(66), "court1"], [vw(73), "back"],
+  [0, "tower"], [vw(2), "hook"], [vw(6), "screen"], [vw(10), "clock"], [vw(15), "lunch"], [vw(19), "japan"],
+  [PV[1], "law"], [vw(26), "stamp"], [vw(31), "book"], [vw(44), "article"], [vw(54), "invalid"],
+  [PV[2], "fired"], [vw(66), "court1"], [vw(73), "back"], [vw(78), "envelope"],
   [PV[3] - 0.4, "quiet"],
-  [PV[4], "window"], [vw(102), "nothing"],
-  [PV[5], "room"], [vw(126), "tasks"], [vw(135), "giveup"],
+  [PV[4], "window"], [vw(102), "nothing"], [vw(107), "planner"], [vw(109), "intray"], [vw(111), "tumble"],
+  [PV[5], "room"], [vw(121), "tasks"], [vw(129), "days"], [vw(135), "giveup"],
   [PV[6], "quit"],
-  [PV[7], "report"], [vw(172), "denied"],
+  [PV[7], "report"], [vw(164), "rooms"], [vw(172), "denied"],
   [PV[8], "court2"],
-  [PV[9], "bored"],
+  [PV[9], "bored"], [vw(201), "roomsOut"],
 ];
 const shotAt = (t: number) => { let i = 0; for (let k = 0; k < SH.length; k++) if (t >= SH[k][0]) i = k; return i; };
 const SWAPS = SH.map(([s]) => Math.round(s * FPS));
@@ -69,8 +71,9 @@ class Extras {
   g = new THREE.Group(); mug: THREE.Group; puddle: THREE.Mesh; tube: THREE.Mesh; roomLamp: THREE.PointLight; gavel: THREE.Group;
   paper: THREE.Mesh; letter: THREE.Mesh; stampDoc: THREE.Mesh; art16: THREE.Mesh; invalid: THREE.Mesh; backpay: THREE.Mesh; tokyo: THREE.Mesh;
   nookSign: THREE.Mesh; roomSign: THREE.Mesh; stack: THREE.Group; lamps: THREE.SpotLight[] = [];
+  ins = new Inserts(vw); weed: THREE.Mesh;
   constructor() {
-    const G = this.g;
+    const G = this.g; G.add(this.ins.g);
     // office additions: a coffee mug on Dan's desk (it tips over), a TOKYO sign, wall signs that pop in
     this.mug = new THREE.Group();
     const mugM = lam({ color: "#f2f2ee" }), cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 18), mugM); cup.position.y = 0.05; cup.castShadow = true;
@@ -113,6 +116,13 @@ class Extras {
     this.nookSign = sign("MADOGIWA-ZOKU", "window-side tribe", 0.62, "#8a4f2f"); this.nookSign.position.set(-1.75, 1.8, -2.95); N.add(this.nookSign);
     const nl = new THREE.SpotLight("#fff4e0", 60, 12, 0.9, 0.6, 2); nl.position.set(0.3, 2.6, -3.3); nl.target.position.set(0, 0.4, -1.2); nl.castShadow = true; nl.shadow.mapSize.set(1024, 1024); nl.shadow.bias = -0.0004;
     N.add(nl, nl.target); this.lamps.push(nl);
+    // a tumbleweed (a scribbled ball of twigs) that rolls across the empty desk on "Nothing to do"
+    this.weed = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(256, 256, (c) => {
+      c.strokeStyle = "#8a6a3a"; c.lineCap = "round"; let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 70; i++) { c.lineWidth = 3 + 4 * r(); c.beginPath(); const a = r() * 6.3, rr = 40 + 70 * r(); c.arc(128 + 18 * (r() - 0.5), 128 + 18 * (r() - 0.5), rr, a, a + 1 + 2 * r()); c.stroke(); }
+      c.strokeStyle = "#5a4224"; for (let i = 0; i < 18; i++) { c.lineWidth = 3; c.beginPath(); const a = r() * 6.3; c.arc(128, 128, 30 + 80 * r(), a, a + 0.9); c.stroke(); }
+    }) }));
+    this.weed.visible = false; this.weed.layers.set(NOINK); N.add(this.weed);
 
     // expulsion room (oidashibeya): bare grey walls, one desk pushed against the wall, a flickering tube light
     const R = new THREE.Group(); R.position.x = ROOM_X; G.add(R);
@@ -128,7 +138,7 @@ class Extras {
     this.stack.position.set(0.32, 0.76, -2.72); R.add(this.stack);
     this.tube = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.4, 3.6) })); this.tube.position.set(0, 3.35, -1.6); this.tube.layers.set(NOINK); R.add(this.tube);
     this.roomLamp = new THREE.PointLight("#e8f2ff", 9, 9, 2); this.roomLamp.position.set(0, 3.1, -1.6); this.roomLamp.castShadow = true; this.roomLamp.shadow.mapSize.set(1024, 1024); R.add(this.roomLamp);
-    this.roomSign = sign("CAREER\nDEVELOPMENT", "room 4B", 0.5, "#5a6a7a"); this.roomSign.position.set(1.45, 1.75, -2.95); R.add(this.roomSign);
+    this.roomSign = sign("ROOM 4B", "special assignment", 0.5, "#5a6a7a");   // our own label (not the euphemism other videos show) this.roomSign.position.set(1.45, 1.75, -2.95); R.add(this.roomSign);
 
     // courtroom: wood panels, a raised bench, a gavel on its block
     const C = new THREE.Group(); C.position.x = COURT_X; G.add(C);
@@ -213,7 +223,10 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
   const dan = o.ben, boss = o.ana, maya = o.kit, leo = o.cleaner;
   for (const c of [dan, boss, maya, leo]) c.group.visible = false;
   for (const m of [x.tokyo, x.art16, x.invalid, x.backpay, x.letter, x.stampDoc]) m.visible = false;
-  x.nookSign.visible = true; x.roomSign.visible = true;
+  x.nookSign.visible = true; x.roomSign.visible = true; x.weed.visible = false;
+  x.paper.visible = t >= PV[7] - 0.05;   // the news report is not on the desk before the story gets to it
+  const dur = (SH[i + 1]?.[0] ?? JAPAN_FRAMES / FPS) - t0, ist = x.ins.shot(s, t, lt, dur);
+  if (ist) return { st: ist, mood: ["normal", "normal", 0] };
   // stateless props (render chunks start fresh): mug upright unless the spill shot has happened
   const spill = ease(ramp(t, vw(5) - 0.1, vw(5) + 0.35));
   x.mug.rotation.z = 1.45 * spill; x.mug.position.x = 0.48 - 0.05 * spill; x.puddle.visible = spill > 0.3; x.puddle.scale.setScalar(Math.max(0.01, ease(ramp(t, vw(5) + 0.2, vw(9)))));
@@ -307,6 +320,13 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       draw(boss, BOSS, 21, { expr: idea ? "smug" : "pained", opts: { mode: "sit", facing: 0.15, hands: idea ? gesture("point_up", spring((t - vw(84)) / 0.3), t) : gesture("facepalm", 1, t) } });
       // close, with a slow roll into a dutch tilt as he hatches the plan
       return { st: frame(BOSS_DESK, "cu", { dir: [0.15, 1], push: ease(lt / 2.5), roll: 0.1 * ease(ramp(t, vw(84) - 0.3, vw(84) + 0.6)) }), mood: ["normal", "normal", 0] };
+    }
+    case "tumble": {   // "Nothing to do": a tumbleweed rolls across his empty desk; he watches it go by
+      const X = NOOK_X, k = ramp(lt, 0.1, dur - 0.1), wx = -0.9 + 1.8 * k;
+      sitAt(dan, X, -2.45);
+      x.weed.visible = true; x.weed.position.set(wx, 0.77 + 0.11 + 0.03 * Math.abs(Math.sin(k * 14)), -1.75); x.weed.rotation.z = -k * 14;
+      draw(dan, DAN, 4, { expr: "bored", opts: { mode: "sit", facing: 0, look: Math.max(-1, Math.min(1, wx / 0.7)), headTilt: -3 } });
+      return { st: { cam: [X + 0.05, 0.98, -0.25], look: [X, 0.92, -1.9], cInf: 9 }, mood: ["normal", "lonely", 0.4] };
     }
     case "window": case "nothing": {   // the window seat: Dan alone by the window; colleagues walk past behind the glass wall line
       const X = NOOK_X; sitAt(dan, X, -2.45);
