@@ -18,7 +18,7 @@ import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { applyMood, MoodName } from "../bridge/moods3d";
 import { lam, box, plaster, woodPlanks, canvasTex, closeRoom } from "../bridge/look3d";
 import { sign, doc } from "../bridge/inserts3d";
-import { ShotState, insert } from "../bridge/shots3d";
+import { ShotState, insert, frame, V3, HEAD_Y } from "../bridge/shots3d";
 import { Card3D } from "../bridge/card3d";
 import { CAST } from "../bridge/castlib";
 import { capWords, chunkWords, Word } from "../bridge/captions";
@@ -204,6 +204,9 @@ const sheetAt = (p: Pen, o: Outfit, seed: number, hx: number, hy: number) => {
 };
 
 const fwd = new THREE.Vector3(), tmp = new THREE.Vector3();
+// head points for the camera presets: seated at a desk (card raised 0.35 m, legs folded) and standing
+const SIT_Y = 1.25;
+const BOSS_DESK: V3 = [-1.3, SIT_Y, -1.45], DAN_DESK: V3 = [0.2, SIT_Y, -1.45];
 type Out = { st: ShotState; mood: [MoodName, MoodName, number] };
 const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3): Out => {
   const i = shotAt(t), s = SH[i][1], t0 = SH[i][0], lt = t - t0;
@@ -232,14 +235,15 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       sitAt(dan, 0.2); sitAt(maya, -1.3);
       draw(dan, DAN, 4, { expr: t > vw(5) ? "nervous" : "smug", opts: { mode: "sit", facing: 0.1, hands: t > vw(4) && t < vw(6) ? { R: { x: 62, y: 0.55, front: true } } : undefined } });
       draw(maya, MAYA, 33, { expr: t > vw(6) ? "stern" : "neutral", opts: { mode: "sit", facing: 0.35, look: t > vw(5) ? 0.8 : 0 } });
-      const p = ease(lt / 5);
-      return { st: { cam: [0.1, 1.35, 3.2 - 1.0 * p], look: [0.2, 1.05, -1.2], cInf: 5 }, mood: ["normal", "normal", 0] };
+      // open close and a little low (he is proud), slow push in; Dan on the left third so the mug sits in the frame
+      return { st: frame(DAN_DESK, "mcu", { dir: [0.3, 1], third: -1, push: ease(lt / 5) }), mood: ["normal", "normal", 0] };
     }
     case "lunch": {   // "fired by lunch": the boss in the doorway, pointing out
       sitAt(dan, 0.2); boss.place(1.85, -2.6, cam);
       draw(dan, DAN, 4, { expr: "nervous", opts: { mode: "sit", facing: 0.4, look: 0.8 } });
       draw(boss, BOSS, 21, { expr: "stern", opts: { hands: gesture("point", spring((t - vw(16)) / 0.3), t), facing: -0.5 } });
-      return { st: { cam: [1.1, 1.4, 2.4 - 0.3 * ease(lt / 2)], look: [1.2, 1.25, -2.0], cInf: 6 }, mood: ["normal", "normal", 0] };
+      // power shot: low angle up at the boss in the doorway
+      return { st: frame([1.85, HEAD_Y, -2.6], "low", { dir: [-0.35, 1], push: ease(lt / 2) }), mood: ["normal", "normal", 0] };
     }
     case "japan": {   // "But Dan works in Japan": TOKYO pops on the wall, Dan relaxes, the boss deflates
       x.pop(x.tokyo, ramp(t, vw(23) - 0.1, vw(23) + 0.4));
@@ -255,7 +259,8 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       draw(boss, BOSS, 21, { expr: reading ? (t > vw(42) ? "nervous" : "neutral") : "stern", opts: { mode: "sit", facing: reading ? -0.2 : 0.3, look: reading ? -0.6 : 0.6 } });
       draw(dan, DAN, 4, { expr: reading ? "smug" : "neutral", opts: { facing: -0.5, hands: reading ? { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } : undefined } });
       return reading ? { st: { cam: [-1.0, 1.95, 0.6 - 0.35 * ease(lt / 6)], look: [-1.25, 1.75, -2.9], cInf: 9 }, mood: ["normal", "normal", 0] }
-        : { st: { cam: [-0.7, 1.35, 2.4 - 0.4 * ease(lt / 2.5)], look: [-0.85, 1.1, -1.2], cInf: 6 }, mood: ["normal", "normal", 0] };
+        // the boss tries: close on him from screen-left, Dan out of frame
+        : { st: frame(BOSS_DESK, "cu", { dir: [-0.45, 1], third: 1, push: ease(lt / 2.5) }), mood: ["normal", "normal", 0] };
     }
     case "invalid": {   // INVALID stamps onto the wall
       x.pop(x.art16, 1); x.pop(x.invalid, ramp(t, vw(57) - 0.15, vw(57) + 0.25));
@@ -272,7 +277,8 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       draw(boss, BOSS, 21, { expr: t > vw(64) ? "stern" : "neutral", opts: { mode: "sit", facing: 0.4, hands: t > vw(64) ? { R: { x: 92, y: -0.05 } } : undefined } });
       dan.draw((p) => (out > 0 && out < 0.97 ? bodySide(p, DAN, { mode: "stroll", phase: (t * 1.2) % 1, expr: "pained", seed: 4, blink: blinkAt(f, 4, SWAPS) })
         : bodyFront(p, DAN, pose(4, t, f, { expr: "nervous", opts: { facing: 0.3 } }))), 1);
-      return { st: { cam: [0.2, 1.4, 3.0], look: [0.3, 1.2, -1.8], cInf: 4 }, mood: ["normal", "normal", 0] };
+      // high angle looking down on the room: Dan is small as he is sent out
+      return { st: { cam: [0.4, 2.55, 2.6 - 0.3 * ease(lt / 2.4)], look: [0.3, 0.95, -1.7], cInf: 4 }, mood: ["normal", "normal", 0] };
     }
     case "court1": case "court2": {   // the court: the gavel comes down for the worker
       const C = COURT_X, first = s === "court1";
@@ -291,13 +297,15 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       dan.draw((p) => (inK < 1 ? bodySide(p, DAN, { mode: "stroll", phase: (t * 1.2) % 1, expr: "grin", seed: 4, blink: 0 })
         : bodyFront(p, DAN, pose(4, t, f, { expr: "grin", opts: { hands: gesture("hands_up", spring((t - t0 - 1.4) / 0.3), t) } }))), 1);
       draw(boss, BOSS, 21, { expr: t > vw(78) ? "pained" : "shock", opts: { mode: "sit", facing: 0.3 } });
-      return { st: { cam: [0.0, 1.45, 3.1], look: [0.1, 1.3, -1.8], cInf: 4 }, mood: ["normal", "normal", 0] };
+      // triumph: low angle on the spot he walks into, BACK PAY above him; he enters from frame right
+      return { st: frame([0.1, HEAD_Y, -1.1], "low", { dir: [0.15, 1], push: ease((lt - 1.4) / 2) }), mood: ["normal", "normal", 0] };
     }
     case "quiet": {   // "So companies found a quieter way": facepalm, then the idea (finger up, smug)
       sitAt(boss, -1.3);
       const idea = t > vw(84);
       draw(boss, BOSS, 21, { expr: idea ? "smug" : "pained", opts: { mode: "sit", facing: 0.15, hands: idea ? gesture("point_up", spring((t - vw(84)) / 0.3), t) : gesture("facepalm", 1, t) } });
-      return { st: { cam: [-1.3, 1.25, 0.8 - 0.25 * ease(lt / 2.5)], look: [-1.3, 1.2, -1.45], cInf: 10 }, mood: ["normal", "normal", 0] };
+      // close, with a slow roll into a dutch tilt as he hatches the plan
+      return { st: frame(BOSS_DESK, "cu", { dir: [0.15, 1], push: ease(lt / 2.5), roll: 0.1 * ease(ramp(t, vw(84) - 0.3, vw(84) + 0.6)) }), mood: ["normal", "normal", 0] };
     }
     case "window": case "nothing": {   // the window seat: Dan alone by the window; colleagues walk past behind the glass wall line
       const X = NOOK_X; sitAt(dan, X, -2.45);
@@ -328,7 +336,8 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       for (const d of [x.letter, x.stampDoc]) d.position.set(-1.05, 0.776, -0.75);
       draw(dan, DAN, 4, { expr: handed ? "dazed" : "pained", opts: { facing: -0.5, hands: handed ? undefined : { L: { x: -66, y: 0.35 } } } }, handed ? undefined : (p) => sheetAt(p, DAN, 4, -66, 0.35));
       draw(boss, BOSS, 21, { expr: stamped ? "grin" : handed ? "smile" : "neutral", opts: { mode: "sit", facing: 0.3, hands: stamped && t < vw(151) ? { R: { x: 60, y: 0.55 + 0.2 * Math.max(0, Math.sin((t - vw(150)) * 16)), front: true } } : undefined } });
-      return { st: { cam: [-0.85, 1.4, 1.9 - 0.3 * ease(lt / 4)], look: [-0.95, 1.05, -1.0], cInf: 6 }, mood: ["normal", "normal", 0] };
+      // a touch high over the desk: both faces, the letter between them, slow push
+      return { st: { cam: [-0.9, 1.95, 1.7 - 0.3 * ease(lt / 4)], look: [-0.95, 1.0, -1.0], cInf: 6 }, mood: ["normal", "normal", 0] };
     }
     case "report": {   // the news report on the boss's desk (insert)
       const p = ease(lt / (SH[i + 1][0] - t0));
@@ -337,7 +346,8 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     case "denied": {   // "The company denied it": the boss, innocent shrug
       sitAt(boss, -1.3);
       draw(boss, BOSS, 21, { expr: "smug", opts: { mode: "sit", facing: 0.2, hands: gesture("shrug", spring((t - t0) / 0.3), t), look: 0.5 } });
-      return { st: { cam: [-1.3, 1.25, 0.7], look: [-1.3, 1.2, -1.45], cInf: 10 }, mood: ["normal", "normal", 0] };
+      // innocent shrug: close, from screen-right, him on the left third
+      return { st: frame(BOSS_DESK, "cu", { dir: [0.35, 1], third: -1, push: ease(lt / 2.4) }), mood: ["normal", "normal", 0] };
     }
   }
   return { st: { cam: [0, 1.5, 4], look: [0, 1.2, -2], cInf: 3 }, mood: ["normal", "normal", 0] };
