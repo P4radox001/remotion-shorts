@@ -656,12 +656,13 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
     const arc = [...hp.slice(startIdx), ...hp.slice(0, startIdx)].filter(([x, y]) => keep(x, y))
       .map(([x, y]) => [cx + (x - cx) * 1.03, hc + (y - hc) * 1.03] as P2);
     if (arc.length < 3) return;
-    if (o.hat === "hair") { // scalloped lower edge
+    if (o.hat === "hair") { // scalloped lower edge (ricks: one smooth soft curve)
       const [x0, y0] = arc[arc.length - 1], [x1, y1] = arc[0];
-      for (let i = 1; i < 6; i++) arc.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + (i % 2 ? 4 * u : 0)]);
+      for (let i = 1; i < 6; i++) arc.push([x0 + ((x1 - x0) * i) / 6, y0 + ((y1 - y0) * i) / 6 + (FS.rl ? 2.5 * u * Math.sin((Math.PI * i) / 6) : i % 2 ? 4 * u : 0)]);
     }
     const col = o.hat === "cap" ? o.cap! : o.hair!;
     p.shadedFill(arc, col, mul(col, SH_FELT), light, H.a, 0.35);
+    if (FS.rl && o.hat === "hair") hairTex(p, arc, col, light, u, cx + (side ? -1 : facing || 1) * 0.12 * H.a);
     p.poly(arc, null, ow);
     if (o.hat === "hair") {
       const s = side ? -1 : facing || 1;
@@ -754,6 +755,23 @@ const glow = (p: Pen, r: number, draw: () => void, al = 1) => {
   const g = p.g, k = Math.hypot(g.getTransform().a, g.getTransform().b) || 1;
   g.save(); g.globalAlpha *= al; g.filter = `blur(${(r * k).toFixed(2)}px)`; draw(); g.restore();
 };
+/** matte hair texture (ricks light): a faint sheen, thin strands a shade lighter than the hair flowing from the part
+ *  out to the hairline, and a darker band along the lower edge so the hair reads as a layer sitting on the head */
+const hairTex = (p: Pen, pts: P2[], c: string, light: number, u: number, px: number) => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const w = x1 - x0, h = y1 - y0, g = p.g, L = (light * 180) / Math.PI;
+  p.clip(pts, () => {
+    glow(p, h * 0.08, () => p.arc((x0 + x1) / 2, y0 + 0.62 * h, 0.34 * w, 0.46 * h, L - 50, L + 30, 0.18 * h, mix(c, "#ffffff", 0.3)), 0.35);   // faint sheen
+    const [, ga] = p.P(0, y1 - 0.38 * h), [, gb] = p.P(0, y1), eg = g.createLinearGradient(0, ga, 0, gb), d = shade(c, 0.55);
+    eg.addColorStop(0, d + "00"); eg.addColorStop(1, d + "b0"); g.fillStyle = eg; p.path(pts, true); g.fill();   // darker toward the hairline
+    const sc = mix(c, "#ffffff", 0.17);
+    for (const [t, end] of [[0.18, 0.3], [0.4, 0.12], [0.66, 0.24], [0.86, 0.38]]) {   // a few strands fanning from the part, uneven lengths
+      const x = x0 + t * w, side = Math.sign(x - px) || 1;
+      p.stroke(curve([px + (x - px) * 0.25, y0 + 0.08 * h], [px + (x - px) * 0.8 + side * 0.03 * w, y0 + 0.34 * h], [x, y1 - end * h], 10), 1.2 * u, sc);
+    }
+  });
+};
 /** hair on the head (replaces the classic hair cap) */
 const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, facing: number, side: boolean) => {
   const st = o.hairStyle!, col = o.hair ?? "#2a2230", dark = mul(col, SH_FELT), a = H.a, b = H.b, W = 2 * a, HH = 2 * b, u = W / 100, crown = hc - b, ow = 0.85 * 5 * u * Math.min(1, o.inkK ?? 1);
@@ -777,14 +795,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   };
   const fill = (pts: P2[], c = col, w = ow) => {
     if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35);
-    if (FS.rl) {   // thin light strands curving round the lit side of the hair mass
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const bx = (x0 + x1) / 2, by = (y0 + y1) / 2 + 0.15 * (y1 - y0), L = (light * 180) / Math.PI, sc = mix(c, "#ffffff", 0.7);
-      p.clip(pts, () => {   // broad soft gloss band under the strands (the glossy 2D hair shine)
-        glow(p, (y1 - y0) * 0.05, () => p.arc(bx, by, 0.32 * (x1 - x0), 0.44 * (y1 - y0), L - 55, L + 35, 0.2 * (y1 - y0), mix(c, "#ffffff", 0.5)), 0.8);
-        p.arc(bx, by, 0.36 * (x1 - x0), 0.5 * (y1 - y0), L - 30, L + 12, 1.5 * u, sc); p.arc(bx, by, 0.26 * (x1 - x0), 0.36 * (y1 - y0), L - 18, L + 6, 1.1 * u, sc); });
-    }
+    if (FS.rl) hairTex(p, pts, c, light, u, cx + s * 0.12 * a);
     p.poly(pts, null, w);
   };
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
