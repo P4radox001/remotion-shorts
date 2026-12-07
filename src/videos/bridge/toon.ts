@@ -222,6 +222,33 @@ export class Pen {
     g.beginPath(); trace(out); trace(inn.reverse());
     g.fillStyle = col; g.fill("evenodd");
   }
+  /** thin light line just inside the ink ring (measured on the reference: near-white on heads, cloth + ~50 % white on
+   *  torsos, ~1.5-2 % of head width). Strongest on the side away from the light, `base` alpha elsewhere.
+   *  Contour must be clockwise on screen (blobPts); ow / thick as passed to inkRing so the line hugs its inner edge. */
+  rimLine(pts: P2[], col: string, w: number, ow: number, thick: number, light: number, base = 0.35) {
+    const n = pts.length, g = this.g, inn: P2[] = [], al: number[] = [];
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts) { cx += x / n; cy += y / n; }
+    pts.forEach((q, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+      let nx = b[1] - a[1], ny = a[0] - b[0];
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      const th = Math.atan2(q[1] - cy, q[0] - cx), d = 0.5 * ow * (1 + 0.45 * Math.cos(th - thick)) + 0.5 * w;
+      inn.push([q[0] - nx * d, q[1] - ny * d]); al.push(base + (1 - base) * Math.max(0, Math.cos(th - light - Math.PI)));
+    });
+    this.clip(pts, () => {
+      // alpha in 10 % steps, each run of equal alpha stroked as one path (no seams between segments)
+      g.lineCap = "butt"; g.lineJoin = "round"; g.strokeStyle = col; g.lineWidth = w;
+      const q = al.map((a) => Math.round(a * 10) / 10);
+      let i0 = q.findIndex((a, i) => a !== q[(i + n - 1) % n]); if (i0 < 0) i0 = 0;
+      for (let k = 0; k < n;) {
+        const a = q[(i0 + k) % n], run: P2[] = [inn[(i0 + k) % n]];
+        while (k < n && q[(i0 + k) % n] === a) { k++; run.push(inn[(i0 + k) % n]); }
+        g.globalAlpha = a; this.path(run, false); g.stroke();
+      }
+      g.globalAlpha = 1; g.lineCap = "round";
+    });
+  }
   /** flat strap with a thin ink rim (cross belts, sash, rifle, handles) */
   band(pts: P2[], fill: string, w: number, rim: number, cap: CanvasLineCap = "butt") {
     const g = this.g; g.lineCap = cap; g.lineJoin = "round";
@@ -326,7 +353,7 @@ const FS = { line: 1, dots: false, waltz: false, ricks: false };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
   const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, g0 = Pen.gloss;
-  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks"; if (o.matte) Pen.gloss = 0;
+  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks"; if (o.matte || FS.ricks) Pen.gloss = 0;   // ricks: no round shine, rim lines instead
   try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; Pen.gloss = g0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
@@ -620,7 +647,16 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
     for (let i = 1; i < n; i++) { const t = i / n; out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + (side ? Math.min(dy(t), 4 * u) : dy(t))]); }
     return out;
   };
-  const fill = (pts: P2[], c = col, w = ow) => { if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35); p.poly(pts, null, w); };
+  const fill = (pts: P2[], c = col, w = ow) => {
+    if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35);
+    if (FS.ricks) {   // thin light strands curving round the lit side of the hair mass
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const bx = (x0 + x1) / 2, by = (y0 + y1) / 2 + 0.15 * (y1 - y0), L = (light * 180) / Math.PI, sc = mix(c, "#ffffff", 0.7);
+      p.clip(pts, () => { p.arc(bx, by, 0.36 * (x1 - x0), 0.5 * (y1 - y0), L - 30, L + 12, 1.5 * u, sc); p.arc(bx, by, 0.26 * (x1 - x0), 0.36 * (y1 - y0), L - 18, L + 6, 1.1 * u, sc); });
+    }
+    p.poly(pts, null, w);
+  };
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
   switch (st) {
     case "buzz": fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.3), ow * 0.6); break;
@@ -1068,6 +1104,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.warp = null;
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
+    if (FS.ricks) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
     p.inkRing(tp, ow, thick);
     if (o.skirt && mode !== "sit" && mode !== "fall") {   // sarong: waist to mid-shin over the legs, the top stays visible
       const y0 = torsoBot - 0.28 * HH, y1 = sole - 0.32 * HH, w0 = 0.98 * T.a, w1 = 0.8 * T.a;
@@ -1111,6 +1148,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const hp = blobPts(300, hc, H);
     p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, 300, hc, H, hf, false));
+    if (FS.ricks) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, 300, hc, light, seed, hf, false, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
@@ -1231,6 +1269,7 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
     if (o.top) topSideIn(p, o, tcx, chin, torsoBot, T.a, HH, u);
     else if (!o.dress) for (let i = 0; i < 3; i++) { const y = chin + 0.16 * HH + i * 0.24 * HH; p.dot(tcx + 0.8 * T.a, y, 3 * u, INK); p.dot(tcx + 0.8 * T.a, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7)); }
   });
+  if (FS.ricks) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
   p.inkRing(tp, ow, thick);
   if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, 1, true);
   if (o.scarf) scarfSide(p, o.scarf, tcx, chin, T.a, HH, u, mode === "march" ? phase : 0);
@@ -1246,6 +1285,7 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
     const hp = blobPts(hx, hc, H);
     p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, hx, hc, H, 1, true));
+    if (FS.ricks) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, hx, hc, light, seed, 1, true, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
