@@ -868,7 +868,7 @@ const hoodBack = (p: Pen, o: Outfit, tcx: number, chin: number, Ta: number, HH: 
 };
 /** back of the head: hair down to the nape (curved edge), gloss band, a few strands; bald heads stay bare */
 const hairBack = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, light: number, u: number) => {
-  const st = o.hairStyle, col = o.hair ?? "#2a2230";
+  const st = o.hairStyle, col = shade(o.hair ?? "#2a2230", 0.88);   // a touch darker than the front: the whole head is hair, it must not read as skin
   if (!o.hairStyle || st === "bald" || (o.hat && o.hat !== "hair")) return;
   const a = H.a, b = H.b, nape = hc + (st === "buzz" ? 0.62 : 0.8) * b, L = (light * 180) / Math.PI;
   // nape low (only a sliver of neck shows: a high edge read as a grin), nearly flat with a soft point at the centre
@@ -881,10 +881,10 @@ const hairBack = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, 
     p.arc(cx, hc, 0.72 * a, 0.8 * b, L - 30, L + 10, 1.5 * u, sc); p.arc(cx, hc, 0.5 * a, 0.6 * b, L - 18, L + 4, 1.1 * u, sc);
     if (st !== "buzz") p.stroke(curve([cx, hc - b], [cx - 0.08 * a, hc - 0.55 * b], [cx + 0.05 * a, hc - 0.2 * b], 6), 1.2 * u, mul(col, SH_FELT));   // crown whorl
     // strands fanning from the whorl down to the nape: without them light hair under a warm key reads as a bald head
-    const dk = shade(col, 0.76);
+    const dk = shade(col, 0.6);
     [-0.7, -0.35, 0.05, 0.42, 0.75].forEach((k, i) => {   // staggered starts so they don't meet in one point (onion look)
       const ex = cx + k * 0.95 * a, ey = nape - 0.16 * b + 0.1 * b * (1 - Math.abs(k)), sy = hc - (0.2 + 0.18 * (i % 2)) * b;
-      p.stroke(curve([cx + k * 0.3 * a, sy], [cx + k * 0.85 * a, hc + 0.15 * b], [ex, ey], 8), 1 * u, dk);
+      p.stroke(curve([cx + k * 0.3 * a, sy], [cx + k * 0.85 * a, hc + 0.15 * b], [ex, ey], 8), 1.5 * u, dk);
     });
     p.stroke(edgeN, 2.2 * u, shade(col, 0.6));   // nape edge
   });
