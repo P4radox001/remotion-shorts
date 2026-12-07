@@ -28,7 +28,8 @@ export const HEAD_Y = 1.49, HEAD_W = 0.51;
 export type FrameKind = "wide" | "mcu" | "cu" | "ecu" | "edge" | "low" | "high";
 //                 head width as a share of frame width, camera height offset (m), look offset (frame heights), focus
 const FRAMES: Record<FrameKind, [number, number, number, number]> = {
-  wide: [0.12, 0.35, -0.08, 3], mcu: [0.32, 0.04, -0.16, 6], cu: [0.52, 0, -0.1, 9], ecu: [0.82, -0.03, -0.03, 12],
+  wide: [0.15, 0.6, -0.02, 3],   // a touch high, looking down a little: less empty floor, more room
+  mcu: [0.32, 0.04, -0.16, 6], cu: [0.52, 0, -0.1, 9], ecu: [0.82, -0.03, -0.03, 12],
   edge: [0.95, -0.02, -0.06, 10], low: [0.45, -0.7, -0.06, 8], high: [0.3, 1.1, -0.05, 5],
 };
 /** frame a character by its head point. dir: ground direction from the subject toward the camera; third: put the head

@@ -16,7 +16,7 @@ import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
 import { SU } from "../bridge/cast";
-import { plaster, woodPlanks, lam, box, plant, closeRoom, canvasTex, BOOKS } from "../bridge/look3d";
+import { plaster, woodPlanks, lam, box, plant, closeRoom, canvasTex, BOOKS, rnd } from "../bridge/look3d";
 import { applyMood, MoodName } from "../bridge/moods3d";
 import { calendar, phone, messagesScreen, sign, ghostify } from "../bridge/inserts3d";
 import { ShotState, topDown, insert } from "../bridge/shots3d";
@@ -67,6 +67,21 @@ const carpet = () => canvasTex(512, 512, (g) => {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? "#2d4fbf" : "#2a4ab6"; g.fillRect(i * 128, j * 128, 128, 128); }
   g.fillStyle = "rgba(10,20,60,0.35)"; for (let k = 0; k <= 4; k++) { g.fillRect(k * 128 - 1, 0, 2, 512); g.fillRect(0, k * 128 - 1, 512, 2); }
 }, [8, 7]);
+/** painted block wall: warm apricot, 0.4 x 0.2 m blocks in stagger, thin darker joints and a slight tone change per block */
+const blockWall = () => canvasTex(512, 512, (g) => {
+  const bw = 128, bh = 64;
+  for (let r = 0; r < 8; r++) for (let c = -1; c < 5; c++) {
+    const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh, k = rnd(r * 13 + c * 7 + 40);
+    g.fillStyle = k > 0.66 ? "#f8d9b6" : k > 0.33 ? "#f5d3ae" : "#f7d6b2"; g.fillRect(x, y, bw, bh);
+    g.fillStyle = "rgba(160,96,60,0.45)"; g.fillRect(x, y, bw, 3); g.fillRect(x, y, 3, bh);   // joints
+    g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(x + 3, y + 3, bw - 6, 3);               // lit top bevel
+  }
+}, [16 / 1.6, 9 / 1.6]);
+/** light cookie for the low sun through a window out of frame: four panes split by a cross bar */
+const windowCookie = () => canvasTex(256, 256, (g) => {
+  g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#fff"; for (const [x, y] of [[48, 40], [132, 40], [48, 132], [132, 132]]) g.fillRect(x, y, 76, 84);
+});
 /** suspended ceiling: off-white 0.6 m tiles with thin grey grid lines */
 const ceilTiles = () => canvasTex(256, 256, (g) => {
   g.fillStyle = "#eceef2"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#a9b0bc"; g.fillRect(0, 0, 256, 4); g.fillRect(0, 0, 4, 256);
@@ -155,12 +170,14 @@ class Office {
   ana = new Card3D(); ben = new Card3D(); kit = new Card3D(); cleaner = new Card3D();
   leaves: { m: THREE.MeshLambertMaterial; c: THREE.Color }[] = [];
   bright: boolean;
+  /** bright office only: warm low sun through a window off screen-left, cast as a four-pane patch with shadows */
+  sun = new THREE.SpotLight("#ffc25a", 120, 18, 0.2, 0.05, 1.4);
   /** bright: clean modern office (flat pale walls, blue carpet tiles, ceiling grid with light panels, dressed desks and
    *  back wall). Off = the original Plant/Sticky look, unchanged. */
   constructor(opts: { bright?: boolean } = {}) {
     const B = (this.bright = !!opts.bright);
     // bright walls: a neutral emissive lift so the violet shade fill does not turn white paint lavender
-    const S = this.set, wallM = B ? lam({ color: "#eef0f1", emissive: new THREE.Color("#5a5854") }) : lam({ map: plaster("#86a6b8") }), trimM = lam({ color: B ? "#f2f2ee" : "#e6d6b4" }), woodM = lam({ color: B ? "#8b97a6" : "#34506a" });
+    const S = this.set, wallM = B ? lam({ map: blockWall(), emissive: new THREE.Color("#3a2c22") }) : lam({ map: plaster("#86a6b8") }), trimM = lam({ color: B ? "#f2f2ee" : "#e6d6b4" }), woodM = lam({ color: B ? "#8b97a6" : "#34506a" });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), lam({ map: B ? carpet() : woodPlanks("#8a6040", 8, [4, 4]) }));
     floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; S.add(floor);
     const z0 = WALL_Z - 0.2, dl = DOOR_X - DOOR_W / 2, dr = DOOR_X + DOOR_W / 2, wz = WALL_Z + 0.05;
@@ -192,7 +209,11 @@ class Office {
     this.hall.position.set(DOOR_X, 2.0, -4.6);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.4, 3.2) })); bulb.position.copy(this.spot.position);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), new THREE.MeshBasicMaterial({ color: "#140d0a" })); cord.position.set(-0.6, 3.8, -0.9);
-    if (B) dressOffice(S, wz); else S.add(bulb, cord);   // bright: the light comes from the ceiling panels
+    if (B) {   // bright: the light comes from the ceiling panels, plus a low warm sun through a window off screen-left
+      dressOffice(S, wz);
+      const sun = this.sun; sun.position.set(-7.5, 4.6, 2.2); sun.target.position.set(-0.4, 1.1, -3); sun.map = windowCookie();
+      sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; this.root.add(sun, sun.target);
+    } else S.add(bulb, cord);
     for (const c of [this.ana, this.ben, this.kit, this.cleaner]) this.cast.add(c.group);
     this.root.add(this.set, this.plantG, this.cast, this.hemi, this.spot, this.spot.target, this.hall);
   }
