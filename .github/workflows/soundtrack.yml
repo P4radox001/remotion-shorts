@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "scripts/soundtrack-StickyStory.py"
+      - "scripts/soundtrack-JapanStory.py"
       - ".github/workflows/soundtrack.yml"
 jobs:
   build:
@@ -15,8 +16,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy scipy
-      - run: python scripts/soundtrack-StickyStory.py
+      - run: python scripts/soundtrack-JapanStory.py
       - uses: actions/upload-artifact@v4
         with:
           name: soundtrack
-          path: public/sticky/mix.wav
+          path: public/japan/mix.wav
