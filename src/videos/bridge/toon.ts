@@ -43,7 +43,7 @@ export type Outfit = {
   /** leg width in u (default 5.8) */
   legW?: number;
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
-  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean;
+  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks";
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -349,12 +349,16 @@ const eyeKind = (k: EyeK, lid: number): EyeK =>
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
 /** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
-const FS = { line: 1, dots: false, waltz: false, ricks: false };
+/** rl = Ricks-style light and detail layer (rim lines, clothes wrapping the torso, side seam, hair strands, nub feet,
+ *  no round gloss). On with faceStyle "ricks" or on its own with lightStyle "ricks" (keeps our own face). */
+const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false };
+const luma = (c: string) => { const n = parseInt(c.slice(1), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, g0 = Pen.gloss;
-  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks"; if (o.matte || FS.ricks) Pen.gloss = 0;   // ricks: no round shine, rim lines instead
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; Pen.gloss = g0; }
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, g0 = Pen.gloss;
+  FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks";
+  FS.rl = FS.ricks || o.lightStyle === "ricks"; if (o.matte || FS.rl) Pen.gloss = 0;   // ricks light: no round shine, rim lines instead
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; Pen.gloss = g0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
@@ -649,7 +653,7 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   };
   const fill = (pts: P2[], c = col, w = ow) => {
     if (pts.length < 3) return; p.shadedFill(pts, c, mul(c, SH_FELT), light, a, 0.35);
-    if (FS.ricks) {   // thin light strands curving round the lit side of the hair mass
+    if (FS.rl) {   // thin light strands curving round the lit side of the hair mass
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const bx = (x0 + x1) / 2, by = (y0 + y1) / 2 + 0.15 * (y1 - y0), L = (light * 180) / Math.PI, sc = mix(c, "#ffffff", 0.7);
@@ -999,7 +1003,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const L = mode === "march" ? lift * 1.25 : mode === "stroll" ? lift * 0.55 : 0;
     // ricks: legs follow the turned torso and stand closer, a soft bow; feet are tiny dark nubs (leg colour) that
     // point the way the body faces (outward only when square to camera)
-    const rk = FS.ricks, fs = Math.sign(facing), td = rk && fs ? Math.max(0.35, turnDepth) : 0, shx = rk ? (3 + 6 * turnDepth) * u * facing : 0;
+    const rk = FS.rl, fs =Math.sign(facing), td = rk && fs ? Math.max(0.35, turnDepth) : 0, shx = rk ? (3 + 6 * turnDepth) * u * facing : 0;
     for (const [side, ph] of [[-1, 0], [1, 0.5]] as const) {
       const up = Math.max(0, Math.sin(two * (phase + ph))) * L;
       const hx = 300 + shx + side * (rk ? 12 : 15) * u, fx = 300 + shx + side * (rk ? 19 - 7 * td : 22) * u, fy = sole - 4 * u - up;
@@ -1081,7 +1085,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   } else {
     p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light);
     // ricks: clothes wrap round the body (turning slides the front details toward the facing side)
-    const wrap = FS.ricks ? wrapWarp(tcx, 1.08 * T.a, (facing || 0) * (0.22 + 0.6 * turnDepth), 0.05 * T.a) : null;
+    const wrap = FS.rl ? wrapWarp(tcx, 1.08 * T.a, (facing || 0) * (0.22 + 0.6 * turnDepth), 0.05 * T.a) : null;
     p.clip(tp, () => {
       p.warp = wrap;
       if (wrap && facing) {   // side seam + a soft shade band on the far side, showing the body's side
@@ -1104,7 +1108,7 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.warp = null;
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
-    if (FS.ricks) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
+    if (FS.rl) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
     p.inkRing(tp, ow, thick);
     if (o.skirt && mode !== "sit" && mode !== "fall") {   // sarong: waist to mid-shin over the legs, the top stays visible
       const y0 = torsoBot - 0.28 * HH, y1 = sole - 0.32 * HH, w0 = 0.98 * T.a, w1 = 0.8 * T.a;
@@ -1146,9 +1150,9 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
   squashHead(p, squash, cpx, cpy, () => {
     hatBehind(p, o, H, 300, hc, light, thick, ow, false);
     const hp = blobPts(300, hc, H);
-    p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
+    p.shadedFill(hp, skin, mul(skin, FS.rl && luma(skin) > 0.82 ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, 300, hc, H, hf, false));
-    if (FS.ricks) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
+    if (FS.rl) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, 300, hc, light, seed, hf, false, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
@@ -1269,7 +1273,7 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
     if (o.top) topSideIn(p, o, tcx, chin, torsoBot, T.a, HH, u);
     else if (!o.dress) for (let i = 0; i < 3; i++) { const y = chin + 0.16 * HH + i * 0.24 * HH; p.dot(tcx + 0.8 * T.a, y, 3 * u, INK); p.dot(tcx + 0.8 * T.a, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7)); }
   });
-  if (FS.ricks) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
+  if (FS.rl) p.rimLine(tp, mix(o.jacket, "#ffffff", 0.5), 1.8 * u, ow, thick, light);
   p.inkRing(tp, ow, thick);
   if (o.top) topOver(p, o, tcx, chin, T.a, HH, u, 1, true);
   if (o.scarf) scarfSide(p, o.scarf, tcx, chin, T.a, HH, u, mode === "march" ? phase : 0);
@@ -1283,9 +1287,9 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
   squashHead(p, squash, scx, scy, () => {
     hatBehind(p, o, H, hx, hc, light, thick, ow, true);
     const hp = blobPts(hx, hc, H);
-    p.shadedFill(hp, skin, mul(skin, FS.ricks ? SH_WHITE : SH_SKIN), light, H.a);
+    p.shadedFill(hp, skin, mul(skin, FS.rl && luma(skin) > 0.82 ? SH_WHITE : SH_SKIN), light, H.a);
     if (o.beard || o.freckles || o.cheeks) p.clip(hp, () => faceSkin(p, o, hx, hc, H, 1, true));
-    if (FS.ricks) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
+    if (FS.rl) p.rimLine(hp, mix(skin, "#ffffff", 0.85), 1.8 * u, ow, thick, light);
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, hx, hc, light, seed, 1, true, hatLag);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";

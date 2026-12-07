@@ -23,7 +23,11 @@ export const ricksLook = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({
   body: { torso: 1.0, legs: 1.6, tw: 0.7, egg: 0.14 }, ...over,
 });
 
-export const person =(seed: number, over: Partial<Outfit> = {}): Outfit => {
+/** Ricks-style light and detail only, on our own character (face and body stay ours): rim lines, clothes that wrap
+ *  round the body when turning, hair strands, nub feet, no round gloss, thinner outline */
+export const ricksLight = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({ ...o, lightStyle: "ricks", inkK: 0.8, ...over });
+
+export const person = (seed: number, over: Partial<Outfit> = {}): Outfit => {
   const kid = rr(seed, 1) < 0.12, stout = !kid && rr(seed, 2) < 0.2;
   const hairStyle: HairStyle = over.hairStyle ?? pick(HAIR_STYLES, seed, 3);
   const old = !kid && rr(seed, 4) < 0.18;
