@@ -907,7 +907,11 @@ const topOver = (p: Pen, o: Outfit, tcx: number, chin: number, Ta: number, HH: n
   const j = o.jacket;
   if (o.top === "hoodie") {
     if (side) p.ell(tcx - 0.62 * Ta, chin + 0.04 * HH, 0.42 * Ta, 0.15 * HH, shade(j, 0.85), 2 * u);
-    else p.ell(tcx + 2 * u * facing, chin + 0.03 * HH, 0.66 * Ta, 0.12 * HH, shade(j, 0.85), 2 * u);
+    else {   // hood bunched round the neck: stays centred under the head (not slid by the clothes wrap), reads as a collar
+      const w = p.warp; p.warp = null;
+      p.ell(tcx + 1 * u * facing, chin + 0.03 * HH, 0.62 * Ta, 0.11 * HH, shade(j, 0.85), 2 * u);
+      p.warp = w;
+    }
   }
   if (o.top === "doctor") {
     const sx = side ? tcx + 0.2 * Ta : tcx + 2 * u * facing;
