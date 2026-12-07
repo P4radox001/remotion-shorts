@@ -32,6 +32,8 @@ const POSES: Beat[] = [
   { name: "Facepalm", expr: "pained", hands: { R: { x: 4, y: -0.45, front: true } } },
   { name: "Shrug", expr: "nervous", hands: { L: { x: -58, y: 0.25 }, R: { x: 58, y: 0.25 } } },
   { name: "Walk", expr: "whistle", o: { mode: "stroll", facing: 0.4 } },
+  { name: "Back", expr: "neutral", o: { back: true } },
+  { name: "Walk away", expr: "neutral", o: { mode: "stroll", back: true } },
   { name: "Sit", expr: "smile", o: { mode: "sit" } },
   { name: "Shock", expr: "shock", o: { mode: "fall" } },
   { name: "Dizzy", expr: "dazed", o: { tilt: -8, headTilt: -10 } },
