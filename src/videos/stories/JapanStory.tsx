@@ -322,9 +322,9 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       return { st: frame(BOSS_DESK, "cu", { dir: [0.15, 1], push: ease(lt / 2.5), roll: 0.1 * ease(ramp(t, vw(84) - 0.3, vw(84) + 0.6)) }), mood: ["normal", "normal", 0] };
     }
     case "tumble": {   // "Nothing to do": a tumbleweed rolls across his empty desk; he watches it go by
-      const X = NOOK_X, k = ramp(lt, 0.1, dur - 0.1), wx = -0.9 + 1.8 * k;
+      const X = NOOK_X, k = ramp(lt, 0.1, dur - 0.1), wx = -0.55 + 1.1 * k;   // stays inside the frame (half width ~0.34 m at the desk)
       sitAt(dan, X, -2.45);
-      x.weed.visible = true; x.weed.position.set(wx, 0.77 + 0.11 + 0.03 * Math.abs(Math.sin(k * 14)), -1.75); x.weed.rotation.z = -k * 14;
+      x.weed.visible = true; x.weed.position.set(wx, 0.77 + 0.11 + 0.03 * Math.abs(Math.sin(k * 14)), -1.75); x.weed.rotation.z = -k * 9;
       draw(dan, DAN, 4, { expr: "bored", opts: { mode: "sit", facing: 0, look: Math.max(-1, Math.min(1, wx / 0.7)), headTilt: -3 } });
       return { st: { cam: [X + 0.05, 0.98, -0.25], look: [X, 0.92, -1.9], cInf: 9 }, mood: ["normal", "lonely", 0.4] };
     }

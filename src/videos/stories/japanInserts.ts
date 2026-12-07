@@ -56,13 +56,14 @@ export class Inserts {
 
     // 2. clock: a big wall clock whose hands race to twelve ("fired by lunch")
     { const p = part("clock", 2.2);
-      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 48), lam({ map: tex(512, 512, (c) => {
+      const back = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 48), lam({ color: "#fbfaf4" })); back.rotation.x = Math.PI / 2; back.position.set(0, 1.55, -1.45); p.add(back);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.34, 48), lam({ map: tex(512, 512, (c) => {
         c.fillStyle = "#fbfaf4"; c.fillRect(0, 0, 512, 512); c.fillStyle = INK; c.textAlign = "center"; c.textBaseline = "middle"; c.font = F(64);
         for (let h = 1; h <= 12; h++) { const a = (h / 12) * Math.PI * 2; c.fillText(String(h), 256 + 190 * Math.sin(a), 256 - 190 * Math.cos(a)); }
         for (let m = 0; m < 60; m++) { const a = (m / 60) * Math.PI * 2, r0 = m % 5 ? 232 : 222; c.fillRect(256 + r0 * Math.sin(a) - 2, 256 - r0 * Math.cos(a) - 2, 4, 4); }
         c.fillStyle = "#d8453a"; c.font = F(30); c.fillText("LUNCH", 256, 330);
       }) }));
-      face.rotation.x = Math.PI / 2; face.position.set(0, 1.55, -1.45); p.add(face);
+      face.position.set(0, 1.55, -1.424); p.add(face);   // a flat face disc: 12 at the top
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 12, 48), lam({ color: "#d8453a" })); rim.position.set(0, 1.55, -1.42); p.add(rim);
       const hand = (len: number, w: number) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.012), lam({ color: INK })); b.position.y = len / 2 - 0.03; g.add(b); g.position.set(0, 1.55, -1.405); p.add(g); return g; };
       this.hourH = hand(0.19, 0.03); this.minH = hand(0.28, 0.018); }
@@ -169,7 +170,7 @@ export class Inserts {
       case "clock": {   // hands spin to 12, then the minute hand clunks onto it
         const k = ease(ramp(lt, 0.1, dur - 0.5)), mins = 10 + 50 * k + wobble(lt, dur - 0.4, 0.8, 5);
         this.minH.rotation.z = -(mins / 60) * Math.PI * 2; this.hourH.rotation.z = -((11 + mins / 60) / 12) * Math.PI * 2;
-        return insert([X + 2.2, 1.55, -1.4], 1.15, [0.15, -0.05, 1], ease(lt / dur), 9, 0.03);
+        return insert([X + 2.2, 1.55, -1.4], 1.7, [0.15, -0.05, 1], ease(lt / dur), 9, 0.03);
       }
       case "stamp": {   // three tries; each time it springs back up; a faint half-mark is all it leaves
         const tries = [0.35, 1.05, 1.65]; let y = 0.32, sq = 1;
@@ -190,11 +191,11 @@ export class Inserts {
         return insert([X + 9.4, 0.76, 0], 0.75 - 0.1 * ease(lt / dur), [0.0, 1, 0.3], 0, 10, 0.02);
       case "intray": {
         const a = lt * 5.5; this.fly.position.set(0.16 * Math.sin(a), 0.92 + 0.04 * Math.sin(a * 2.3), 0.1 * Math.sin(a * 2));
-        return insert([X + 11, 0.8, 0], 0.7, [0.1, 0.55, 1], ease(lt / dur), 9, 0.02);
+        return insert([X + 11, 0.8, 0], 1.0, [0.12, 0.9, 0.7], ease(lt / dur), 9, 0.02);
       }
       case "days": {   // faster and faster
         const n = lt * (3 + 6 * lt); this.cal.set(1 + Math.floor(n), n - Math.floor(n));
-        return insert([X + 9.0, 1.75, -1.44], 1.0, [0, 0, 1], ease(lt / dur), 9, 0);
+        return insert([X + 9.0, 1.72, -1.44], 1.35, [0, 0, 1], ease(lt / dur), 9, 0);
       }
       case "rooms": {   // top-down: starts over one room, rises to show the whole floor of them
         const h = 2.2 + 9 * ease(lt / dur);
