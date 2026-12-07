@@ -119,12 +119,13 @@ const backOffice = (S: THREE.Group, wallM: THREE.Material, trimM: THREE.Material
   // room shell
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: carpet(), color: "#dfe6ff" })); fl.rotation.x = -Math.PI / 2; fl.position.set((GX - 8) / 2, 0.002, (z0 + BZ) / 2); fl.receiveShadow = true; S.add(fl);
   const cl = new THREE.Mesh(new THREE.PlaneGeometry(-8 - GX, z0 - BZ), lam({ map: ceilTiles(), color: "#ffffff", emissive: new THREE.Color("#55534f") })); cl.rotation.x = Math.PI / 2; cl.position.set((GX - 8) / 2, 3.3, (z0 + BZ) / 2); S.add(cl);
-  box(S, wallM, -8, GX, 0, 3.3, BZ - 0.1, BZ); box(S, wallM, GX, GX + 0.1, 0, 3.3, BZ, z0);
+  box(S, M("#6fa8dc"), -8, GX, 0, 3.3, BZ - 0.1, BZ); box(S, wallM, GX, GX + 0.1, 0, 3.3, BZ, z0);   // sky-blue accent far wall: the glass never reads as blank
+  for (let x = -7.4; x < GX - 0.6; x += 1.5) box(S, M("#f2c230"), x, x + 0.9, 1.6, 2.2, BZ, BZ + 0.03);   // yellow pin boards on it
   for (let x = -6.6; x <= -2.6; x += 1.6) for (const z of [-4.4, -6.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.2), glow); p.position.set(x, 3.29, z); S.add(p); }
   // two rows of desks, each with a monitor beside the seat and a chair
   const desk = M("#b8a27a"), mon = M("#2a2e36"), scr = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.8, 1.15) }), chair = M("#3d5f9a");
   const seats: [number, number][] = [];
-  for (const z of [-4.3, -6.5]) for (const x of [-6.9, -5.3, -3.7, -2.6]) {
+  for (const z of [-4.0, -6.2]) for (const x of [-6.9, -5.3, -3.7, -2.6]) {
     if (x > -2.7 && z > -5) continue;   // keep the near corner clear behind the plant
     box(S, desk, x - 0.6, x + 0.6, 0.72, 0.77, z, z + 0.65); box(S, desk, x - 0.58, x + 0.58, 0.1, 0.72, z + 0.62, z + 0.65);
     box(S, mon, x + 0.12, x + 0.5, 0.82, 1.1, z + 0.2, z + 0.24); box(S, mon, x + 0.29, x + 0.33, 0.77, 0.82, z + 0.22, z + 0.26);
@@ -139,6 +140,12 @@ const backOffice = (S: THREE.Group, wallM: THREE.Material, trimM: THREE.Material
     c.draw((p) => bodyFront(p, person(who[i]), { mode: "sit", expr: (["neutral", "smile", "bored", "neutral", "smug"] as Expr[])[i], seed: who[i], blink: 0, facing: i % 2 ? 0.3 : -0.3, look: i % 2 ? 0.5 : -0.5 }), 1);
     S.add(c.group);
   });
+  // two standing near the glass (heads clear the sill), chatting
+  for (const [x, z, id, fc, ex] of [[-3.2, -3.75, 8, 0.4, "grin"], [-2.7, -3.85, 13, -0.4, "smile"]] as [number, number, number, number, Expr][]) {
+    const c = new Card3D(0.7); c.lit(0.75, 0.25); c.place(x, z, eye);
+    c.draw((p) => bodyFront(p, person(id), { mode: "stand", expr: ex, seed: id, blink: 0, facing: fc, look: Math.sign(fc) }), 1);
+    S.add(c.group);
+  }
 };
 class Office {
   root = new THREE.Group(); set = new THREE.Group(); chairs = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();

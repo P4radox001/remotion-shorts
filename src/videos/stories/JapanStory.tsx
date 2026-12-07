@@ -371,7 +371,8 @@ const Inner: React.FC = () => {
   const { o, x } = W3;
   const first = animate(o, x, t, f, cam.position); cam.position.set(...first.st.cam);
   const { st, mood } = animate(o, x, t, f, cam.position);
-  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 100 }, ...mood);
+  const toOffice = (m: MoodName): MoodName => (m === "normal" ? "office" : m);   // the bright office set wants neutral shadows
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 100 }, toOffice(mood[0]), toOffice(mood[1]), mood[2]);
   o.hemi.intensity *= 0.65;
   const far = SH[shotAt(t)][1] === "tower" ? 300 : 80; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); }   // the street needs a far sky
   cam.position.set(...st.cam); cam.lookAt(...st.look); cam.rotateZ(st.roll ?? 0); cam.getWorldDirection(fwd);

@@ -16,6 +16,7 @@ import { ShotState, V3, frame, ots, two, HEAD_Y } from "../bridge/shots3d";
 import { Card3D } from "../bridge/card3d";
 import { CAST } from "../bridge/castlib";
 import { Office } from "./PlantStory";
+import { applyMood } from "../bridge/moods3d";
 
 const W = 1080, H = 1920;
 const DAN = CAST.dan.o, MAYA = CAST.maya.o;
@@ -33,7 +34,7 @@ const SHOTS: Shot[] = [
   { name: "over the shoulder", st: ots(maya, dan, -1), dan: "nervous", mayaBack: true },
   { name: "two-shot", st: two(maya, dan), dan: "grin", maya: "laugh" },
   { name: "cu dutch", st: frame(dan, "cu", { roll: 0.14 }), dan: "scared" },
-  { name: "wide, toward the glass", st: frame(maya, "wide", { dir: [-0.55, 1] }), dan: "neutral", maya: "smile" },
+  { name: "wide, toward the glass", st: frame(maya, "wide", { dir: [0.6, 1], third: 1 }), dan: "neutral", maya: "smile" },
 ];
 export const CAMLAB_FRAMES = SHOTS.length;
 
@@ -64,7 +65,7 @@ const Inner: React.FC = () => {
   };
   o.ben.place(DX, Z, cam.position); draw(o.ben, DAN, 4, s.dan, { facing: s.mayaBack ? -0.35 : 0 });
   if (s.maya || s.mayaBack) { o.kit.place(MX, Z, cam.position); draw(o.kit, MAYA, 33, s.maya ?? "neutral", s.mayaBack ? { back: true, idle: 0 } : { facing: 0.3 }); }
-  o.hemi.intensity *= 1;
+  applyMood({ grade: fx.grade, hemi: o.hemi, lamp: o.spot, lampBase: 100 }, "office", "office", 0); o.hemi.intensity *= 0.65;   // as JapanStory
   fx.lens.focus = Math.max(0.3, tmp.set(...s.st.look).sub(cam.position).dot(fwd)); fx.lens.cInf = s.st.cInf; fx.grain.seed = f;
   return (<><primitive object={o.root} dispose={null} />
     <EffectComposer multisampling={4}>
