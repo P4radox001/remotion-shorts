@@ -24,6 +24,8 @@ export type Outfit = {
   /** opt-in looks (defaults keep the bridge cast unchanged): face-feature scale, a scarf colour, a chest pocket, and
    *  body proportions in head-heights (torso, legs), torso width and pear-ness (egg) */
   faceK?: number; scarf?: string; pocket?: boolean;
+  /** volume shading strength for the ricks cast (default 1, 0 = the old crescent look) */
+  vol?: number;
   /** inked-tube limbs: dark outline with a lighter core (arm / leg core colours), and mitten hands with a thumb */
   limbs?: { arm: string; leg: string }; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
   /** character kit (opt-in): hair style (with hat "hair"), clothing top drawn on the jacket (+ accent colour), face
@@ -378,10 +380,11 @@ const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false, td: 0 
 const luma = (c: string) => { const n = parseInt(c.slice(1), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss;
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss, v0 = Pen.vol;
   FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks";
   FS.rl = FS.ricks || o.lightStyle === "ricks"; if (o.matte || FS.rl) Pen.gloss = 0;   // ricks light: no round shine, rim lines instead
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; FS.td = td0; Pen.gloss = g0; }
+  if (FS.rl && o.vol !== 0) Pen.vol = o.vol ?? 1;   // ricks cast: volume shading (round 3D read) unless the outfit opts out
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; FS.td = td0; Pen.gloss = g0; Pen.vol = v0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
