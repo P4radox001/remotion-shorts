@@ -17,6 +17,7 @@ import { PlantStory, PLANT_FRAMES } from "./videos/stories/PlantStory";
 import { CastReel, REEL_FRAMES } from "./videos/castsheet/CastReel";
 import { MotionLab, LAB_FRAMES, LAB_W, LAB_H } from "./videos/castsheet/MotionLab";
 import { JapanStory, JAPAN_FRAMES } from "./videos/stories/JapanStory";
+import { CamLab, CAMLAB_FRAMES } from "./videos/stories/CamLab";
 import { StickyStory, STICKY_FRAMES } from "./videos/stories/StickyStory";
 
 export const Root: React.FC = () => (
@@ -39,5 +40,6 @@ export const Root: React.FC = () => (
     <Composition id="CastReel" component={CastReel} durationInFrames={REEL_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="MotionLab" component={MotionLab} durationInFrames={LAB_FRAMES} fps={30} width={LAB_W} height={LAB_H} />
     <Composition id="JapanStory" component={JapanStory} durationInFrames={JAPAN_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="CamLab" component={CamLab} durationInFrames={CAMLAB_FRAMES} fps={30} width={1080} height={1920} />
   </>
 );
