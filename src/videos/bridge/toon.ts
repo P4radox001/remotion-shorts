@@ -26,6 +26,8 @@ export type Outfit = {
   faceK?: number; scarf?: string; pocket?: boolean;
   /** volume shading strength for the ricks cast (default 1, 0 = the old crescent look) */
   vol?: number;
+  /** ricks-face brow shape (default "brush": tapered arch) */
+  browStyle?: BrowStyle;
   /** inked-tube limbs: dark outline with a lighter core (arm / leg core colours), and mitten hands with a thumb */
   limbs?: { arm: string; leg: string }; body?: { torso?: number; legs?: number; tw?: number; egg?: number };
   /** character kit (opt-in): hair style (with hat "hair"), clothing top drawn on the jacket (+ accent colour), face
@@ -47,7 +49,8 @@ export type Outfit = {
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
   faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks"; sideHair?: boolean; shiny?: boolean;
 };
-export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald"
+export type BrowStyle = "brush" | "bold" | "thin" | "bushy" | "bean" | "angular";
+export type HairStyle ="classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald"
   | "quiff" | "middle" | "slick" | "bowl";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald",
   "quiff", "middle", "slick", "bowl"];
@@ -405,15 +408,16 @@ const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) |
 /** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
 /** rl = Ricks-style light and detail layer (rim lines, clothes wrapping the torso, side seam, hair strands, nub feet,
  *  no round gloss). On with faceStyle "ricks" or on its own with lightStyle "ricks" (keeps our own face). */
-const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false, td: 0 };   // td: turnDepth of the front view being drawn
+const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false, td: 0, brow: "brush" as BrowStyle };   // td: turnDepth of the front view being drawn
 const luma = (c: string) => { const n = parseInt(c.slice(1), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss, v0 = Pen.vol;
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss, v0 = Pen.vol, b0 = FS.brow;
+  FS.brow = o.browStyle ?? "brush";
   FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks";
   FS.rl = FS.ricks || o.lightStyle === "ricks"; if (o.matte || FS.rl) Pen.gloss = 0;   // ricks light: no round shine, rim lines instead
   if (FS.rl && o.vol !== 0) Pen.vol = o.vol ?? 1;   // ricks cast: volume shading (round 3D read) unless the outfit opts out
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; FS.td = td0; Pen.gloss = g0; Pen.vol = v0; }
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; FS.td = td0; Pen.gloss = g0; Pen.vol = v0; FS.brow = b0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
@@ -548,8 +552,21 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
       const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
       const a: P2 = [x - side * 7.5 * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * 7.5 * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.8 * fu];
       const hw = 2.4 * fu;   // skin halo: a brow that meets the hairline (head tilt, squash, talk nods) still reads
-      taper(p, a, m, 4 * fu * bk + hw, 3 * fu * bk + hw, skin); taper(p, m, b, 3 * fu * bk + hw, 1.5 * fu * bk + hw, skin);
-      taper(p, a, m, 4 * fu * bk, 3 * fu * bk); taper(p, m, b, 3 * fu * bk, 1.5 * fu * bk);
+      // brow shape: [inner, middle, outer] widths in fu along a -> m -> b (m can be replaced by a sharp kink)
+      const st = FS.brow, W3: [number, number, number] = st === "bold" ? [5.6, 5.4, 4.4] : st === "thin" ? [2.2, 2, 1.1] : st === "bushy" ? [6.5, 5.5, 2.4] : [4, 3, 1.5];
+      const mm: P2 = st === "angular" ? [a[0] + (b[0] - a[0]) * 0.38, a[1] + (b[1] - a[1]) * 0.38 - 3.2 * fu] : m;
+      if (st === "bean") {   // short soft dash in the middle of the brow line, tilted with it
+        const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, cxb = (a[0] + b[0]) / 2, cyb = (a[1] + b[1]) / 2 - 0.6 * fu;
+        p.ell(cxb, cyb, 6.2 * fu * bk + hw, 2.8 * fu * bk + hw, skin, 0, 0, 360, ang); p.ell(cxb, cyb, 6.2 * fu * bk, 2.8 * fu * bk, INK, 0, 0, 360, ang);
+      } else {
+        const [w0, w1, w2] = W3.map((w) => w * fu * bk);
+        taper(p, a, mm, w0 + hw, w1 + hw, skin); taper(p, mm, b, w1 + hw, w2 + hw, skin);
+        taper(p, a, mm, w0, w1); taper(p, mm, b, w1, w2);
+        if (st === "bushy") for (const t of [0.15, 0.4, 0.65]) {   // a few hairs sticking up off the top edge
+          const q: P2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 2.2 * fu];
+          taper(p, q, [q[0] + side * 2.2 * fu, q[1] - 2.6 * fu], 1.6 * fu, 0.5 * fu);
+        }
+      }
     } else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
   const mx = cx + 8 * u * facing, my = cy + (20 + 5 * (fk - 1)) * u;
