@@ -29,7 +29,7 @@ export type FrameKind = "wide" | "mcu" | "cu" | "ecu" | "edge" | "low" | "high";
 //                 head width as a share of frame width, camera height offset (m), look offset (frame heights), focus
 const FRAMES: Record<FrameKind, [number, number, number, number]> = {
   wide: [0.12, 0.35, -0.08, 3], mcu: [0.32, 0.04, -0.16, 6], cu: [0.52, 0, -0.1, 9], ecu: [0.82, -0.03, -0.03, 12],
-  edge: [0.95, -0.02, -0.06, 10], low: [0.5, -0.7, 0.12, 8], high: [0.3, 1.1, -0.05, 5],
+  edge: [0.95, -0.02, -0.06, 10], low: [0.45, -0.7, -0.06, 8], high: [0.3, 1.1, -0.05, 5],
 };
 /** frame a character by its head point. dir: ground direction from the subject toward the camera; third: put the head
  *  on the left (-1) / right (+1) third (edge: which frame side cuts the face); push 0..1 = slow push in; roll = dutch */
@@ -46,7 +46,8 @@ export const frame = (head: V3, kind: FrameKind, o: { dir?: [number, number]; th
 /** over the shoulder: past the back of `a` (draw a with back: true) onto `b`'s face; side = which shoulder */
 export const ots = (a: V3, b: V3, side = 1, cInf = 9): ShotState => {
   const n = norm([a[0] - b[0], 0, a[2] - b[2]]), r: V3 = [n[2], 0, -n[0]];
-  return { cam: add(add(add(a, n, 0.75), r, side * 0.32), [0, 0.06, 0]), look: add(b, r, side * 0.12), cInf };
+  // far enough back that a's head only fills a lower corner, b's face sits on the opposite third
+  return { cam: add(add(add(a, n, 1.7), r, side * 0.5), [0, 0.12, 0]), look: add(add(b, r, side * 0.18), [0, -0.12, 0]), cInf };
 };
 /** two-shot: both heads in one tight frame, camera square to the line between them (toward +z by default) */
 export const two = (a: V3, b: V3, cInf = 7, front: 1 | -1 = 1): ShotState => {
