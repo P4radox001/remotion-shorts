@@ -351,14 +351,14 @@ const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) |
 /** face style for the character being drawn (set by bodyFront/bodySide from the outfit): line scale and small-dot eyes */
 /** rl = Ricks-style light and detail layer (rim lines, clothes wrapping the torso, side seam, hair strands, nub feet,
  *  no round gloss). On with faceStyle "ricks" or on its own with lightStyle "ricks" (keeps our own face). */
-const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false };
+const FS = { line: 1, dots: false, waltz: false, ricks: false, rl: false, td: 0 };   // td: turnDepth of the front view being drawn
 const luma = (c: string) => { const n = parseInt(c.slice(1), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 /** apply the outfit's face style (and matte = no gloss) while one character is drawn */
 const withStyle = (o: Outfit, draw: () => void) => {
-  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, g0 = Pen.gloss;
+  const l0 = FS.line, d0 = FS.dots, w0 = FS.waltz, r0 = FS.ricks, rl0 = FS.rl, td0 = FS.td, g0 = Pen.gloss;
   FS.line = o.faceStyle === "dots" ? 0.55 : 1; FS.dots = o.faceStyle === "dots"; FS.waltz = o.faceStyle === "waltz"; FS.ricks = o.faceStyle === "ricks";
   FS.rl = FS.ricks || o.lightStyle === "ricks"; if (o.matte || FS.rl) Pen.gloss = 0;   // ricks light: no round shine, rim lines instead
-  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; Pen.gloss = g0; }
+  try { draw(); } finally { FS.line = l0; FS.dots = d0; FS.waltz = w0; FS.ricks = r0; FS.rl = rl0; FS.td = td0; Pen.gloss = g0; }
 };
 const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
   const lx = x + look * 3 * u, lw = 3.8 * u * FS.line;
@@ -468,6 +468,10 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
   if (talk > 0) talkMouth(p, mx, my, fu, Math.min(1, talk)); else mouth(p, F.mouth, mx, my, fu);
   if (moustache) for (const s of [-1, 1])
     taper(p, [mx + s * 1.5 * u, cy + 12.5 * u], [mx + s * (stout ? 19 : 15) * u, cy + (stout ? 10.5 : 15) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
+  if (FS.ricks && fs && turnDepth > 0.25) {   // 3/4 view: small nose tick on the facing side, between the eyes and the mouth
+    const nx = fx + fs * (16 + 6 * turnDepth) * u, ny = cy + 10 * u;
+    p.stroke([[nx, ny - 3 * u], [nx + fs * 3.5 * u, ny + 3.5 * u], [nx - fs * 0.5 * u, ny + 4.5 * u]], 2.6 * u);
+  }
   if (expr === "nervous") p.ell(cx + 40 * u * (facing || 1), cy - 22 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
   if (fxs.sweat) { // a drop sliding down the temple
     const s = -(fs || 1), k = Math.min(1, fxs.sweat), sx = cx + s * 42 * u, sy = cy - 26 * u + 14 * u * k;
@@ -641,7 +645,8 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const R = (pts: P2[]) => rotPts(pts, H.rot, cx, hc), s = side ? -1 : facing || 1;
   /** the head outline above `cutK` head-heights from the crown (side view: also down the back of the head), grown a bit */
   const cap = (cutK: number, grow = 1.03): P2[] => {
-    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK * (FS.ricks ? 0.8 : 1)) * HH, keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
+    const cut = crown + (side ? Math.min(cutK, 0.34) : (o.hairLines ? 1.0 : 0.82) * cutK * (FS.ricks ? 0.8 : 1)) * HH,
+      keep = (x: number, y: number) => y < cut || (side && x < cx - 6 * u && y < hc + 0.42 * b);   // side view: fringe stays above the eye
     const n = hp.length, i0 = Math.max(0, hp.findIndex(([x, y], i) => keep(x, y) && !keep(hp[(i + n - 1) % n][0], hp[(i + n - 1) % n][1])));
     return [...hp.slice(i0), ...hp.slice(0, i0)].filter(([x, y]) => keep(x, y)).map(([x, y]) => [cx + (x - cx) * grow, hc + (y - hc) * grow] as P2);
   };
@@ -662,6 +667,17 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
     p.poly(pts, null, w);
   };
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
+  // ricks 3/4 turn: hair wraps down the back of the head as a strip along the turned-away edge (wider the further
+  // the turn, tapering to nothing at ear level); drawn first so the cap's edge sits over its top
+  if (FS.rl && !side && facing && FS.td > 0.2 && st !== "bald" && st !== "buzz") {
+    const bk = -Math.sign(facing), y0 = hc - 0.75 * b, y1 = hc + 0.2 * b, wS = (0.1 + 0.14 * FS.td) * a;
+    const edgePts = hp.filter(([x, y]) => bk * (x - cx) > 0.3 * a && y > y0 && y < y1).sort((m, n) => m[1] - n[1]);
+    if (edgePts.length > 2) {
+      const out = edgePts.map(([x, y]) => [cx + (x - cx) * 1.03, hc + (y - hc) * 1.03] as P2);
+      const inn = edgePts.map(([x, y]) => { const t = (y - y0) / (y1 - y0); return [x - bk * wS * (1 - t * t), y] as P2; }).reverse();
+      fill([...out, ...inn]);
+    }
+  }
   switch (st) {
     case "buzz": fill(cap(0.32, 1.0), mix(col, o.skin ?? SKIN, 0.3), ow * 0.6); break;
     case "side": { const c = cap(0.31); if (c.length < 3) break; fill(edge(c, (t) => (s > 0 ? t : 1 - t) * 10 * u)); part(cx - s * 18 * u); break; }
@@ -977,6 +993,8 @@ export type FrontOpts = {
   face?: FaceFx;
   /** 0..1: how much a partial turn foreshortens (far eye narrows, far shoulder tucks in); 0 keeps the classic look */
   turnDepth?: number;
+  /** ricks light style, standing: idle pose variant (1 hand on hip, 2 hand at the chest, 3 hand raised out, 0 off); default from the outfit */
+  idle?: number;
 };
 /** hand target: x in u (1 % of head width) from the body centre line, y in head-heights from the chin (+ = down).
  *  over = drawn in front of the head (face palm, scratch); front = in front of the torso */
@@ -1015,7 +1033,19 @@ const footStroke = (p: Pen, a: P2, b0: P2, w: number, col: string, k = 1) => {
 };
 
 export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => withStyle(o, () => bodyFrontImpl(p, o, opts));
+/** ricks idle: nobody stands square. Unless the shot sets hands / prop / wave / tilt, a standing character gets one
+ *  busy hand (on the hip, at the chest, or raised out mid-explanation), a 3 deg body lean and a head tilt.
+ *  `idle` picks the variant (1 hip, 2 chest, 3 raised; 0 = off); default comes from the outfit so a cast varies. */
+const ricksIdle = (o: Outfit, opts: FrontOpts): FrontOpts => {
+  if ((opts.mode ?? "march") !== "stand" || opts.hands || opts.prop || opts.wave !== undefined || o.rifle || opts.idle === 0) return opts;
+  const n = parseInt((o.jacket ?? "#000000").slice(1), 16) + (opts.seed ?? 1) * 7;
+  const v = opts.idle ?? (n % 3) + 1, side = opts.facing ? Math.sign(opts.facing) : (n >> 4) % 2 ? 1 : -1;
+  const hand: Hand = v === 1 ? { x: side * 31, y: 0.7 } : v === 2 ? { x: side * 14, y: 0.36, front: true } : { x: side * 50, y: 0.18 };   // 3: hand raised out to the side, mid-explanation
+  return { ...opts, hands: side > 0 ? { R: hand } : { L: hand }, tilt: opts.tilt ?? -side * 3, headTilt: opts.headTilt ?? side * (v === 3 ? 7 : 3) };
+};
 const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
+  if (FS.rl) opts = ricksIdle(o, opts);
+  FS.td = opts.turnDepth ?? 0;
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
     light = DEF_LIGHT, facing = 0, seed = 1, squash = 0, talk = 0, hatLag = 0, hands, face, turnDepth = 0 } = opts;
   const hf = opts.headFacing ?? facing;
