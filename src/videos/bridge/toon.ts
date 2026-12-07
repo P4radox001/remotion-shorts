@@ -344,7 +344,8 @@ const FACE: Record<Expr, { eye: [EyeK, EyeK]; brow: [number, number]; mouth: Mou
   smug: { eye: ["lid", "lid"], brow: [1, -1], mouth: "smirk" },   // pair with face.browLR to cock one brow
 };
 const halfLid = (k: EyeK): EyeK => (k === "dot" || k === "small" ? "lid" : k === "lid" ? "slit" : k === "shock" ? "shockHalf" : k);
-const eyeKind = (k: EyeK, lid: number): EyeK =>
+// ricks face keeps its lidded deadpan eyes: plain dot eyes (smile, lick) become lids, so talking never pops to dots
+const eyeKind = (k0: EyeK, lid: number, k: EyeK = FS.ricks && k0 === "dot" ? "lid" : k0): EyeK =>
   lid >= 1 && k !== "happy" && k !== "squeeze" && k !== "spiral" ? "dash" : lid > 0 ? halfLid(k) : k;
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
@@ -458,9 +459,12 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
     const [dI, dO] = F.brow, by = ey - ((brim ? 12 : 13) + 6 * (fk - 1)) * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * fu, 9 * fu, 3 * fu, 200, 340, 4 * fu);
     else if (FS.ricks) {   // ricks-like: arched brush stroke, thick inside -> thin outside, well above the eye; one brow cocked
-      const cock = dI === 0 && dO === -1 && side === (fs || 1) ? 2.2 : 0;
-      const ry = ey - (brim ? 14 : 16) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
+      // cocked look: the OTHER brow drops (raising one pushed it into the fringe, where dark brow on dark hair vanished)
+      const cock = dI === 0 && dO === -1 && side !== (fs || 1) ? -2.2 : 0;
+      const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u;
       const a: P2 = [x - side * 7.5 * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * 7.5 * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.8 * fu];
+      const hw = 2.4 * fu;   // skin halo: a brow that meets the hairline (head tilt, squash, talk nods) still reads
+      taper(p, a, m, 4 * fu * bk + hw, 3 * fu * bk + hw, skin); taper(p, m, b, 3 * fu * bk + hw, 1.5 * fu * bk + hw, skin);
       taper(p, a, m, 4 * fu * bk, 3 * fu * bk); taper(p, m, b, 3 * fu * bk, 1.5 * fu * bk);
     } else taper(p, [x - side * 7.5 * fu, by + dI * fu], [x + side * 8 * fu, by + (dO - 1) * fu], 3.6 * fu * bk, 1.2 * fu * bk);   // thin tapered brows, apart
   }
@@ -1338,6 +1342,8 @@ export type SideOpts = {
   stride?: number; light?: number; seed?: number; squash?: number; hatLag?: number;
   /** push mode: where the hands land at pose 1, in final canvas units (e.g. the swing kid's back) */
   hand?: [number, number];
+  /** push mode: 0 = feet planted, 1 = walking the load forward on `phase` (move pushStride(o, seed) units per cycle) */
+  walk?: number;
 };
 
 /** two-bone leg, knee bending forward (+x) */
@@ -1350,6 +1356,12 @@ const ik = (hip: P2, ank: P2, l1: number, l2: number): P2 => {
 /** hip height of the seated kid in `swing` mode (design units); swingKid seats the torso bottom on the plank */
 const SWING_HIP = 733;
 
+const PUSH_FRONT = 0.3, PUSH_BACK = 0.55, PUSH_STANCE = 0.6;
+/** push-walk ground speed in design units per phase cycle (move the character this far per cycle so planted feet don't slide) */
+export const pushStride = (o: Outfit, seed = 1) => {
+  const Bd = buildOf(o), H0 = headBlob(seed, Bd.a, 1), HH = 2 * H0.b, u = (2 * H0.a) / 100;
+  return ((PUSH_FRONT + PUSH_BACK) * ((Bd.legs + 0.12) * HH - 4 * u)) / PUSH_STANCE;
+};
 /** side view facing screen-right; march footfalls land at phase 0 (near foot) and 0.5 (far foot), like the front view.
  *  The stance foot is planted: it slides back at exactly the walking speed while the hip rises and falls over it. */
 export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => withStyle(o, () => bodySideImpl(p, o, opts));
@@ -1384,7 +1396,19 @@ const bodySideImpl = (p: Pen, o: Outfit, opts: SideOpts) => {
   } else if (mode === "push") {
     // ricks: hips sink, the back leg drives from the toes (heel up), the body leans harder
     hipY = ankY - (0.87 - 0.07 * strain) * legLen;
-    legs.push({ ank: [300 - (0.5 + 0.12 * strain) * legLen, ankY - 3 * u * strain], pitch: rad(-8 - 30 * strain), near: false }, { ank: [300 + 0.32 * legLen, ankY], pitch: 0, near: true });
+    const still: LegS[] = [{ ank: [300 - (0.5 + 0.12 * strain) * legLen, ankY - 3 * u * strain], pitch: rad(-8 - 30 * strain), near: false }, { ank: [300 + 0.32 * legLen, ankY], pitch: 0, near: true }];
+    const wk = clamp(opts.walk ?? 0, 0, 1);
+    if (wk > 0) {   // walking the load forward: each foot plants in front, is driven back under the body (heel rising), then a short low step
+      const F = 300 + PUSH_FRONT * legLen, Bk = 300 - PUSH_BACK * legLen;
+      for (const [ph, near] of [[0.5, false], [0, true]] as const) {
+        const c = (((phase + ph) % 1) + 1) % 1, st = still[near ? 1 : 0];
+        let x: number, h: number, pitch: number;
+        if (c < PUSH_STANCE) { const s = c / PUSH_STANCE; x = F - (F - Bk) * s; h = 3 * u * strain * s; pitch = rad(-(8 + 30 * strain) * s); }
+        else { const s = (c - PUSH_STANCE) / (1 - PUSH_STANCE), e = s * s * (3 - 2 * s); x = Bk + (F - Bk) * e; h = 24 * u * Math.sin(Math.PI * s); pitch = rad(-20 * (1 - s)); }
+        legs.push({ ank: [st.ank[0] + (x - st.ank[0]) * wk, st.ank[1] + (ankY - h - st.ank[1]) * wk], pitch: st.pitch + (pitch - st.pitch) * wk, near });
+      }
+      hipY += 4 * u * wk * Math.abs(Math.sin(2 * two * phase));   // a small dip on every step
+    } else legs.push(...still);
     lean = (14 + 8 * strain) * pose;
   } else if (mode === "swing") {
     hipY = SWING_HIP;

@@ -3,7 +3,7 @@
 // settle after), blinks hiding every drawing swap, constant small life (breath, sway, eye darts) under everything.
 import React, { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { Pen, bodyFront, bodySide, Expr, FrontOpts, SideOpts } from "../bridge/toon";
+import { Pen, bodyFront, bodySide, pushStride, Expr, FrontOpts, SideOpts } from "../bridge/toon";
 import { idle, blinkAt, spring, wobble, ease, jolt, gesture } from "../bridge/life";
 import { CAST } from "../bridge/castlib";
 
@@ -42,13 +42,15 @@ export const MotionLab: React.FC = () => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#a9c1d1"); bg.addColorStop(1, "#8faabd");
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = "rgba(20,16,30,0.12)"; g.beginPath(); g.ellipse(W / 2, Y0 + 975 * K + 6, 170, 26, 0, 0, Math.PI * 2); g.fill();   // floor shadow
     const id = idle(t, 4), blink = blinkAt(f, 4, SWAPS);
     const life: FrontOpts = { seed: 4, look: id.look, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, blink };
-    const at = (x: number, y: number, k: number, flip: boolean, draw: (p: Pen) => void) => {
+    // floor shadow under the feet (follows the body, stays on the floor during a hop: lift = how far the body is off it)
+    const at = (x: number, y: number, k: number, flip: boolean, draw: (p: Pen) => void, lift = 0) => {
+      g.fillStyle = `rgba(20,16,30,${(0.13 * Math.max(0.4, 1 - lift / 300)).toFixed(3)})`;
+      g.beginPath(); g.ellipse(x + 300 * k, y + lift + 975 * k + 4 * k, 118 * k, 18 * k, 0, 0, Math.PI * 2); g.fill();
       g.save(); g.translate(x + (flip ? 600 * k : 0), y); g.scale(flip ? -k : k, k); draw(new Pen(g)); g.restore();
     };
-    const front = (o: FrontOpts, dx = 0, dy = 0, k = K) => at(X0 + dx + (K - k) * 300, Y0 + dy + (K - k) * 975, k, false, (p) => bodyFront(p, DAN, { ...life, ...o }));
+    const front = (o: FrontOpts, dx = 0, dy = 0, k = K, lift = 0) => at(X0 + dx + (K - k) * 300, Y0 + dy + (K - k) * 975, k, false, (p) => bodyFront(p, DAN, { ...life, ...o }), lift);
     const side = (o: SideOpts, flip = false, dx = 0) => at(X0 + dx, Y0, K, flip, (p) => bodySide(p, DAN, { seed: 4, blink, squash: id.squash, ...o }));
 
     switch (s.name) {
@@ -70,9 +72,11 @@ export const MotionLab: React.FC = () => {
         else front({ mode: "stand", expr: "neutral", facing: v.f, turnDepth: Math.abs(v.f) * 0.8, back: v.kind === "back", squash: sq, idle: 0 });
         break;
       }
-      case "Walk":   // walking toward the lens (in place), easy stroll with the eyes wandering
-        front({ mode: "stroll", phase: (lt * 1.1) % 1, expr: "whistle", idle: 0 });
+      case "Walk": {   // walking toward the lens: starts far (small, higher up) and comes closer, easy stroll, eyes wandering
+        const e = Math.min(1, lt / 2.4), k = K * (0.62 + 0.38 * e);
+        front({ mode: "stroll", phase: (lt * 1.1) % 1, expr: "whistle", idle: 0 }, 0, -170 * (1 - e), k);
         break;
+      }
       case "Walk side": {   // crossing the frame left to right; the planted foot does not slide (370 design units/s at stride 0.5)
         side({ mode: "march", phase: lt % 1, stride: 0.5, expr: "neutral" } as SideOpts, false, -700 + lt * 370 * K);
         break;
@@ -90,17 +94,19 @@ export const MotionLab: React.FC = () => {
       case "Shock": {   // hear it, freeze, jolt (squash down, hop, stretched head), hold the shock, then a slow relief
         const j = jolt(lt, 0.45), hold = lt > 0.45 && lt < 1.7;
         front({ mode: "stand", expr: lt < 0.45 ? "neutral" : hold ? "shock" : "relief", blink: hold ? 0 : blink,
-          hands: lt > 0.45 && lt < 1.7 ? gesture("hands_up", spring((lt - 0.45) / 0.25), t) : undefined, squash: j.squash, idle: 0 }, 0, j.hop * K);
+          hands: lt > 0.45 && lt < 1.7 ? gesture("hands_up", spring((lt - 0.45) / 0.25), t) : undefined, squash: j.squash, idle: 0 }, 0, j.hop * K, K, -j.hop * K);
         break;
       }
-      case "Push": {   // set the hands, lean in, strain (pose ramps), the box finally gives and slides
-        const pose = ease(lt / 1.2), move = Math.max(0, lt - 1.6) * 130 - 260;   // starts left so the box stays in frame
+      case "Push": {   // set the hands, lean in, strain (pose ramps), the box gives: he walks it forward step by step
+        // phase cycles once the walk starts; body + box move pushStride per cycle so the planted foot never slides
+        const pose = ease(lt / 1.2), wk = ease((lt - 1.4) / 0.4), cyc = Math.max(0, lt - 1.4) * 0.75;
+        const move = cyc * pushStride(DAN, 4) * K * (0.5 + 0.5 * wk) - 300;   // starts left so the box stays in frame
         const bx = X0 + 470 * K + move, by = Y0 + 640 * K, bw = 230 * K, bh = 335 * K;
         g.fillStyle = "#c98a4a"; g.strokeStyle = "#271c22"; g.lineWidth = 9;
         g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill(); g.stroke();
         g.fillStyle = "rgba(0,0,0,0.14)"; g.fillRect(bx + bw * 0.62, by + 8, bw * 0.3, bh - 16);
         g.strokeStyle = "rgba(39,28,34,0.55)"; g.lineWidth = 5; g.beginPath(); g.moveTo(bx + 20, by + bh * 0.3); g.lineTo(bx + bw - 20, by + bh * 0.3); g.stroke();
-        side({ mode: "push", pose, phase: (lt * 0.5) % 1, hand: [470 - 6, 760] } as SideOpts, false, move);
+        side({ mode: "push", pose, phase: cyc % 1, walk: wk, hand: [470 - 6, 760] }, false, move);
         break;
       }
       case "Sit":   // drop into the seat with a squash, settle, relieved
