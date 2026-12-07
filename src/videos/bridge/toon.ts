@@ -551,12 +551,12 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
       const cock = dI === 0 && dO === -1 && side !== (fs || 1) ? -2.2 : 0;
       // "ricks" brows sit low and close over the eye (lifted clear of big round eyes), shorter, with a flatter arch
       const rb = FS.brow === "ricks", big = kind === "wide" || kind === "roll" || kind === "star" || kind === "heart";
-      const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u + (rb && !big ? (kind === "dash" || kind === "slit" ? 2.5 : 5) * u : 0);   // flat eyes: a little more gap so it never reads as "="
-      const bl = rb ? 6.6 : 7.5, arch = rb ? 1 : 1.8;
+      const ry = ey - (brim ? 14 : 15) * u - cock * u - (fxs.brow ?? 0) * u - (fxs.browLR?.[side < 0 ? 0 : 1] ?? 0) * u + (rb && !big ? (kind === "dash" || kind === "slit" ? 1.5 : 3.5) * u : 0);   // flat eyes: a little more gap so it never reads as "="
+      const bl = rb ? 7 : 7.5, arch = rb ? 1.6 : 1.8;
       const a: P2 = [x - side * bl * fu, ry + 1.2 * dI * fu], b: P2 = [x + side * bl * fu, ry + 1.2 * dO * fu], m: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - arch * fu];
       const hw = 2.4 * fu;   // skin halo: a brow that meets the hairline (head tilt, squash, talk nods) still reads
       // brow shape: [inner, middle, outer] widths in fu along a -> m -> b (m can be replaced by a sharp kink)
-      const st = FS.brow, W3: [number, number, number] = st === "bold" ? [5.6, 5.4, 4.4] : st === "thin" ? [2.2, 2, 1.1] : st === "bushy" ? [6.5, 5.5, 2.4] : st === "ricks" ? [3.8, 3, 1.1] : [4, 3, 1.5];
+      const st = FS.brow, W3: [number, number, number] = st === "bold" ? [5.6, 5.4, 4.4] : st === "thin" ? [2.2, 2, 1.1] : st === "bushy" ? [6.5, 5.5, 2.4] : st === "ricks" ? [1.5, 2.7, 1.3] : [4, 3, 1.5];   // ricks: thin even arc, thickest mid-way, both ends tapered
       const mm: P2 = st === "angular" ? [a[0] + (b[0] - a[0]) * 0.38, a[1] + (b[1] - a[1]) * 0.38 - 3.2 * fu] : m;
       if (st === "bean") {   // short soft dash in the middle of the brow line, tilted with it
         const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, cxb = (a[0] + b[0]) / 2, cyb = (a[1] + b[1]) / 2 - 0.6 * fu;
