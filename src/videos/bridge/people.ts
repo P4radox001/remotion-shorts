@@ -21,14 +21,14 @@ const LONGISH: HairStyle[] = ["bob", "long", "ponytail", "bun", "pigtails", "wav
 const noCurls = (o: Outfit): Outfit => (o.hairStyle === "curly" || o.hairStyle === "afro" ? { ...o, hairStyle: "side" } : o);
 
 export const ricksLook = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({
-  ...noCurls(o), skin: "#e9eef9", faceStyle: "ricks", cheeks: false, freckles: false, faceK: 1, browK: 1,
+  ...noCurls(o), sideHair: true, skin: "#e9eef9", faceStyle: "ricks", cheeks: false, freckles: false, faceK: 1, browK: 1,
   limbs: undefined, arms: "#241726", armW: 4, legW: 4.2, inkK: 0.72,   // reference outline ~3.5 % of head width
   body: { torso: 1.0, legs: 1.6, tw: 0.7, egg: 0.14 }, ...over,
 });
 
 /** Ricks-style light and detail only, on our own character (face and body stay ours): rim lines, clothes that wrap
  *  round the body when turning, hair strands, nub feet, no round gloss, thinner outline */
-export const ricksLight = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({ ...noCurls(o), lightStyle: "ricks", inkK: 0.8, ...over });
+export const ricksLight = (o: Outfit, over: Partial<Outfit> = {}): Outfit => ({ ...noCurls(o), lightStyle: "ricks", sideHair: true, inkK: 0.8, ...over });
 
 export const person = (seed: number, over: Partial<Outfit> = {}): Outfit => {
   const kid = rr(seed, 1) < 0.12, stout = !kid && rr(seed, 2) < 0.2;
