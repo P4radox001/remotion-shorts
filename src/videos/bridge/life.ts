@@ -21,15 +21,36 @@ export const eyeDart = (t: number, seed = 1) => {
   return cur;
 };
 
-/** idle body: slow weight-shift sway, breathing (head squash), small head drift. Add to any pose. */
-export const idle = (t: number, seed = 1) => {
-  const p = hh(seed, 3) * 6.28;
+/** acting on beats (the reference look): a character holds a pose dead still, and on each beat (a stressed word, or a
+ *  pseudo-beat every 1.4-3.2 s when none are given) the eyes flick to a new target first, then the head turns and tilts
+ *  there with a small spring and a nod, then everything holds again. No sway, no breathing loop between beats.
+ *  Returns pose offsets: tilt (deg), headTilt (deg), squash (head), look (-1..1), head (add to headFacing). */
+export const idle = (t: number, seed = 1, beats?: number[]) => {
+  let b = -1, bt = -99;
+  if (beats?.length) { for (let i = 0; i < beats.length && beats[i] <= t; i++) { b = i; bt = beats[i]; } }
+  else for (let s = -3 * hh(seed, 9), n = 0; s <= t && n < 2000; n++) { b = n; bt = s; s += 1.4 + 1.8 * hh(seed * 17 + n, 21); }
+  const P = (i: number) => i < 0 ? { tilt: 0, headTilt: 0, look: 0 } :
+    { tilt: 3 * (hh(seed + i, 31) - 0.5), headTilt: 8 * (hh(seed + i, 32) - 0.5), look: 1.4 * (hh(seed + i, 33) - 0.5) };
+  const a = P(b - 1), c = P(b), dt = t - bt;
+  const kE = smooth(dt / 0.12), kH = spring(Math.max(0, dt - 0.05) / 0.45);   // eyes lead, head follows with a little overshoot
+  const look = a.look + (c.look - a.look) * kE;
   return {
-    tilt: 1.6 * Math.sin(t * 1.1 + p) + 0.6 * Math.sin(t * 2.3 + 2 * p),
-    headTilt: 2.5 * Math.sin(t * 0.9 + 1.3 * p) + 1.2 * Math.sin(t * 2.1 + p),
-    squash: 0.018 * Math.sin(t * 2.6 + p),           // breathing
-    look: eyeDart(t, seed),
+    tilt: a.tilt + (c.tilt - a.tilt) * kH,
+    headTilt: a.headTilt + (c.headTilt - a.headTilt) * kH,
+    squash: b >= 0 ? -wobble(t, bt + 0.04, 0.035, 3) : 0,   // a small nod on the beat
+    look,
+    beat: bt,
+    head: 0.3 * (a.look + (c.look - a.look) * kH),          // the head turns a third of the way after the eyes
   };
+};
+/** beats from a word list [[start, word], ...]: words after a pause, and words that end a clause */
+export const beatsFrom = (words: [number, string][], minGap = 0.6) => {
+  const out: number[] = [];
+  words.forEach(([s, w], i) => {
+    const pause = i === 0 || s - words[i - 1][0] > 0.55, clause = i > 0 && /[.,!?;:]$/.test(words[i - 1][1]);
+    if ((pause || clause) && (!out.length || s - out[out.length - 1] >= minGap)) out.push(s);
+  });
+  return out;
 };
 
 /** eyelid 0 open .. 1 shut: 4-frame blink every 0.5-2.3 s, plus a forced blink on every swap time (hides the swap) */

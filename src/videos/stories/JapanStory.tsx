@@ -11,7 +11,7 @@ import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { bodyFront, bodySide, handPoint, Expr, FrontOpts, Outfit, Pen } from "../bridge/toon";
-import { idle, blinkAt, ease, spring, wobble, gesture } from "../bridge/life";
+import { idle, beatsFrom, blinkAt, ease, spring, wobble, gesture } from "../bridge/life";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect, SharpenEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
@@ -40,6 +40,7 @@ const WR = WORDS_RAW as [number, string, number][];
 const vw = (i: number) => v(WR[i][0]);
 const WORDS: Word[] = WR.map(([s, w]) => [v(s), w]);
 const CHUNKS = chunkWords(WORDS, 3, 16);
+const BEATS = beatsFrom(WORDS.map(([s, w]) => [s - 2 / 30, w] as [number, string]));   // acting lands 2 f before the word
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const ramp = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 
@@ -190,8 +191,9 @@ class Extras {
 
 type Act = { expr: Expr; opts?: Partial<FrontOpts> };
 const pose = (seed: number, t: number, f: number, a: Act): FrontOpts => {
-  const id = idle(t, seed);
-  return { mode: "stand", expr: a.expr, seed, look: id.look, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, blink: a.expr === "shock" ? 0 : blinkAt(f, seed, SWAPS), ...a.opts };
+  const id = idle(t, seed, BEATS);   // hold still, act on the beats of the narration
+  return { mode: "stand", expr: a.expr, seed, look: id.look, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, headFacing: (a.opts?.facing ?? 0) + id.head,
+    blink: a.expr === "shock" ? 0 : blinkAt(f, seed, SWAPS), ...a.opts };
 };
 /** a 2D sheet of paper held in a hand (the resignation letter) */
 const sheetAt = (p: Pen, o: Outfit, seed: number, hx: number, hy: number) => {
