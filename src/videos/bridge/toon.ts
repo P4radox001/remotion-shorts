@@ -43,7 +43,7 @@ export type Outfit = {
   /** leg width in u (default 5.8) */
   legW?: number;
   /** face style: "dots" = small solid-dot eyes, two-line sleepy eyes, tiny mouth, thin face lines; matte = no gloss shine */
-  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks";
+  faceStyle?: "dots" | "waltz" | "ricks"; matte?: boolean; lightStyle?: "ricks"; sideHair?: boolean;
 };
 export type HairStyle = "classic" | "buzz" | "side" | "spiky" | "curly" | "afro" | "bob" | "long" | "ponytail" | "bun" | "pigtails" | "wavy" | "mohawk" | "bald";
 export const HAIR_STYLES: HairStyle[] = ["classic", "buzz", "side", "spiky", "curly", "afro", "bob", "long", "ponytail", "bun", "pigtails", "wavy", "mohawk", "bald"];
@@ -665,8 +665,11 @@ const hairOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, li
   const part = (x0: number) => p.stroke(R([[x0, crown + 0.04 * HH], [x0 + s * 3 * u, crown + 0.2 * HH]]), 1.4 * u);
   // ricks 3/4 turn: hair wraps down the back of the head as a strip along the turned-away edge (wider the further
   // the turn, tapering to nothing at ear level); drawn first so the cap's edge sits over its top
-  if (FS.rl && !side && facing && FS.td > 0.2 && st !== "bald" && st !== "buzz") {
-    const bk = -Math.sign(facing), y0 = hc - 0.75 * b, y1 = hc + 0.2 * b, wS = (0.1 + 0.14 * FS.td) * a;
+  // sideHair: thin strips down both sides in the front view too (narrower; the turned-away one widens with the turn)
+  const turned = FS.rl && facing && FS.td > 0.2, sides = !FS.rl || side || st === "bald" || st === "buzz" ? [] : o.sideHair ? (turned ? [-Math.sign(facing), Math.sign(facing)] : [-1, 1]) : turned ? [-Math.sign(facing)] : [];
+  for (const bk of sides) {
+    const away = turned && bk === -Math.sign(facing), y0 = hc - 0.75 * b, y1 = hc + (away ? 0.2 : 0.05) * b;
+    const wS = (away ? 0.1 + 0.14 * FS.td : turned ? 0.06 : 0.09) * a;
     const edgePts = hp.filter(([x, y]) => bk * (x - cx) > 0.3 * a && y > y0 && y < y1).sort((m, n) => m[1] - n[1]);
     if (edgePts.length > 2) {
       const out = edgePts.map(([x, y]) => [cx + (x - cx) * 1.03, hc + (y - hc) * 1.03] as P2);
