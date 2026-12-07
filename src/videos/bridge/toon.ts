@@ -104,6 +104,9 @@ export class Pen {
   ol = 12;
   /** glossy sheen strength (0 = matte, as before; ~0.6 = shiny like a lit 3D body). Global so every card picks it up. */
   static gloss = 0;
+  /** volume shading (opt-in, 0..1): full-form gradients instead of edge crescents (lit plateau, core shadow, bounce
+   *  light at the far rim) so flat drawings read as round 3D bodies */
+  static vol = 0;
   /** [angle, cx, cy] rotation about (cx, cy), optional post-translation [.., dx, dy] */
   rot: number[] | null = null;
   /** optional bend applied before rot (clothing wrapped round the torso); paths are subdivided while it is on */
@@ -166,9 +169,18 @@ export class Pen {
     let cx = 0, cy = 0;
     for (const [x, y] of pts) { cx += x / n; cy += y / n; }
     const [gx, gy] = this.P(cx + Math.cos(light) * shift * R, cy + Math.sin(light) * shift * R);
-    const gr = g.createRadialGradient(gx, gy, 0, gx, gy, r1 * R);
-    gr.addColorStop(0, base); gr.addColorStop(r0 / r1, base); gr.addColorStop(1, shadow);
-    this.path(pts, true); g.fillStyle = gr; g.fill();
+    const v = Pen.vol;
+    if (v > 0) {   // sphere: hot lit plateau -> base -> core shadow -> bounce at the far rim
+      const deep = mix(shadow, mul(base, [0.72, 0.68, 0.76]), v), bounce = mix(deep, mix(base, "#ffd9b0", 0.3), 0.5 * v);
+      const gr = g.createRadialGradient(gx, gy, 0, gx, gy, 1.5 * R);
+      gr.addColorStop(0, mix(base, "#ffffff", 0.3 * v)); gr.addColorStop(0.25, base); gr.addColorStop(0.58, mix(base, deep, 0.45));
+      gr.addColorStop(0.86, deep); gr.addColorStop(1, bounce);
+      this.path(pts, true); g.fillStyle = gr; g.fill();
+    } else {
+      const gr = g.createRadialGradient(gx, gy, 0, gx, gy, r1 * R);
+      gr.addColorStop(0, base); gr.addColorStop(r0 / r1, base); gr.addColorStop(1, shadow);
+      this.path(pts, true); g.fillStyle = gr; g.fill();
+    }
     this.sheen(pts, light, R, 1.5);   // heads, hair, hats: pale fills need a stronger spot to read
   }
   /** specular sheen inside a shape: a bright hot spot plus a soft halo, offset toward the light and a little up
@@ -199,9 +211,19 @@ export class Pen {
     for (const [x, y] of pts) { cx += x / n; cy += y / n; const d = x * dx + y * dy; lo = Math.min(lo, d); hi = Math.max(hi, d); }
     const dc = cx * dx + cy * dy;
     const [ax, ay] = this.P(cx + dx * (hi - dc), cy + dy * (hi - dc)), [bx, by] = this.P(cx + dx * (lo - dc), cy + dy * (lo - dc));
-    const gr = g.createLinearGradient(ax, ay, bx, by);
-    gr.addColorStop(0, base); gr.addColorStop(flat, base); gr.addColorStop(1, shadow);
+    const gr = g.createLinearGradient(ax, ay, bx, by), v = Pen.vol;
+    if (v > 0) {   // cylinder: lit edge glint, broad lit face, core shadow, bounce on the far edge
+      const deep = mix(shadow, mul(shadow, [0.8, 0.8, 0.88]), v);
+      gr.addColorStop(0, mix(base, "#ffffff", 0.12 * v)); gr.addColorStop(0.12, mix(base, "#ffffff", 0.2 * v)); gr.addColorStop(0.4, base);
+      gr.addColorStop(0.78, deep); gr.addColorStop(1, mix(deep, base, 0.4 * v));
+    } else { gr.addColorStop(0, base); gr.addColorStop(flat, base); gr.addColorStop(1, shadow); }
     this.path(pts, true); g.fillStyle = gr; g.fill();
+    if (v > 0) {   // vertical form: lighter shoulders, darker toward the hem (the body curves away from a high key light)
+      const [, ty] = this.P(cx, Math.min(...pts.map((q) => q[1]))), [, by2] = this.P(cx, Math.max(...pts.map((q) => q[1])));
+      const vg = g.createLinearGradient(0, ty, 0, by2);
+      vg.addColorStop(0, `rgba(255,255,255,${0.1 * v})`); vg.addColorStop(0.35, "rgba(255,255,255,0)"); vg.addColorStop(0.75, "rgba(0,0,0,0)"); vg.addColorStop(1, `rgba(20,10,30,${0.22 * v})`);
+      this.path(pts, true); g.fillStyle = vg; g.fill();
+    }
     this.sheen(pts, light, 0.5 * (hi - lo), 0.8);
   }
   /** thick-thin ink ring: w(θ) = w0 (1 + k cos(θ − thick)), θ from the contour centroid (canvas angles) */
@@ -1266,6 +1288,10 @@ const bodyFrontImpl = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
       }
       if (o.pocket && !back) { const px = tcx - 0.5 * T.a + 4 * u * facing, py = chin + 0.4 * HH; p.poly([[px - 10 * u, py], [px + 10 * u, py], [px + 9 * u, py + 15 * u], [px - 9 * u, py + 15 * u]], shade(o.jacket, 0.9), 1.8 * u); p.stroke([[px + 4 * u, py - 7 * u], [px + 4 * u, py + 2 * u]], 3 * u, "#3a6fb0"); }
+      if (Pen.vol > 0) {   // the head's soft cast shadow on the chest (offset away from the light) = contact / AO
+        const sx = tcx - Math.cos(light) * 0.12 * T.a;
+        glow(p, 0.1 * T.a, () => p.arc(sx, chin - 0.04 * HH, 0.9 * T.a, 0.2 * HH, 0, 180, 0.2 * HH, `rgba(25,12,35,${0.5 * Pen.vol})`), 1);
+      }
       p.warp = null;
     });
     if (o.sash) { const s = facing || 1; p.poly([[tcx + s * 0.55 * T.a, torsoBot - 0.3 * HH], [tcx + s * 0.75 * T.a, torsoBot + 0.05 * HH], [tcx + s * 0.45 * T.a, torsoBot + 0.02 * HH]], o.sash, 1.6 * u); }
