@@ -28,7 +28,7 @@ import PARAS from "../../../public/japan/paras.json";
 
 const FPS = 30, W = 1080, H = 1920;
 // ---- voice clock -> video clock: each paragraph starts after the previous one plus an acting pause ----
-const LEAD = 0.6, GAPS = [1.4, 1.2, 2.0, 0.9, 1.6, 2.2, 1.4, 1.3, 1.4], TAIL = 2.6;
+const LEAD = 1.8, GAPS = [1.4, 1.2, 2.0, 0.9, 1.6, 2.2, 1.4, 1.3, 1.4], TAIL = 2.6;
 const P = PARAS as [number, number, number][];
 const PV: number[] = []; P.forEach(([a, b], k) => PV.push(k ? PV[k - 1] + (P[k - 1][1] - P[k - 1][0]) + GAPS[k - 1] : LEAD));
 export const JAPAN_FRAMES = Math.round((PV[P.length - 1] + P[P.length - 1][1] - P[P.length - 1][0] + TAIL) * FPS);
@@ -48,7 +48,7 @@ const DAN = CAST.dan.o, BOSS = CAST.boss.o, MAYA = CAST.maya.o, LEO = CAST.leo.o
 
 // ---- shots: [start (video s), id]; paragraph starts from PV, mid-paragraph cuts on word indices (see words.json) ----
 const SH: [number, string][] = [
-  [0, "hook"], [vw(10), "lunch"], [vw(19), "japan"],
+  [0, "tower"], [vw(2), "hook"], [vw(10), "lunch"], [vw(19), "japan"],
   [PV[1], "law"], [vw(31), "article"], [vw(54), "invalid"],
   [PV[2], "fired"], [vw(66), "court1"], [vw(73), "back"],
   [PV[3] - 0.4, "quiet"],
@@ -63,7 +63,7 @@ const shotAt = (t: number) => { let i = 0; for (let k = 0; k < SH.length; k++) i
 const SWAPS = SH.map(([s]) => Math.round(s * FPS));
 
 // ---- extra sets, off to the side of the office (same scene, own lamps) ----
-const NOOK_X = 14, ROOM_X = 28, COURT_X = -14;
+const NOOK_X = 14, ROOM_X = 28, COURT_X = -14, TOWER_X = 120;
 class Extras {
   g = new THREE.Group(); mug: THREE.Group; puddle: THREE.Mesh; tube: THREE.Mesh; roomLamp: THREE.PointLight; gavel: THREE.Group;
   paper: THREE.Mesh; letter: THREE.Mesh; stampDoc: THREE.Mesh; art16: THREE.Mesh; invalid: THREE.Mesh; backpay: THREE.Mesh; tokyo: THREE.Mesh;
@@ -143,6 +143,46 @@ class Extras {
     this.gavel.position.set(0.0, 1.26, -1.71); C.add(this.gavel);
     const cl = new THREE.SpotLight("#ffe2b8", 70, 12, 0.8, 0.5, 2); cl.position.set(-0.8, 3.2, 0.2); cl.target.position.set(0, 1.0, -1.8); cl.castShadow = true; cl.shadow.mapSize.set(1024, 1024); cl.shadow.bias = -0.0004;
     C.add(cl, cl.target); this.lamps.push(cl);
+
+    // Tokyo street: a tall glass office tower (Dan's company), two neighbours, a road, a sky with a far skyline
+    const T = new THREE.Group(); T.position.x = TOWER_X; G.add(T);
+    const facade = (cols: number, rows: number, glass: [string, string], frame: string, seed: number, stone = false) => canvasTex(512, 1024, (c) => {
+      c.fillStyle = frame; c.fillRect(0, 0, 512, 1024);
+      const cw = 512 / cols, rh = 1024 / rows; let s = seed;
+      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+        const x = k * cw + (stone ? cw * 0.22 : 3), y = r * rh + (stone ? rh * 0.2 : 3), w = cw * (stone ? 0.56 : 1) - (stone ? 0 : 6), h = rh * (stone ? 0.6 : 1) - (stone ? 0 : 6);
+        const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, glass[0]); g.addColorStop(1, glass[1]); c.fillStyle = g; c.fillRect(x, y, w, h);
+        if (rnd() < 0.12) { c.fillStyle = "rgba(255,226,160,0.55)"; c.fillRect(x, y, w, h); }          // a lit office
+        else if (rnd() < 0.25) { c.fillStyle = "rgba(255,255,255,0.18)"; c.fillRect(x, y, w * 0.4, h); } // sky glint
+      }
+      if (!stone) { c.fillStyle = "rgba(255,255,255,0.10)"; c.beginPath(); c.moveTo(0, 1024); c.lineTo(512, 300); c.lineTo(512, 520); c.lineTo(0, 1024); c.fill(); }   // big diagonal reflection
+    });
+    const tower = (x: number, z: number, w: number, h: number, d: number, tex: THREE.Texture, crown?: string) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam({ map: tex })); m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; T.add(m);
+      if (crown) box(T, lam({ color: crown }), x - w / 2 - 0.3, x + w / 2 + 0.3, h, h + 1.2, z - d / 2 - 0.3, z + d / 2 + 0.3);
+      return m;
+    };
+    tower(0, -32, 16, 58, 14, facade(8, 30, ["#5f8fbf", "#a9cbe6"], "#d9dee4", 7), "#c7ccd2");                  // the company
+    box(T, lam({ map: facade(6, 3, ["#7aa4c8", "#bcd7ec"], "#cfd5dc", 9) }), -6, 6, 58, 64, -37, -27);           // stepped crown
+    box(T, lam({ color: "#9aa2ab" }), -0.25, 0.25, 64, 74, -32.25, -31.75);                                      // mast
+    box(T, lam({ color: "#2b3340" }), -8.2, 8.2, 0, 5.5, -39.2, -24.8);                                          // dark lobby band
+    box(T, lam({ color: "#e9ecef" }), -4, 4, 5.5, 6.0, -24.8, -22.5);                                            // entrance canopy
+    const corp = sign("MIRAI CORP.", "", 4.2, "#c0392b"); corp.position.set(0, 8.2, -24.85); T.add(corp);
+    tower(-23, -38, 18, 44, 14, facade(6, 18, ["#c9b48e", "#e6d6b4"], "#efe6d2", 3, true), "#d8cbb0");            // stone neighbour
+    tower(22, -36, 15, 38, 12, facade(7, 20, ["#3d4f63", "#6f8aa3"], "#2e3946", 5), "#3a4654");                  // dark neighbour
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(160, 60), lam({ map: canvasTex(256, 256, (c) => {
+      c.fillStyle = "#5c6168"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#eef0f2"; for (let i = 0; i < 8; i++) c.fillRect(i * 32 + 6, 0, 18, 256);   // crossing
+    }, [10, 1]) })); road.rotation.x = -Math.PI / 2; road.position.z = 5; road.receiveShadow = true; T.add(road);
+    box(T, lam({ color: "#b9b2a6" }), -80, 80, 0, 0.18, -24.8, -17);                                             // pavement
+    for (const lx of [-14, 14]) { box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 0.12, 0, 7, -18.3, -18.06); box(T, lam({ color: "#3a4048" }), lx - 0.12, lx + 1.6, 6.9, 7.1, -18.3, -18.06); }
+    const city = new THREE.Mesh(new THREE.PlaneGeometry(240, 170), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 720, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, "#5fa2e0"); g.addColorStop(0.75, "#cfe6f6"); g.addColorStop(1, "#e8f2f8"); c.fillStyle = g; c.fillRect(0, 0, 1024, 720);
+      c.fillStyle = "rgba(255,255,255,0.9)"; for (const [x, y, s] of [[160, 140, 1], [620, 90, 1.3], [880, 200, 0.8]]) { c.beginPath(); for (const [dx, dy, rr] of [[0, 0, 34], [40, -14, 42], [86, 0, 32], [44, 12, 36]]) c.arc(x + dx * s, y + dy * s, rr * s, 0, 7); c.fill(); }
+      c.fillStyle = "#a9bccd"; for (let i = 0; i < 26; i++) { const w = 28 + (i * 37) % 34, h = 60 + (i * 53) % 120; c.fillRect(i * 40 - 6, 720 - h, w, h); }
+    }) })); city.position.set(0, 58, -52); city.layers.set(NOINK); T.add(city);
+    const sun = new THREE.SpotLight("#fff1dc", 2.6, 0, 0.55, 0.3, 0); sun.position.set(30, 70, 30); sun.target.position.set(0, 15, -30);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; T.add(sun, sun.target); this.lamps.push(sun);
   }
   /** pop-in scale for wall signs (0 hidden .. 1 shown with a little overshoot) */
   pop(m: THREE.Object3D, k: number) { m.visible = k > 0; m.scale.setScalar(k > 0 ? spring(k * 0.7) : 1); }
@@ -182,6 +222,10 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
   const N = (v3: [number, number, number], X: number): [number, number, number] => [v3[0] + X, v3[1], v3[2]];
 
   switch (s) {
+    case "tower": {   // establishing: street level in Tokyo, the camera tilts down the glass tower to its entrance
+      const p = ease(lt / (SH[i + 1][0] - t0)), X = TOWER_X;
+      return { st: { cam: [X + 5, 1.7, 24 - 4 * p], look: [X, 40 - 30 * p, -30], cInf: 1 }, mood: ["normal", "normal", 0] };
+    }
     case "hook": {   // Dan at his desk, proud; then knocks the coffee over
       sitAt(dan, 0.2); sitAt(maya, -1.3);
       draw(dan, DAN, 4, { expr: t > vw(5) ? "nervous" : "smug", opts: { mode: "sit", facing: 0.1, hands: t > vw(4) && t < vw(6) ? { R: { x: 62, y: 0.55, front: true } } : undefined } });

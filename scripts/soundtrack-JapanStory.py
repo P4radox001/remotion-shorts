@@ -14,7 +14,7 @@ if os.path.exists(FF): subprocess.run([FF, "-y", "-loglevel", "error", "-i", os.
 
 # ---- the video clock (mirror of JapanStory.tsx)
 WR = json.load(open(os.path.join(D, "words.json"))); P = json.load(open(os.path.join(D, "paras.json")))
-LEAD, GAPS, TAIL = 0.6, [1.4, 1.2, 2.0, 0.9, 1.6, 2.2, 1.4, 1.3, 1.4], 2.6
+LEAD, GAPS, TAIL = 1.8, [1.4, 1.2, 2.0, 0.9, 1.6, 2.2, 1.4, 1.3, 1.4], 2.6
 PV = []
 for k, (a, b, _) in enumerate(P): PV.append(PV[k - 1] + (P[k - 1][1] - P[k - 1][0]) + GAPS[k - 1] if k else LEAD)
 END = round((PV[-1] + P[-1][1] - P[-1][0] + TAIL) * 30) / 30
