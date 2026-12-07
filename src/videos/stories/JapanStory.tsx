@@ -208,7 +208,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       const reading = s === "article";
       draw(boss, BOSS, 21, { expr: reading ? (t > vw(42) ? "nervous" : "neutral") : "stern", opts: { mode: "sit", facing: reading ? -0.2 : 0.3, look: reading ? -0.6 : 0.6 } });
       draw(dan, DAN, 4, { expr: reading ? "smug" : "neutral", opts: { facing: -0.5, hands: reading ? { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } : undefined } });
-      return reading ? { st: { cam: [-1.0, 1.65, 0.6 - 0.35 * ease(lt / 6)], look: [-1.25, 1.75, -2.9], cInf: 9 }, mood: ["normal", "normal", 0] }
+      return reading ? { st: { cam: [-1.0, 1.95, 0.6 - 0.35 * ease(lt / 6)], look: [-1.25, 1.75, -2.9], cInf: 9 }, mood: ["normal", "normal", 0] }
         : { st: { cam: [-0.7, 1.35, 2.4 - 0.4 * ease(lt / 2.5)], look: [-0.85, 1.1, -1.2], cInf: 6 }, mood: ["normal", "normal", 0] };
     }
     case "invalid": {   // INVALID stamps onto the wall
@@ -231,11 +231,11 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     case "court1": case "court2": {   // the court: the gavel comes down for the worker
       const C = COURT_X, first = s === "court1";
       gavelHit(first ? vw(70) : vw(186));
-      leo.place(C + 0.0, -2.0, cam, 0.45);
+      leo.place(C + 0.0, -2.75, cam);
       draw(leo, LEO, 41, { expr: "stern", opts: { hands: { R: { x: 40, y: 0.1, front: true } }, facing: 0.1 } });   // the judge behind the bench
       if (!first) { dan.place(C - 0.7, -0.6, cam); draw(dan, DAN, 4, { expr: t > vw(186) ? "laugh" : "nervous", opts: t > vw(186) ? { hands: gesture("hands_up", spring((t - vw(186)) / 0.3), t) } : {} }); }
       const k = first ? lt / (SH[i + 1][0] - t0) : lt / 4;
-      return { st: first ? insert([C, 1.3, -1.8], 0.95 - 0.15 * ease(k), [0.15, 0.35, 1], 0, 9, 0.02) : { cam: [C - 0.3, 1.55, 2.6 - 0.4 * ease(k)], look: [C - 0.2, 1.35, -1.6], cInf: 5 }, mood: ["normal", "normal", 0] };
+      return { st: first ? insert([C, 1.55, -2.2], 1.9 - 0.3 * ease(k), [0.15, 0.2, 1], 0, 7, 0.02) : { cam: [C - 0.3, 1.55, 2.6 - 0.4 * ease(k)], look: [C - 0.2, 1.35, -1.6], cInf: 5 }, mood: ["normal", "normal", 0] };
     }
     case "back": {   // Dan walks back in with a grin; BACK PAY pops
       x.pop(x.backpay, ramp(t, vw(78) - 0.1, vw(78) + 0.4));
@@ -261,7 +261,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       draw(dan, DAN, 4, idleDan);
       const p = ease(lt / 6);
       return s === "window" ? { st: { cam: [X + 0.2, 1.5, 1.4 - 0.5 * p], look: [X, 1.3, -2.6], cInf: 4 }, mood: ["normal", "normal", 0] }
-        : { st: { cam: [X - 0.1, 1.2, -0.55 - 0.25 * p], look: [X, 1.1, -2.45], cInf: 12 }, mood: ["normal", "lonely", 0.4 * p] };
+        : { st: { cam: [X - 0.1, 1.3, 0.2 - 0.3 * p], look: [X, 1.1, -2.45], cInf: 12 }, mood: ["normal", "lonely", 0.4 * p] };
     }
     case "room": case "tasks": case "giveup": case "bored": {   // the expulsion room: Dan's back to us at a desk facing a bare wall
       const X = ROOM_X, back = s === "room" || s === "bored";
@@ -271,9 +271,9 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       else { dan.place(X, -2.15, cam); draw(dan, DAN, 4, { expr: "neutral", opts: { back: true, idle: 0, tilt: s === "bored" ? -3 * ease(lt / 4) : 0 } }); }
       const p = ease(lt / (s === "bored" ? 5 : 3));
       if (s === "room") return { st: { cam: [X + 0.4, 1.7, 1.8 - 0.6 * p], look: [X, 1.2, -2.6], cInf: 4 }, mood: ["lonely", "lonely", 0] };
-      if (s === "tasks") return { st: { cam: [X + 0.55, 1.35, -0.6 - 0.2 * p], look: [X + 0.15, 1.05, -2.6], cInf: 10 }, mood: ["lonely", "lonely", 0] };
-      if (s === "giveup") return { st: { cam: [X - 0.1, 1.3, -0.4 - 0.3 * p], look: [X - 0.1, 1.2, -2.2], cInf: 12 }, mood: ["lonely", "lonely", 0] };
-      return { st: { cam: [X, 1.45, 0.6 - 1.2 * p], look: [X, 1.25, -2.8], cInf: 7 }, mood: ["lonely", "lonely", 0] };
+      if (s === "tasks") return { st: { cam: [X + 0.6, 1.4, 0.4 - 0.2 * p], look: [X + 0.15, 1.15, -2.4], cInf: 8 }, mood: ["lonely", "lonely", 0] };
+      if (s === "giveup") return { st: { cam: [X - 0.1, 1.35, 0.5 - 0.3 * p], look: [X - 0.1, 1.2, -2.2], cInf: 9 }, mood: ["lonely", "lonely", 0] };
+      return { st: { cam: [X, 1.5, 1.7 - 0.8 * p], look: [X, 1.25, -2.8], cInf: 6 }, mood: ["lonely", "lonely", 0] };
     }
     case "quit": {   // Dan hands in his letter; the boss smiles and stamps it
       sitAt(boss, -1.3); dan.place(-0.55, -0.95, cam);
