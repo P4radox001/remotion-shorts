@@ -10,8 +10,9 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { bodyFront, bodySide, handPoint, Expr, FrontOpts, Outfit, Pen } from "../bridge/toon";
-import { idle, beatsFrom, blinkAt, ease, spring, wobble, gesture } from "../bridge/life";
+import { bodyFront, bodySide, handPoint, Expr, FrontOpts, Outfit, Pen, fxBurst } from "../bridge/toon";
+import { idle, beatsFrom, blinkAt, ease, spring, wobble, gesture, jolt } from "../bridge/life";
+import { SU } from "../bridge/cast";
 import { InkPass, NOINK } from "../bridge/ink";
 import { LensBlur, GrainEffect, SharpenEffect } from "../bridge/lensblur";
 import { GradeEffect, GRADE_ROOM } from "../bridge/grade";
@@ -199,7 +200,18 @@ class Extras {
   pop(m: THREE.Object3D, k: number) { m.visible = k > 0; m.scale.setScalar(k > 0 ? spring(k * 0.7) : 1); }
 }
 
-type Act = { expr: Expr; opts?: Partial<FrontOpts> };
+/** hit: time of a big reaction beat -> a startle hop (anticipation dip, hop, head wobble) and a pop of rays */
+type Act = { expr: Expr; opts?: Partial<FrontOpts>; hit?: number };
+/** the coworkers behind the glass react to what happens in the office (redrawn only when their reaction changes) */
+let crowdKey = "";
+const crowdReact = (o: Office, t: number, react: Expr | null, tHit: number, look: number) => {
+  const step = react ? Math.min(o.crowd.length, Math.floor((t - tHit) / 0.12) + 1) : 0;   // they turn one after another
+  const key = `${react}|${step}|${look}`; if (key === crowdKey) return; crowdKey = key;
+  o.crowd.forEach((m, i) => {
+    const on = react && i < step;
+    m.card.draw((p) => bodyFront(p, m.who, { mode: m.sit ? "sit" : "stand", expr: on ? react! : m.expr, seed: m.seed, blink: 0, facing: on ? 0.35 * look : m.facing, look: on ? look : 0.5 * Math.sign(m.facing) }), 1);
+  });
+};
 const pose = (seed: number, t: number, f: number, a: Act): FrontOpts => {
   const id = idle(t, seed, BEATS);   // hold still, act on the beats of the narration
   return { mode: "stand", expr: a.expr, seed, look: id.look, tilt: id.tilt, headTilt: id.headTilt, squash: id.squash, headFacing: (a.opts?.facing ?? 0) + id.head,
@@ -234,7 +246,21 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
   x.gavel.rotation.x = 0;
   const flick = s === "room" || s === "tasks" || s === "giveup" || s === "bored" ? (Math.sin(t * 37) > 0.93 || (t % 3.7) < 0.08 ? 0.35 : 1) : 1;
   x.roomLamp.intensity = 9 * flick; (x.tube.material as THREE.MeshBasicMaterial).color.setScalar(3.4 * flick);
-  const draw = (c: Card3D, who: Outfit, seed: number, a: Act, extra?: (p: Pen) => void) => c.draw((p) => { bodyFront(p, who, pose(seed, t, f, a)); extra?.(p); }, 1);
+  const draw = (c: Card3D, who: Outfit, seed: number, a: Act, extra?: (p: Pen) => void) => {
+    const j = a.hit !== undefined && t > a.hit - 0.15 && t < a.hit + 1.2 ? jolt(t, a.hit) : null;
+    if (j) c.group.position.y -= j.hop * SU * (a.opts?.mode === "sit" ? 0.45 : 1);
+    c.draw((p) => {
+      const o = pose(seed, t, f, a); if (j) o.squash = (o.squash ?? 0) + j.squash;
+      bodyFront(p, who, o);
+      const u = a.hit !== undefined ? (t - a.hit) / 0.45 : -1;
+      if (u > 0 && u < 1) { p.g.save(); p.g.translate(300, 230); p.g.scale(0.62, 0.62); fxBurst(p, u, "#fff3b0", 12, 150, 330); p.g.restore(); }
+      extra?.(p);
+    }, 1);
+  };
+  if (o.crowd.length) {   // the glass wall: who is watching, and how they react
+    const r: [Expr | null, number, number] = s === "fired" ? ["shock", vw(64), 1] : s === "back" ? ["grin", t0 + 1.3, 1] : s === "quit" ? ["sad", vw(146), 1] : s === "hook" ? ["laugh", vw(5) + 0.2, 1] : [null, 0, 0];
+    crowdReact(o, t, t >= r[1] ? r[0] : null, r[1], r[2]);
+  }
   const sitAt = (c: Card3D, X: number, Z = -1.45) => c.place(X, Z, cam, 0.35);
   const gavelHit = (tHit: number) => { const k = t - tHit; x.gavel.rotation.x = k < -0.25 ? 0 : k < 0 ? -0.9 * ease((k + 0.25) / 0.25) : -0.9 * Math.exp(-14 * k) * Math.cos(10 * k) * (k < 0.08 ? 1 : 0.4); };
   const N = (v3: [number, number, number], X: number): [number, number, number] => [v3[0] + X, v3[1], v3[2]];
@@ -246,7 +272,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     }
     case "hook": {   // Dan at his desk, proud; then knocks the coffee over
       sitAt(dan, 0.2); sitAt(maya, -1.3);
-      draw(dan, DAN, 4, { expr: t > vw(5) ? "nervous" : "smug", opts: { mode: "sit", facing: 0.1, hands: t > vw(4) && t < vw(6) ? { R: { x: 62, y: 0.55, front: true } } : undefined } });
+      draw(dan, DAN, 4, { hit: vw(5), expr: t > vw(5) ? "nervous" : "smug", opts: { mode: "sit", facing: 0.1, hands: t > vw(4) && t < vw(6) ? { R: { x: 62, y: 0.55, front: true } } : undefined } });
       draw(maya, MAYA, 33, { expr: t > vw(6) ? "stern" : "neutral", opts: { mode: "sit", facing: 0.35, look: t > vw(5) ? 0.8 : 0 } });
       // open close and a little low (he is proud), slow push in; Dan on the left third so the mug sits in the frame
       return { st: frame(DAN_DESK, "mcu", { dir: [0.3, 1], third: -1, push: ease(lt / 5) }), mood: ["normal", "normal", 0] };
@@ -261,7 +287,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     case "japan": {   // "But Dan works in Japan": TOKYO pops on the wall, Dan relaxes, the boss deflates
       x.pop(x.tokyo, ramp(t, vw(23) - 0.1, vw(23) + 0.4));
       sitAt(dan, 0.2); boss.place(1.0, -2.2, cam);
-      draw(dan, DAN, 4, { expr: t > vw(23) ? "smug" : "neutral", opts: { mode: "sit", facing: 0.1 } });
+      draw(dan, DAN, 4, { hit: vw(23), expr: t > vw(23) ? "smug" : "neutral", opts: { mode: "sit", facing: 0.1 } });
       draw(boss, BOSS, 21, { expr: t > vw(23) ? "pained" : "stern", opts: { facing: -0.4, hands: t > vw(23) ? gesture("limp", 1, t) : undefined } });
       return { st: { cam: [0.0, 1.55, 4.6 - 0.4 * ease(lt / 2)], look: [0.0, 1.45, -2.0], cInf: 3 }, mood: ["normal", "normal", 0] };
     }
@@ -269,7 +295,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       x.pop(x.art16, ramp(t, vw(32) - 0.1, vw(32) + 0.4));
       sitAt(boss, -1.3); dan.place(-0.35, -0.95, cam);
       const reading = s === "article";
-      draw(boss, BOSS, 21, { expr: reading ? (t > vw(42) ? "nervous" : "neutral") : "stern", opts: { mode: "sit", facing: reading ? -0.2 : 0.3, look: reading ? -0.6 : 0.6 } });
+      draw(boss, BOSS, 21, { hit: reading ? vw(42) : undefined, expr: reading ? (t > vw(42) ? "nervous" : "neutral") : "stern", opts: { mode: "sit", facing: reading ? -0.2 : 0.3, look: reading ? -0.6 : 0.6 } });
       draw(dan, DAN, 4, { expr: reading ? "smug" : "neutral", opts: { facing: -0.5, hands: reading ? { L: { x: -38, y: 0.8 }, R: { x: 38, y: 0.8 } } : undefined } });
       return reading ? { st: { cam: [-1.0, 1.95, 0.6 - 0.35 * ease(lt / 6)], look: [-1.25, 1.75, -2.9], cInf: 9 }, mood: ["normal", "normal", 0] }
         // the boss tries: close on him from screen-left, Dan out of frame
@@ -278,7 +304,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
     case "invalid": {   // INVALID stamps onto the wall
       x.pop(x.art16, 1); x.pop(x.invalid, ramp(t, vw(57) - 0.15, vw(57) + 0.25));
       sitAt(boss, -1.3); dan.place(-0.35, -0.95, cam);
-      draw(boss, BOSS, 21, { expr: t > vw(57) ? "pained" : "nervous", opts: { mode: "sit", facing: 0.2 } });
+      draw(boss, BOSS, 21, { hit: vw(57), expr: t > vw(57) ? "pained" : "nervous", opts: { mode: "sit", facing: 0.2 } });
       draw(dan, DAN, 4, { expr: "smug", opts: { facing: -0.4 } });
       const kick = wobble(t, vw(57), 0.03, 9);
       return { st: { cam: [-0.75 + kick, 1.55, 1.9], look: [-0.75, 1.5, -2.5], cInf: 5 }, mood: ["normal", "normal", 0] };
@@ -299,7 +325,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       gavelHit(first ? vw(70) : vw(186));
       leo.place(C + 0.0, -2.75, cam);
       draw(leo, LEO, 41, { expr: "stern", opts: { hands: { R: { x: 40, y: 0.1, front: true } }, facing: 0.1 } });   // the judge behind the bench
-      if (!first) { dan.place(C - 0.7, -0.6, cam); draw(dan, DAN, 4, { expr: t > vw(186) ? "laugh" : "nervous", opts: t > vw(186) ? { hands: gesture("hands_up", spring((t - vw(186)) / 0.3), t) } : {} }); }
+      if (!first) { dan.place(C - 0.7, -0.6, cam); draw(dan, DAN, 4, { hit: vw(186), expr: t > vw(186) ? "laugh" : "nervous", opts: t > vw(186) ? { hands: gesture("hands_up", spring((t - vw(186)) / 0.3), t) } : {} }); }
       const k = first ? lt / (SH[i + 1][0] - t0) : lt / 4;
       return { st: first ? insert([C, 1.55, -2.2], 1.9 - 0.3 * ease(k), [0.15, 0.2, 1], 0, 7, 0.02) : { cam: [C - 0.3, 1.55, 2.6 - 0.4 * ease(k)], look: [C - 0.2, 1.35, -1.6], cInf: 5 }, mood: ["normal", "normal", 0] };
     }
@@ -309,7 +335,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       const inK = ramp(t, t0, t0 + 1.4);
       dan.place(1.9 - 1.8 * inK, -2.4 + 1.3 * inK, cam, 0, inK < 1);
       dan.draw((p) => (inK < 1 ? bodySide(p, DAN, { mode: "stroll", phase: (t * 1.2) % 1, expr: "grin", seed: 4, blink: 0 })
-        : bodyFront(p, DAN, pose(4, t, f, { expr: "grin", opts: { hands: gesture("hands_up", spring((t - t0 - 1.4) / 0.3), t) } }))), 1);
+        : bodyFront(p, DAN, pose(4, t, f, { expr: "laugh", opts: { hands: gesture("hands_up", spring((t - t0 - 1.4) / 0.3), t) } }))), 1);
       draw(boss, BOSS, 21, { expr: t > vw(78) ? "pained" : "shock", opts: { mode: "sit", facing: 0.3 } });
       // triumph: low angle on the spot he walks into, BACK PAY above him; he enters from frame right
       return { st: frame([0.1, HEAD_Y, -1.1], "low", { dir: [0.15, 1], third: -1, push: ease((lt - 1.4) / 2) }), mood: ["normal", "normal", 0] };
@@ -356,7 +382,7 @@ const animate = (o: Office, x: Extras, t: number, f: number, cam: THREE.Vector3)
       x.letter.visible = handed && !stamped; x.stampDoc.visible = stamped;
       for (const d of [x.letter, x.stampDoc]) d.position.set(-1.05, 0.776, -0.75);
       draw(dan, DAN, 4, { expr: handed ? "dazed" : "pained", opts: { facing: -0.5, hands: handed ? undefined : { L: { x: -66, y: 0.35 } } } }, handed ? undefined : (p) => sheetAt(p, DAN, 4, -66, 0.35));
-      draw(boss, BOSS, 21, { expr: stamped ? "grin" : handed ? "smile" : "neutral", opts: { mode: "sit", facing: 0.3, hands: stamped && t < vw(151) ? { R: { x: 60, y: 0.55 + 0.2 * Math.max(0, Math.sin((t - vw(150)) * 16)), front: true } } : undefined } });
+      draw(boss, BOSS, 21, { hit: vw(150), expr: stamped ? "grin" : handed ? "smile" : "neutral", opts: { mode: "sit", facing: 0.3, hands: stamped && t < vw(151) ? { R: { x: 60, y: 0.55 + 0.2 * Math.max(0, Math.sin((t - vw(150)) * 16)), front: true } } : undefined } });
       // a touch high over the desk: both faces, the letter between them, slow push
       return { st: { cam: [-0.9, 1.95, 1.7 - 0.3 * ease(lt / 4)], look: [-0.95, 1.0, -1.0], cInf: 6 }, mood: ["normal", "normal", 0] };
     }

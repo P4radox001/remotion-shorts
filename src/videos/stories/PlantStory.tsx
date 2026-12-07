@@ -150,18 +150,24 @@ const backOffice = (S: THREE.Group, wallM: THREE.Material, trimM: THREE.Material
   }
   // coworkers: our own cast (people.ts), seated, drawn once onto small cards
   const who = [11, 14, 7, 12, 3], eye = new THREE.Vector3(-3, 1.5, 9);
+  const crowd: Crowd[] = [];
   seats.filter((_, i) => i % 2 === 0 || i === 3).slice(0, who.length).forEach(([x, z], i) => {
     const c = new Card3D(0.7); c.lit(0.75, 0.25); c.place(x, z, eye, 0.35);
-    c.draw((p) => bodyFront(p, person(who[i]), { mode: "sit", expr: (["neutral", "smile", "bored", "neutral", "smug"] as Expr[])[i], seed: who[i], blink: 0, facing: i % 2 ? 0.3 : -0.3, look: i % 2 ? 0.5 : -0.5 }), 1);
-    S.add(c.group);
+    const m: Crowd = { card: c, who: person(who[i]), seed: who[i], sit: true, facing: i % 2 ? 0.3 : -0.3, expr: (["neutral", "smile", "bored", "neutral", "smug"] as Expr[])[i] };
+    c.draw((p) => bodyFront(p, m.who, { mode: "sit", expr: m.expr, seed: m.seed, blink: 0, facing: m.facing, look: i % 2 ? 0.5 : -0.5 }), 1);
+    S.add(c.group); crowd.push(m);
   });
   // two standing near the glass (heads clear the sill), chatting
   for (const [x, z, id, fc, ex] of [[-3.2, -3.75, 8, 0.4, "grin"], [-2.7, -3.85, 13, -0.4, "smile"]] as [number, number, number, number, Expr][]) {
     const c = new Card3D(0.7); c.lit(0.75, 0.25); c.place(x, z, eye);
-    c.draw((p) => bodyFront(p, person(id), { mode: "stand", expr: ex, seed: id, blink: 0, facing: fc, look: Math.sign(fc) }), 1);
-    S.add(c.group);
+    const m: Crowd = { card: c, who: person(id), seed: id, sit: false, facing: fc, expr: ex };
+    c.draw((p) => bodyFront(p, m.who, { mode: "stand", expr: ex, seed: id, blink: 0, facing: fc, look: Math.sign(fc) }), 1);
+    S.add(c.group); crowd.push(m);
   }
+  return crowd;
 };
+/** a coworker in the back office: drawn once at build time; a story can redraw them to react (look, expression) */
+export type Crowd = { card: Card3D; who: Outfit; seed: number; sit: boolean; facing: number; expr: Expr };
 class Office {
   root = new THREE.Group(); set = new THREE.Group(); chairs = new THREE.Group(); plantG = new THREE.Group(); cast = new THREE.Group();
   hemi = new THREE.HemisphereLight("#b8c8ea", "#5a4a44", 1.7); spot = new THREE.SpotLight("#ffd9a0", 80, 14, 0.8, 0.5, 2);
@@ -170,6 +176,8 @@ class Office {
   ana = new Card3D(); ben = new Card3D(); kit = new Card3D(); cleaner = new Card3D();
   leaves: { m: THREE.MeshLambertMaterial; c: THREE.Color }[] = [];
   bright: boolean;
+  /** bright office: the coworkers behind the glass */
+  crowd: Crowd[] = [];
   /** bright office only: warm low sun through a window off screen-left, cast as a four-pane patch with shadows */
   sun = new THREE.SpotLight("#ffc25a", 120, 18, 0.2, 0.05, 1.4);
   /** bright: clean modern office (flat pale walls, blue carpet tiles, ceiling grid with light panels, dressed desks and
@@ -183,7 +191,7 @@ class Office {
     const z0 = WALL_Z - 0.2, dl = DOOR_X - DOOR_W / 2, dr = DOOR_X + DOOR_W / 2, wz = WALL_Z + 0.05;
     if (B) {   // left of GX the back wall is a glass partition (sill 0.95 m, head 2.35 m) onto a second open office
       box(S, wallM, GX, dl, 0, 9, z0, WALL_Z); box(S, wallM, -8, GX, 0, 0.95, z0, WALL_Z); box(S, wallM, -8, GX, 2.35, 9, z0, WALL_Z);
-      backOffice(S, wallM, trimM, z0);
+      this.crowd = backOffice(S, wallM, trimM, z0);
     } else box(S, wallM, -8, dl, 0, 9, z0, WALL_Z); box(S, wallM, dr, 8, 0, 9, z0, WALL_Z); box(S, wallM, dl, dr, DOOR_H, 9, z0, WALL_Z);
     const wh = B ? 0.12 : 1.0;   // bright: a skirting board, not a dark wainscot
     box(S, woodM, -8, dl - 0.12, 0, wh, WALL_Z, wz); box(S, woodM, dr + 0.12, 8, 0, wh, WALL_Z, wz);
