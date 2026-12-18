@@ -453,11 +453,14 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const legs: [number, P][] = [[-1, po.footL ?? [footDef(-1)[0], 0]], [1, po.footR ?? [footDef(1)[0], 0]]];
   const order = turn > 0 ? legs : [...legs].reverse();
   for (const [s, f] of order) {
-    const H = hip(s), F: P = [f[0], -f[1]], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : s;
+    // the leg ends at the ankle (half a stroke above the sole) and bends straight into the foot: one ink line, same
+    // thickness, round toe (reference feet are an L, not a separate bar); a lifted foot points its toe down
+    const H = hip(s), F: P = [f[0], -f[1] - LW / 2], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : s;
     const E = joint(H, F, LEG / 2, LEG / 2 + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = 0.15 * W, tilt = clamp(f[1] / 60, 0, 1) * 55 * DEG;
+    const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
     limb(g, [H, E, F], LW);
-    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = 0.17 * W;
-    g.lineCap = "round"; g.strokeStyle = INK; g.lineWidth = LW * 1.15; g.beginPath(); g.moveTo(F[0] - fd * 4, F[1] - 7); g.lineTo(F[0] + fd * fl, F[1] - 4 + (f[1] > 0 ? -f[1] * 0.1 : 0)); g.stroke();
+    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
   }
   // body group: lean about the hips
   g.save(); g.translate(0, bob); g.translate(0, HIP_Y); g.rotate(lean); g.translate(0, -HIP_Y);
