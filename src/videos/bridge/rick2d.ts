@@ -38,7 +38,7 @@ const SH_Y = CHIN + 0.12 * W;   // arms leave the torso side just under the chin
 const ARM = HH * 1.0, LEG = -HIP_Y;
 const LW = 0.072 * W, AW = 0.07 * W, HAND = 0.075 * W;   // limbs: plain thick ink strokes ~7 % W, no rim stripe (traced frames)
 // outline measured on 60 reference heads: 5.0 % W on the lit side, 6.8 % on the shade side (line_shape_report.md)
-const OUT_THIN = 0.12 * W, OUT_SHADE = 0.078 * W;   // traced frames: lower-head ink 6.8-7.4 % W   // stroke (half outside = 0.048 W) + ink copy offset toward the shade
+const OUT_THIN = 0.15 * W, OUT_SHADE = 0.095 * W;   // traced frames: lower-head ink 6.8-7.4 % W (0.12 measured only 4.5 % in a close-up render)   // stroke (half outside = 0.048 W) + ink copy offset toward the shade
 const LIGHT: P = [-0.6, -0.8];   // painted key from the upper left
 const SHADE: P = [-LIGHT[0], -LIGHT[1]];
 
