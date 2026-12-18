@@ -100,7 +100,7 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGr
   g.fillStyle = fill; g.fill(shape);
   return shape;
 };
-const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.08 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.07 * W;
+const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.066 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.062 * W;   // render measured 10 % on the right with 0.08 (ref 7)
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
@@ -154,7 +154,7 @@ const torsoPath = () => smoothPath(TORSO_PTS);const drawTorso = (g: CanvasRender
   for (let i = 0; i < nb; i++) { const y = CHIN + 60 + i * 46, x = wrapX(y, lk.topStyle === "vest" ? 0.42 : 0.06); g.beginPath(); g.arc(x, y, 0.022 * W, 0, 7); g.fillStyle = "#f4f1ea"; g.fill(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke(); }
   if (lk.badge) { const y = CHIN + 70, x = wrapX(y, 0.5); g.fillStyle = lk.badge; g.fillRect(x - 26, y - 13, 52, 26); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(x - 26, y - 13, 52, 26); }
   // head shadow under the chin, glossy streak on the lit flank, rim on the shade edge
-  const hs = g.createRadialGradient(0, CHIN - 30, 10, 0, CHIN - 30, RX * 0.9); hs.addColorStop(0, "rgba(30,15,35,0.32)"); hs.addColorStop(1, "rgba(30,15,35,0)");
+  const hs = g.createRadialGradient(0, CHIN - 30, 10, 0, CHIN - 30, RX * 0.9); hs.addColorStop(0, "rgba(30,15,35,0.1)");   // light: the reference torso stays bright under the chin hs.addColorStop(1, "rgba(30,15,35,0)");
   g.fillStyle = hs; g.fillRect(-T_MAX, T_TOP, 2 * T_MAX, RX + 20);
   const sp = g.createLinearGradient(-T_MAX * 0.85, 0, -T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
   g.filter = "blur(7px)"; g.fillStyle = sp; g.beginPath(); g.ellipse(-0.62 * T_MAX, (CHIN + T_BOT) / 2 + 10, 0.3 * T_MAX, (T_BOT - CHIN) * 0.36, 0, 0, Math.PI * 2); g.fill(); g.filter = "none";
