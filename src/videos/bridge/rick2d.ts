@@ -186,7 +186,7 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
-  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.06 * W); g.fillStyle = lit; g.fill(shape);   // band measured -10 with 0.05/0.085 (ref -6)
+  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = lit; g.fill(shape);   // bottom band: -10 at 0.085, -8.1 at 0.06 (ref -6.3); right edge -6.0 at 0.035 (ref -6.0)
   g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
@@ -478,7 +478,8 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   // the body (chin, hip, holding something): then it is drawn over the torso
   // arms are drawn in front of the torso from a round root under the chin, and the head goes over the roots (reference
   // joins); only a hand raised over the face is drawn after the head; the far arm of a turned figure goes behind
-  const overFace = (s: number) => { const h = hands[s]; return !!h && s !== farSide && h[1] < CHIN + 0.1 * W && Math.abs(h[0]) < 0.55 * W; };
+  // a hand raised to head height is drawn after the head (else the head hides it), whatever its x
+  const overFace = (s: number) => { const h = hands[s]; return !!h && s !== farSide && h[1] < CHIN + 0.1 * W; };
   if (farSide) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
   for (const s of [-1, 1]) if (s !== farSide && !overFace(s)) arm(s, hands[s]);
