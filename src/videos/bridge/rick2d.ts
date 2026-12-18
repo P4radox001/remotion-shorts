@@ -315,18 +315,20 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
   // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
   // no seam on the lower head, all one white). Back: down to the nape.
-  // turned: behind the face the hair sweeps down round the back of the head to the nape (reference 3/4 and side views),
-  // so the hair wraps the skull instead of ending in a flat cut at brow height
-  const napeY = RY - (back ? 0.16 : 0.27) * W, dx = turn * 0.06 * W, sq = 1 - 0.45 * at, off = turn * 0.24 * W;
+  // turned (reference: Pink Prison, the prisoner turning): the hair stays a cap on TOP of the head and slides toward the
+  // back as the face slides forward; behind the face its edge comes down only to about eye level, in a rounded, lumpy
+  // curve - the lower back of the head stays white
+  const napeY = RY - (back ? 0.16 : 0.56) * W, dx = turn * 0.06 * W, sq = 1 - 0.45 * at, off = turn * 0.24 * W;
   const line: P[] = [];
   for (let i = 0; i <= 80; i++) {
     const x = -0.6 * W + (1.2 * W * i) / 80;
     if (back) { line.push([x, napeY + 0.05 * W * (1 - (x / (0.5 * W)) ** 2)]); continue; }
-    const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.2 * W);
+    const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.26 * W);
     const yf = faceTopY(xc), e = clamp(d, 0, 1), sweep = e * e * (3 - 2 * e);   // a smooth curve down behind the temple
-    // further back the edge keeps sloping down to the nape instead of running flat (no "bowl cut" edge)
-    const tail = 0.12 * W * clamp((d - 1) / 1.6, 0, 1) ** 1.3;
-    const y = d > 0 ? yf + (napeY + tail - yf) * sweep * Math.min(1, at * 2.2) : Math.min(yf, napeY + 0.02 * W);
+    // behind the face: a convex curve from the temple down to just below eye level at the back of the skull, a little
+    // lumpy (hair, not a cut); EY is at y = 0 in these head units
+    const backY = 0.05 * W, lump = 0.014 * W * Math.sin(x * 0.075 + sd) * sweep;
+    const y = d > 0 ? yf + (Math.max(yf, backY) - yf) * sweep * Math.min(1, at * 2.2) + lump : Math.min(yf, napeY + 0.02 * W);
     line.push([x, lk.hat ? Math.min(y, BRIM_Y + 0.05 * W) : y]);
   }
   const capArea = new Path2D(); capArea.moveTo(-W, -2 * W); capArea.lineTo(W, -2 * W); line.slice().reverse().forEach((p) => capArea.lineTo(...p)); capArea.closePath();
@@ -338,7 +340,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   else {
     // same winding for both, so the union path (nonzero) has no hole where they overlap
     const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
-    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
+    const cap = ccw(toLocal(t.cap, back ? 0 : -turn * 0.09 * W)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);   // the hair mass slides to the back
     g.save(); g.clip(capArea); inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); g.restore();
     inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
     g.save(); g.clip(capArea); const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"); g.restore();
