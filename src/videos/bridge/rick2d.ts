@@ -483,7 +483,9 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   // arms are drawn in front of the torso from a round root under the chin, and the head goes over the roots (reference
   // joins); only a hand raised over the face is drawn after the head; the far arm of a turned figure goes behind
   // a hand raised to head height is drawn after the head (else the head hides it), whatever its x
-  const overFace = (s: number) => { const h = hands[s]; return !!h && s !== farSide && h[1] < CHIN + 0.1 * W; };
+  // (between the chin and the middle of the head: beside the cheek, at the chin); held higher (above the head, behind
+  // it) the arm passes behind the head instead of across the face
+  const overFace = (s: number) => { const h = hands[s]; return !!h && s !== farSide && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY; };
   if (farSide) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
   for (const s of [-1, 1]) if (s !== farSide && !overFace(s)) arm(s, hands[s]);
