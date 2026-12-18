@@ -62,7 +62,7 @@ const CREST = (tau: number) => 7.2 * Math.exp(-Math.max(0, tau) / 2.4);         
 const depthAt = (r: number, th: number, tau: number) => {
   if (tau <= 0) return 0;
   const R = FR(tau) * (1 + 0.035 * Math.sin(5 * th + 0.7) + 0.02 * Math.sin(11 * th + tau));
-  if (r > R + 0.4) return 0;
+  if (r > R + 0.4 || TZ + r * Math.cos(th) < -42.5) return 0;   // stops at the harbor wall: the water just turns brown
   const edge = clamp01((R + 0.4 - r) / 2.6), base = 0.6 + 0.9 * (1 - Math.min(1, r / 70)) + 1.6 * Math.exp(-tau / 2);
   const L = Math.min(9, 3 + 2 * tau), c = CREST(tau) * Math.exp(-(((R - 1.2 - r) / L) ** 2));
   return edge * (base + c);
@@ -280,7 +280,7 @@ class World {
     const K = new THREE.Group(); K.position.x = KITCHEN_X; G.add(K);
     const kf = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), lam({ map: canvasTex(256, 256, (g) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? "#d8cdb8" : "#3a4a5a"; g.fillRect(x * 32, y * 32, 32, 32); } }, [4, 4]) }));
     kf.rotation.x = -Math.PI / 2; kf.receiveShadow = true; K.add(kf);
-    box(K, lam({ map: plaster("#d9a441") }), -5, 5, 0, 4, -3.2, -3); closeRoom(K, prop("#f3ead8", 0.2), -3);
+    box(K, lam({ map: plaster("#5a7a9a") }), -5, 5, 0, 4, -3.2, -3); closeRoom(K, prop("#f3ead8", 0.2), -3);
     box(K, prop("#a8433a", 0.3), -1.2, 1.2, 0.8, 0.86, -2.2, -1.2); for (const x of [-1.1, 1.1]) box(K, prop("#7a4a2a", 0.2), x - 0.05, x + 0.05, 0, 0.8, -2.1, -1.3);
     // fridge (icebox) on the right
     box(K, prop("#e6e9ee", 0.6), 1.6, 2.6, 0, 1.9, -2.9, -2.1); box(K, prop("#9aa2ab", 0.8), 1.7, 1.78, 0.9, 1.3, -2.1, -2.05);
@@ -337,7 +337,7 @@ class World {
     this.wavePos.needsUpdate = true; this.wave.geometry.computeVertexNormals();
     // tank panels tip out, the lid drops, rivets fly
     const b = clamp01(tau / 1.4);
-    for (const P of this.panels) { P.piv.quaternion.setFromAxisAngle(P.tan, tau > 0 ? Math.min(1.45, 1.6 * P.k * ease(b)) : 0); P.piv.position.set(TX + P.out.x * (TR + 3 * P.k * ease(b)), 0, TZ + P.out.z * (TR + 3 * P.k * ease(b))); }
+    for (const P of this.panels) { P.piv.quaternion.setFromAxisAngle(P.tan, tau > 0 ? Math.min(1.1, 1.3 * P.k * ease(b)) : 0); P.piv.position.set(TX + P.out.x * (TR + 3 * P.k * ease(b)), 0, TZ + P.out.z * (TR + 3 * P.k * ease(b))); }
     this.cap.position.y = tau > 0 ? Math.max(2.2, TH + 0.8 - 9 * ease(clamp01(tau / 1.2))) : TH + 0.8; this.cap.rotation.z = tau > 0 ? 0.25 * ease(b) : 0;
     this.paint.visible = tau <= 0 && this.paint.visible;
     this.rivets.forEach((r, i) => {
@@ -435,10 +435,10 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       return { st: { cam: lerp3([px + 8, 2.4, pz + 13.5], [px + 5.5, 3.2, pz + 11.5], g), look: lerp3([px, 4.0, pz], [px, 5.0, pz], g), cInf: 3 }, mood: "normal", light: "day" };
     }
     case "burst": {   // winter: two workers look up as the rivets go like gunshots; the tank opens (impact kick)
-      C.man1.place(TX - 4, TZ + TR + 6, cam); draw(C.man1, MAN1, 9, { hit: T_BURST, expr: t > w(99) ? "shock" : "neutral", opts: { facing: -0.4, look: -0.5 } });
-      C.man2.place(TX + 3.5, TZ + TR + 7.5, cam); draw(C.man2, MAN2, 5, { hit: T_BURST + 0.1, expr: t > w(99) ? "scared" : "smile", opts: { facing: 0.3 } });
+      if (false) C.man1.place(TX - 4, TZ + TR + 6, cam); if (false) draw(C.man1, MAN1, 9, { hit: T_BURST, expr: t > w(99) ? "shock" : "neutral", opts: { facing: -0.4, look: -0.5 } });
+      if (false) C.man2.place(TX + 3.5, TZ + TR + 7.5, cam); if (false) draw(C.man2, MAN2, 5, { hit: T_BURST + 0.1, expr: t > w(99) ? "scared" : "smile", opts: { facing: 0.3 } });
       const kick = t > T_BURST ? 0.35 * Math.exp(-(t - T_BURST) * 6) * (Math.floor((t - T_BURST) * FPS) % 2 ? 1 : -1) : 0;
-      return { st: { cam: lerp3([TX + 7, 1.1, 8.5], [TX + 5, 1.5, 6.5], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 10, TZ], cInf: 3, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
+      return { st: { cam: lerp3([TX + 13, 7.6, 8.8], [TX + 10, 8.6, 6.8], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 9, TZ], cInf: 2, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
     }
     case "wave": {   // side-on down the street: the crest is as tall as the house beside it; a man runs for it
       const fr = FR(tau), fx = TX - Math.sqrt(Math.max(0, fr * fr - (1 - TZ) ** 2));
@@ -466,23 +466,23 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       W3.ribbon.visible = warm && k > 0; W3.ribbon.position.set(-0.45 + 0.05, 0.86 + 0.24 + 0.2 * (1 - k), -1.7); W3.ribbon.scale.y = Math.max(0.05, 0.4 * k);
       W3.spoonCold.rotation.z = !warm ? 0.03 * Math.sin((t - w(164)) * 30) * Math.exp(-(t - w(164)) * 3) : 0;
       W3.roomLamp.intensity = 120; W3.roomLamp.position.set(X - 1.5, 3.4, 0.6); W3.roomLamp.target.position.set(X, 0.9, -1.7);
-      const side = warm ? -0.3 : 0.3, from = warm ? lerp3([X - 0.6, 1.5, 0.7], [X - 0.45, 1.35, 0.1], glide(ramp(t, t0, w(162)))) : lerp3([X + 0.15, 1.35, 0.1], [X + 0.4, 1.25, -0.35], glide(ramp(t, w(162), END)));
+      const side = warm ? -0.15 : 0.15, from = warm ? lerp3([X - 0.35, 1.55, 1.6], [X - 0.25, 1.4, 1.0], glide(ramp(t, t0, w(162)))) : lerp3([X + 0.1, 1.4, 1.0], [X + 0.3, 1.3, 0.5], glide(ramp(t, w(162), END)));
       return { st: { cam: from, look: [X + side, 1.0, -1.7], cInf: 11 }, mood: "normal", light: "inside" };
     }
     case "stuck": {   // dusk, cold: people caught in the setting sheet, sinking as they pull (the one dark shot)
       const sink = ease(ramp(t, w(184), w(190) + 0.6));
-      for (const [k, x, z, o, sd] of [["s1", 20, 3, MAN2, 5], ["s2", 22.5, 5, WOMAN, 33], ["s3", 18, 6.2, MAN1, 9]] as const) {
+      for (const [k, x, z, o, sd] of [["s1", 36, 3, MAN2, 5], ["s2", 40, 5, WOMAN, 33], ["s3", 43.5, 6.2, MAN1, 9]] as const) {
         const c = C[k], pl = Math.max(0, Math.sin(t * 5 + x));
         c.place(x, z, cam, -0.1 - 0.25 * sink + 0.05 * pl); draw(c, o, sd, { expr: sink > 0.4 ? "scared" : "pained", opts: { hands: gesture("hands_up", 0.5 + 0.5 * pl, t), squash: -0.04 * pl } });
       }
-      W3.lamp.intensity = 90; W3.lamp.position.set(26, 4.5, 9); W3.lamp.distance = 30;
-      return { st: { cam: lerp3([28.5, 2.6, 9.2], [25.5, 2.0, 8.6], g), look: [20, 0.9, 4.6], cInf: 6 }, mood: "eerie", light: "dusk" };
+      W3.lamp.intensity = 90; W3.lamp.position.set(44, 4.5, 9); W3.lamp.distance = 30;
+      return { st: { cam: lerp3([47, 2.6, 9.3], [44.5, 2.0, 8.8], g), look: [39, 0.9, 4.6], cInf: 6 }, mood: "eerie", light: "dusk" };
     }
     case "rescue": {   // rescuers wade in up to their waists with a lantern
-      C.sailor.place(8 + 0.6 * lt, 4, cam, 0.1); draw(C.sailor, SAILOR, 41, { expr: "determined", opts: { facing: -0.4, hands: gesture("offer", 1, t) } });
-      C.man2.place(12.5 + 0.4 * lt, 6, cam, 0.05); draw(C.man2, MAN2, 5, { expr: "determined", opts: { facing: -0.3 } });
-      W3.lamp.intensity = 70; W3.lamp.position.set(9.5 + 0.6 * lt, 1.6, 4.6); W3.lamp.distance = 22;
-      return { st: { cam: lerp3([15.5, 1.8, 9.3], [13.5, 1.5, 8.8], g), look: [10, 0.9, 4.5], cInf: 7 }, mood: "eerie", light: "dusk" };
+      C.sailor.place(26 + 0.6 * lt, 4, cam, 0.1); draw(C.sailor, SAILOR, 41, { expr: "determined", opts: { facing: -0.4, hands: gesture("offer", 1, t) } });
+      C.man2.place(30.5 + 0.4 * lt, 6, cam, 0.05); draw(C.man2, MAN2, 5, { expr: "determined", opts: { facing: -0.3 } });
+      W3.lamp.intensity = 70; W3.lamp.position.set(27.5 + 0.6 * lt, 1.6, 4.6); W3.lamp.distance = 22;
+      return { st: { cam: lerp3([33.5, 1.8, 9.3], [31.5, 1.5, 8.8], g), look: [28, 0.9, 4.5], cInf: 7 }, mood: "eerie", light: "dusk" };
     }
     case "harbor": {   // aerial over the harbor, the water stained brown
       return { st: { cam: lerp3([-34, 24, -14], [-16, 17, -26], g), look: lerp3([0, 2, -75], [8, 1, -85], g), cInf: 0 }, mood: "normal", light: "day" };
