@@ -10,8 +10,17 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
-export const RICK2D_FRAMES = 1020;
-const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"]];
+export const RICK2D_FRAMES = 1110;
+const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"], [1020, "CAST"]];
+// a lineup told apart by headwear + the colour of the one torso garment (research P063)
+const CAST: Look[] = [
+  { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, hair: "#5a3422", seed: 21 },
+  { top: "#d9a441", topStyle: "zip", hat: { kind: "beanie", color: "#5e6066", accent: "#4a4c52" }, hair: "#3a2a22", seed: 22 },
+  { top: "#8c3b4a", topStyle: "vest", accent: "#efe6d4", buttons: 3, hat: { kind: "bowler", color: "#2b2a30" }, mustache: "#3a2418", seed: 24 },
+  { top: "#f08a2c", topStyle: "plain", hat: { kind: "capBack", color: "#f05a28", accent: "#c8441c" }, glasses: "shades", seed: 27 },
+  { top: "#5a3a28", topStyle: "vest", accent: "#2f8a84", hat: { kind: "cowboy", color: "#d9c08a", accent: "#7a5030" }, mustache: "#2e1c14", seed: 28 },
+];
+const CAST_FACES: Pose["face"][] = ["smug", "deadpan", "angry", "happy", "frown"];
 const secAt = (f: number) => { let i = 0; SEC.forEach(([s], k) => { if (f >= s) i = k; }); return i; };
 const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 type V3 = [number, number, number];
@@ -113,8 +122,9 @@ const Inner: React.FC = () => {
     const root = buildSet(scene);
     // a bright interior: the originals mostly draw no figure shadow here (3 of 13 shots); the set keeps its shadows
     const man = new RickCard(2).setShadow(shadowFor("interior")), woman = new RickCard(1.4).setShadow(shadowFor("interior"));
-    root.add(man.group, woman.group);
-    return { root, man, woman };
+    const cast = CAST.map(() => new RickCard(1).setShadow(shadowFor("interior")));
+    root.add(man.group, woman.group, ...cast.map((k) => k.group));
+    return { root, man, woman, cast };
   }, [scene]);
   const cam = camera as THREE.PerspectiveCamera;
   const sec = secAt(f), f0 = SEC[sec][0], lf = f - f0;
@@ -170,12 +180,18 @@ const Inner: React.FC = () => {
       camPos = lerp3([0.35, 1.15, 3.0], [0.3, 1.2, 2.6], ease(lf / 210)); look = [0, 1.0, 0]; break;
     }
   }
-  if (sec !== 3 && sec !== 4) {   // standing sections: a near-static hold with a slight sway (research P081)
+  S.cast.forEach((k, i) => {
+    if (sec !== 6) { k.place(0, 0, cam.position, false); return; }
+    const x = -1.6 + i * 0.8, p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i) };
+    k.draw(CAST[i], p); k.place(x, -0.3 + 0.1 * (i % 2), cam.position);
+  });
+  if (sec === 6) { camPos = lerp3([0, 1.1, 4.9], [0, 1.1, 4.4], ease((f - 1020) / 90)); look = [0, 0.9, 0]; S.man.place(0, 0, cam.position, false); }
+  if (sec !== 3 && sec !== 4 && sec !== 6) {   // standing sections: a near-static hold with a slight sway (research P081)
     const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
     man = add(man, 3); if (woman) woman = add(woman, 7);
   }
   cam.position.set(...camPos); cam.lookAt(...look);
-  S.man.draw(MAN, man); S.man.place(manAt[0], manAt[1], cam.position);
+  if (sec !== 6) { S.man.draw(MAN, man); S.man.place(manAt[0], manAt[1], cam.position); }
   if (woman) { S.woman.draw(WOMAN, woman); S.woman.place(womanAt[0], womanAt[1], cam.position); } else S.woman.place(0, 0, cam.position, false);
   return <primitive object={S.root} dispose={null} />;
 };

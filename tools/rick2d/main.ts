@@ -12,7 +12,20 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("talk")) {   // ?talk: the six talking mouth shapes on a close-up, plus the startle
+if (location.search.includes("cast")) {   // ?cast: a lineup told apart by head marker + garment colour (P063)
+  const cast: [Look, Pose, string][] = [
+    [{ top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, hair: "#5a3422", seed: 21 }, { face: "smug" }, "guard"],
+    [{ top: "#d9a441", topStyle: "zip", hat: { kind: "beanie", color: "#5e6066", accent: "#4a4c52" }, hair: "#3a2a22", seed: 22 }, { face: "deadpan" }, "beanie"],
+    [{ top: "#e0c45a", topStyle: "plain", hat: { kind: "cap", color: "#d83a32", accent: "#b02a24" }, hair: "#7c4821", seed: 23 }, { face: "dots" }, "cap"],
+    [{ top: "#8c3b4a", topStyle: "vest", accent: "#efe6d4", buttons: 3, hat: { kind: "bowler", color: "#2b2a30" }, mustache: "#3a2418", seed: 24 }, { face: "angry" }, "bowler"],
+    [{ top: "#2f8a84", topStyle: "zip", hat: { kind: "flatcap", color: "#3d5fa8", accent: "#e8e8f0" }, seed: 25 }, { face: "deadpan" }, "flat cap"],
+    [{ top: "#7b5ac9", topStyle: "shirt", hat: { kind: "visor", color: "#2f8a4a", accent: "#2a6b3a" }, hair: "#5a3422", seed: 26 }, { face: "grin" }, "visor"],
+    [{ top: "#f08a2c", topStyle: "plain", hat: { kind: "capBack", color: "#f05a28", accent: "#c8441c" }, glasses: "shades", seed: 27 }, { face: "happy" }, "cap back"],
+    [{ top: "#5a3a28", topStyle: "vest", accent: "#2f8a84", hat: { kind: "cowboy", color: "#d9c08a", accent: "#7a5030" }, mustache: "#2e1c14", seed: 28 }, { face: "frown" }, "cowboy"],
+    [{ top: "#eeeae2", topStyle: "suit", hat: { kind: "tophat", color: "#2a2a30", accent: "#8c3b4a" }, glasses: "round", seed: 29 }, { face: "smug" }, "top hat"],
+  ];
+  cast.forEach(([lk, po, name], i) => { g.save(); g.translate(130 + (i % 5) * 380, 1000 + Math.floor(i / 5) * 1050); g.scale(0.6, 0.6); drawRick(g, lk, po); g.restore(); g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText(name, 130 + (i % 5) * 380, 1040 + Math.floor(i / 5) * 1050); });
+} else if (location.search.includes("talk")) {   // ?talk: the six talking mouth shapes on a close-up, plus the startle
   for (let m = 0; m < 6; m++) { g.save(); g.translate(150 + (m % 3) * 600, 1000 + Math.floor(m / 3) * 900); g.scale(1.2, 1.2); g.translate(0, 300); drawRick(g, MAN, { face: "angry", mouth: m }); g.restore(); }
 } else if (location.search.includes("turn")) {   // ?turn: the two-shot poses (3/4 views) big, to inspect the head outline
   ([[WOMAN, { face: "talk", turn: 0.45, handR: GEST.raise(1) }], [MAN, { face: "smug", turn: -0.45, handL: GEST.hip(-1) }], [MAN, { face: "deadpan", turn: 0.45 }]] as [Look, Pose][]).forEach(([lk, po], i) => {

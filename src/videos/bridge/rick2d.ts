@@ -11,7 +11,11 @@ export type Face = "deadpan" | "smug" | "dots" | "shock" | "worried" | "closed" 
 export const FACES: Face[] = ["deadpan", "smug", "dots", "shock", "worried", "closed", "happy", "grin", "gritted", "frown", "talk", "angry"];
 export type Look = {
   top: string; topStyle?: "zip" | "vest" | "shirt" | "stripes" | "plain"; accent?: string; buttons?: number; badge?: string;
-  hair?: string; hairStyle?: "short" | "side" | "bun" | "bob" | "bald"; glasses?: "cat" | "round"; skin?: string;
+  hair?: string; hairStyle?: "short" | "side" | "bun" | "bob" | "bald"; glasses?: "cat" | "round" | "shades"; skin?: string;
+  // head markers (research P063: 67 of 72 characters wear headwear; moustache/beard 33 of 72 and glasses 35 of 72 are
+  // the secondary markers; the leads differ by headwear plus the colour of the one torso garment)
+  hat?: { kind: HatKind; color: string; accent?: string };
+  mustache?: string;
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
@@ -175,7 +179,7 @@ const TMPL: Record<Tmpl, { head: number[]; cap: number[]; part: number }> = {
   wrong: { head: TRACED.kyle.head, cap: [...HAND_CAPS.wrong, ...CLOSE_CAP], part: -0.12 },
 };
 const toLocal = (a: number[], dx = 0): P[] => { const o: P[] = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] * W + dx, RY + a[i + 1] * W]); return o; };
-const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hairStyle === "side" ? "wrong" : lk.hairStyle === "bun" ? "gone" : "kyle");
+const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hat ? "wrong" : lk.hairStyle === "side" ? "wrong" : lk.hairStyle === "bun" ? "gone" : "kyle");   // under a hat: the thin cap (no tuft)
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
 /** the hairline (top of the face fill) near the middle of the face, head-local y */
 const hairlineY = (lk: Look) => { const h = toLocal(TMPL[tmplOf(lk)].head); return Math.min(...h.filter(([x]) => Math.abs(x) < 0.22 * W).map(([, y]) => y)); };
@@ -352,7 +356,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
-  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W);   // just under the fringe line
+  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.08 * W : -Infinity);   // just under the fringe line / the hat brim
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -418,7 +422,17 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     const x = sx + 0.36 * W, y = BY - 4; g.beginPath(); g.moveTo(x, y - 26); g.quadraticCurveTo(x + 16, y, x, y + 10); g.quadraticCurveTo(x - 16, y, x, y - 26);
     g.fillStyle = "#8fc8f0"; g.fill(); g.lineWidth = 6; g.stroke(); g.fillStyle = INK;
   }
-  if (lk.glasses) {
+  if (lk.mustache) {   // a brush moustache between the eyes and the mouth: two lobes, own ink
+    const my = MY - 0.08 * W, mx2 = sx * 1.05, p: P[] = [];
+    for (let i = 0; i <= 20; i++) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my - 0.045 * W * (1 - u * u) - 0.014 * W * Math.cos(u * Math.PI * 2)]); }
+    for (let i = 20; i >= 0; i--) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my + 0.06 * W * (1 - Math.abs(u) ** 1.5) + 0.012 * W * Math.abs(Math.sin(u * Math.PI * 2))]); }
+    inkedVar(g, p, lk.mustache, 0.012 * W, 0.018 * W);
+    g.fillStyle = INK; g.strokeStyle = INK;
+  }
+  if (lk.glasses === "shades") {   // sunglasses: dark rounded lenses with a glint, a bridge
+    for (const side of [-1, 1]) { const x = sx + side * dx, s = far(side); g.beginPath(); g.roundRect(x - 0.1 * W * s, EY - 0.07 * W, 0.2 * W * s, 0.12 * W, 0.04 * W); g.fillStyle = "#1c1a22"; g.fill(); g.lineWidth = 0.03 * W; g.strokeStyle = INK; g.stroke(); g.fillStyle = "rgba(255,255,255,0.55)"; g.beginPath(); g.ellipse(x - 0.045 * W * s, EY - 0.035 * W, 0.025 * W, 0.012 * W, -0.4, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(sx - dx + 0.1 * W, EY - 0.03 * W); g.lineTo(sx + dx - 0.1 * W, EY - 0.03 * W); g.lineWidth = 0.03 * W; g.stroke(); g.fillStyle = INK;
+  } else if (lk.glasses) {
     g.lineWidth = 0.034 * W;
     for (const side of [-1, 1]) {
       const x = sx + side * dx, s = far(side); g.beginPath();
@@ -494,6 +508,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   drawBun(g, lk, turn);
   if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
   if (!po.back) drawFace(g, lk, po);
+  if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
   for (const s of [-1, 1]) if (overFace(s)) arm(s, hands[s]);
   g.restore();
@@ -568,6 +583,105 @@ export const talkMouth = (f: number, seed: number) => {
   const k = Math.floor(f / 2), h = (n: number) => { const s = Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453; return s - Math.floor(s); };
   const a = Math.floor(h(k) * 6), b = Math.floor(h(k - 1) * 6);
   return a === b ? (a + 1 + Math.floor(h(k + 99) * 5)) % 6 : a;
+};
+// ---- hats (P063). Drawn in the figure style (own ink, painted shading), low on the head: the brim line covers the top
+// ~third of the head (anatomy_report: hats cover the top 25-35 %, 1.05-1.2 head widths wide). Shapes read off the
+// originals: beanie with a ribbed cuff, baseball cap front and backwards, bowler, striped flat cap, peaked cap with a
+// badge, top hat, cowboy hat, green visor.
+export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor";
+const BRIM_Y = RY - 0.64 * W;
+const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W): P[] => {
+  const p: P[] = [];
+  for (let i = 0; i <= 28; i++) { const th = Math.PI + (Math.PI * i) / 28; p.push([cx + rx * Math.cos(th), base + ry * Math.sin(th)]); }
+  for (let i = 1; i < 10; i++) { const u = i / 10; p.push([cx + rx - 2 * rx * u, base + sag * Math.sin(Math.PI * u)]); }
+  return p;
+};
+const rrect = (x0: number, y0: number, x1: number, y1: number, r: number): P[] => {
+  const p: P[] = [], c: [number, number, number][] = [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]];
+  for (const [cx, cy, a0] of c) for (let i = 0; i <= 6; i++) { const a = ((a0 + (90 * i) / 6) * Math.PI) / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return p;
+};
+const ellPts = (cx: number, cy: number, rx: number, ry: number): P[] => { const p: P[] = []; for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; p.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return p; };
+const crescent = (cx: number, y: number, hw: number, depth: number, thick: number): P[] => {
+  const p: P[] = [];
+  for (let i = 0; i <= 16; i++) { const u = -1 + (2 * i) / 16; p.push([cx + u * hw, y + depth * (1 - u * u)]); }
+  for (let i = 16; i >= 0; i--) { const u = -1 + (2 * i) / 16; p.push([cx + u * hw * 0.96, y + (depth - thick) * (1 - u * u) - thick * 0.15]); }
+  return p;
+};
+const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
+  const h = lk.hat!, col = h.color, acc = h.accent ?? mul(col, 0.7), back = !!po.back, cx = turn * 0.05 * W, fx = back ? cx : turn * 0.16 * W;
+  const shade = (y0: number, y1: number) => { const gr = g.createLinearGradient(-0.4 * W, y0, 0.45 * W, y1); gr.addColorStop(0, mix(col, "#ffffff", 0.18)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.66)); return gr; };
+  const ink = (p: P[], fill: Fill) => inkedVar(g, p, fill, HEAD_LIT * 0.9, HEAD_SHADE * 0.9);
+  const line = (pts: P[], w: number, c2: string) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.lineWidth = w; g.strokeStyle = c2; g.lineCap = "round"; g.stroke(); };
+  const B = BRIM_Y;
+  switch (h.kind) {
+    case "beanie": {
+      ink(dome(cx, B - 0.06 * W, 0.53 * W, 0.4 * W), shade(B - 0.46 * W, B));
+      const cuff = ink(rrect(cx - 0.56 * W, B - 0.13 * W, cx + 0.56 * W, B + 0.04 * W, 0.05 * W), acc);
+      g.save(); g.clip(cuff); for (let x = -0.56 * W; x < 0.56 * W; x += 0.065 * W) line([[cx + x, B - 0.14 * W], [cx + x, B + 0.05 * W]], 3, mul(acc, 0.7)); g.restore();
+      break;
+    }
+    case "cap": case "capBack": {
+      const d = ink(dome(cx, B, 0.55 * W, 0.38 * W), shade(B - 0.38 * W, B));
+      g.save(); g.clip(d);
+      for (const k of [-0.22, 0.22]) line([[cx, B - 0.38 * W], [cx + k * 0.6 * W, B - 0.2 * W], [cx + k * W, B]], 4, mul(col, 0.65));
+      g.restore();
+      g.beginPath(); g.arc(cx, B - 0.38 * W, 0.03 * W, 0, 7); g.fillStyle = mul(col, 0.8); g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+      if (h.kind === "cap" && !back) ink(crescent(fx, B - 0.02 * W, 0.5 * W, 0.11 * W, 0.08 * W), acc);
+      if (h.kind === "capBack" && !back) { const hole: P[] = []; for (let i = 0; i <= 12; i++) { const a = Math.PI + (Math.PI * i) / 12; hole.push([fx + 0.12 * W * Math.cos(a), B + 0.02 * W + 0.12 * W * Math.sin(a)]); } ink(hole, mix(lk.skin ?? "#fcf6f1", "#e1d4de", 0.4)); line([[fx - 0.12 * W, B - 0.03 * W], [fx + 0.12 * W, B - 0.03 * W]], 0.025 * W, acc); }
+      break;
+    }
+    case "bowler": {
+      const y = RY - 0.84 * W;
+      inkedVar(g, ellPts(cx, y + 0.01 * W, 0.48 * W, 0.05 * W), shade(y, y + 0.05 * W), HEAD_LIT * 0.7, HEAD_SHADE * 0.6);   // the brim: a flat ellipse
+      ink(dome(cx, y, 0.33 * W, 0.3 * W, 0.01 * W), shade(y - 0.3 * W, y));
+      line([[cx - 0.2 * W, y - 0.2 * W], [cx - 0.05 * W, y - 0.27 * W]], 0.025 * W, "rgba(255,255,255,0.35)");
+      break;
+    }
+    case "flatcap": {
+      const d = ink(dome(cx, B, 0.6 * W, 0.32 * W), col);
+      g.save(); g.clip(d); for (let x = -0.6 * W; x < 0.6 * W; x += 0.13 * W) { g.fillStyle = acc; g.beginPath(); g.ellipse(cx + x, B, 0.03 * W, 0.4 * W, x / W * 0.6, 0, 7); g.fill(); }
+      const sh = g.createLinearGradient(-0.5 * W, 0, 0.6 * W, 0); sh.addColorStop(0, "rgba(255,255,255,0.15)"); sh.addColorStop(1, "rgba(20,10,30,0.3)"); g.fillStyle = sh; g.fill(d); g.restore();
+      if (!back) ink(crescent(fx, B - 0.01 * W, 0.42 * W, 0.08 * W, 0.06 * W), mul(col, 0.6));
+      g.beginPath(); g.arc(cx, B - 0.32 * W, 0.028 * W, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+      break;
+    }
+    case "peaked": {
+      const p: P[] = [[cx - 0.5 * W, B], [cx - 0.6 * W, B - 0.3 * W]];
+      for (let i = 1; i < 12; i++) { const u = -1 + (2 * i) / 12; p.push([cx + u * 0.6 * W, B - 0.3 * W - 0.07 * W * (1 - u * u)]); }
+      p.push([cx + 0.6 * W, B - 0.3 * W], [cx + 0.5 * W, B]);
+      ink(p, shade(B - 0.37 * W, B));
+      ink(rrect(cx - 0.51 * W, B - 0.11 * W, cx + 0.51 * W, B + 0.01 * W, 0.02 * W), acc);
+      if (!back) {
+        ink(crescent(fx, B - 0.02 * W, 0.42 * W, 0.065 * W, 0.05 * W), "#1e1c24");   // a short peak: the eyes stay visible under it
+        const s: P[] = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.022 * W : 0.052 * W, a = -Math.PI / 2 + (i * Math.PI) / 5; s.push([fx + r * Math.cos(a), B - 0.2 * W + r * Math.sin(a)]); }
+        inkedVar(g, s, "#f2c230", 0.008 * W, 0.012 * W);
+      }
+      break;
+    }
+    case "tophat": {
+      const y = RY - 0.8 * W;
+      inkedVar(g, ellPts(cx, y + 0.005 * W, 0.53 * W, 0.055 * W), shade(y, y + 0.05 * W), HEAD_LIT * 0.7, HEAD_SHADE * 0.6);
+      ink(rrect(cx - 0.3 * W, y - 0.58 * W, cx + 0.3 * W, y, 0.03 * W), shade(y - 0.58 * W, y));
+      ink(rrect(cx - 0.3 * W, y - 0.13 * W, cx + 0.3 * W, y - 0.04 * W, 0.01 * W), acc);
+      break;
+    }
+    case "cowboy": {
+      const p: P[] = [];
+      for (let i = 0; i <= 20; i++) { const u = -1 + (2 * i) / 20; p.push([cx + u * 0.86 * W, B - 0.14 * W * u * u + 0.07 * W * (1 - u * u)]); }
+      for (let i = 20; i >= 0; i--) { const u = -1 + (2 * i) / 20; p.push([cx + u * 0.82 * W, B - 0.17 * W * u * u - 0.02 * W]); }
+      const crown: P[] = dome(cx, B - 0.03 * W, 0.36 * W, 0.42 * W).map(([x, y]): P => [x, y + 0.06 * W * Math.exp(-(((x - cx) / (0.1 * W)) ** 2)) * (y < B - 0.3 * W ? 1 : 0)]);
+      ink(crown, shade(B - 0.45 * W, B));
+      ink(rrect(cx - 0.36 * W, B - 0.12 * W, cx + 0.36 * W, B - 0.04 * W, 0.01 * W), acc);
+      ink(p, shade(B - 0.15 * W, B + 0.07 * W));
+      break;
+    }
+    case "visor": {
+      ink(rrect(cx - 0.52 * W, B - 0.05 * W, cx + 0.52 * W, B + 0.03 * W, 0.03 * W), acc);
+      if (!back) { const v = crescent(fx, B - 0.01 * W, 0.44 * W, 0.075 * W, 0.06 * W); inkedVar(g, v, "rgba(60,190,110,0.72)", HEAD_LIT * 0.6, HEAD_SHADE * 0.6); }
+      break;
+    }
+  }
 };
 /** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
  *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */
