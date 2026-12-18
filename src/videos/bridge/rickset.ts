@@ -34,7 +34,7 @@ export const contactBlob = (w: number, d: number, strength = 0.35) => {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.004; return m;
 };
 
-export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color; parts?: Record<string, THREE.Object3D> };
+export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color; parts?: Record<string, THREE.Object3D>; CT?: number };
 export const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1]) => {
   const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")!);
@@ -51,7 +51,7 @@ export const sign = (w: number, h: number, paint: (g: CanvasRenderingContext2D, 
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: "#ffffff", emissiveMap: emissive ? t : null, emissiveIntensity: emissive });
   const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.receiveShadow = true; return p;
 };
-const word = (g: CanvasRenderingContext2D, txt: string, x: number, y: number, size: number, fill: string, stroke?: string, sw = 0) => {
+export const word = (g: CanvasRenderingContext2D, txt: string, x: number, y: number, size: number, fill: string, stroke?: string, sw = 0) => {
   g.font = `900 ${size}px "Arial Black", Impact, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
   if (stroke) { g.lineWidth = sw; g.strokeStyle = stroke; g.strokeText(txt, x, y); }
   g.fillStyle = fill; g.fillText(txt, x, y);
@@ -215,13 +215,17 @@ export const buildStore = (): SetKit => {
   const win = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.06), new THREE.MeshBasicMaterial({ color: "#ff4a3a", toneMapped: false })); win.position.set(0.04, 0.25, 0.141); scan.add(win);
   counter.add(scan);
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.12, 24), std("#2f7fd0", 0.3)); cup.position.set(-0.2, CT + 0.095, 0.2); cup.castShadow = true; counter.add(cup);
-  for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std(["#d8302c", "#22305e", "#f2b33d"][i], 0.4)); pen.position.set(-0.2 + (i - 1) * 0.015, CT + 0.17, 0.2); pen.rotation.z = (i - 1) * 0.2; counter.add(pen); }
+  for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std(["#d8302c", "#22305e", "#f2b33d"][i], 0.4)); pen.position.set(-0.2 + (i - 1) * 0.015, CT + 0.17, 0.2); pen.rotation.z = (i - 1) * 0.2; pen.userData.clutter = true; counter.add(pen); }
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std("#d8b24a", 0.15, { metalness: 0.9 })); bell.position.set(0.35, CT + 0.035, 0.28); bell.castShadow = true; counter.add(bell);
   const disp = new THREE.Group(); disp.position.set(-1.05, CT + 0.035, 0.12); disp.rotation.y = 0.3;   // at the counter end, clear of the cashier
   const box = rbox(0.74, 0.38, 0.28, std("#d8302c", 0.35), 0.02); box.position.set(0, 0.19, -0.05); disp.add(box); const glassF = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.3), new THREE.MeshPhysicalMaterial({ color: "#eaf6ff", roughness: 0.05, transparent: true, opacity: 0.35, clearcoat: 1 })); glassF.position.set(0, 0.19, 0.095); disp.add(glassF);
-  for (let i = 0; i < 6; i++) { const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 20), std(["#3f8fe0", "#f2b33d", "#e2453c", "#5aa86a", "#f07aa0", "#8a5ac8"][i], 0.35)); roll.rotation.x = Math.PI / 2; roll.position.set(-0.28 + i * 0.112, 0.19, 0.0); roll.castShadow = true; disp.add(roll); }
+  const rolls: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i++) { const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 20), std(["#3f8fe0", "#f2b33d", "#e2453c", "#5aa86a", "#f07aa0", "#8a5ac8"][i], 0.35)); roll.rotation.x = Math.PI / 2; roll.position.set(-0.28 + i * 0.112, 0.19, 0.0); roll.castShadow = true; disp.add(roll); rolls.push(roll); }
+  // a "3 LEFT!" tag that the story pops on the dispenser
+  const leftTag = sign(0.3, 0.14, (g, W, H) => { g.fillStyle = "#ffd23a"; g.fillRect(0, 0, W, H); g.strokeStyle = "#271c22"; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6); word(g, "3 LEFT!", W / 2, H / 2 + 2, 30, "#d8302c"); });
+  leftTag.position.set(0.1, 0.44, 0.1); leftTag.visible = false; disp.add(leftTag);
   counter.add(disp);
-  for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.29), std("#f8f6f0", 0.8)); p.position.set(0.5, CT + 0.04 + i * 0.004, 0.2); p.rotation.y = 0.2 + i * 0.12; p.castShadow = p.receiveShadow = true; counter.add(p); }
+  for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.29), std("#f8f6f0", 0.8)); p.position.set(0.5, CT + 0.04 + i * 0.004, 0.2); p.rotation.y = 0.2 + i * 0.12; p.castShadow = p.receiveShadow = true; p.userData.clutter = true; counter.add(p); }
   // a snack rack in the near foreground (the reference frames keep a foreground layer, P049)
   const rack = new THREE.Group(); rack.position.set(-1.9, 0, 1.25); rack.rotation.y = 0.35;
   for (let r = 0; r < 4; r++) { const sh = rbox(0.7, 0.03, 0.35, metal, 0.01); sh.position.y = 0.25 + r * 0.32; rack.add(sh);
@@ -246,7 +250,8 @@ export const buildStore = (): SetKit => {
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6; root.add(key, key.target);
   // marks: where the figures stand
   const marks = { kyle: new THREE.Vector3(0.35, 0, -2.25), customer: new THREE.Vector3(-0.55, 0, -0.75), guard: new THREE.Vector3(-2.3, 0, -2.6) };
-  return { root, marks, fog: new THREE.Fog("#e6e9ee", 9, 26), bg: new THREE.Color("#dfe4ea"), parts: { tscr, tscrWin, tGlow } };
+  const clutter = new THREE.Group(); [cup, bell].forEach((o) => clutter.add(o)); counter.children.filter((o) => o.userData.clutter).forEach((o) => clutter.add(o)); counter.add(clutter);
+  return { root, marks, fog: new THREE.Fog("#e6e9ee", 9, 26), bg: new THREE.Color("#dfe4ea"), parts: { tscr, tscrWin, tGlow, disp, roll5: rolls[2], leftTag, clutter, counter }, CT };
 };
 
 // ---------------- exterior: a sunlit fort in a grass field (after "How One Cart Stopped an Entire Army") ----------------
