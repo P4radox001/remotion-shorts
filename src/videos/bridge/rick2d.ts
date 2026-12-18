@@ -31,6 +31,7 @@ export type Pose = {
   sweat?: boolean;
   mouth?: number;
   tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
+  prop?: { kind: PropKind; hand: -1 | 1; angle?: number; color?: string };   // something held, drawn with the figure (P072/P176)
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
@@ -98,7 +99,8 @@ type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path
 let INKK = 1;
 const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number, shade: number, only?: "ink" | "fill") => {
   lit *= INKK; shade *= INKK;
-  const d = dense(pts), n = d.length; let area = 0;
+  // shapes already sampled finely (rounded rects) are used as they are: smoothing them overshoots at tight corners
+  const d = (pts as P[] & { sharp?: boolean }).sharp ? pts : dense(pts), n = d.length; let area = 0;
   for (let i = 0; i < n; i++) { const [x0, y0] = d[i], [x1, y1] = d[(i + 1) % n]; area += x0 * y1 - x1 * y0; }
   const sgn = area > 0 ? 1 : -1, outer = new Path2D(), shape = new Path2D();
   for (let i = 0; i < n; i++) {
@@ -483,6 +485,7 @@ export const GEST = {
   present: (s: number): P => [s * 0.85 * W, CHIN + 103],
   holdUp: (s: number): P => [s * 0.62 * W, CHIN - 267],
   behindHead: (s: number): P => [s * 0.42 * W, CHIN - 217],
+  hold: (s: number): P => [s * 0.62 * W, CHIN + 0.88 * W],   // carrying a prop at the side, below the head
 };
 export const H_HEIGHT = HH;
 
@@ -516,6 +519,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const E = joint(S, Hd, ARM / 2, ARM / 2, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
     limb(g, [S, E, Hd], AW * INKK);
+    if (po.prop && po.prop.hand === s && !po.back) drawProp(g, po.prop, Hd);   // under the hand ball: the hand grips it
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
     
   };
@@ -628,7 +632,8 @@ const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W):
 const rrect = (x0: number, y0: number, x1: number, y1: number, r: number): P[] => {
   const p: P[] = [], c: [number, number, number][] = [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]];
   for (const [cx, cy, a0] of c) for (let i = 0; i <= 6; i++) { const a = ((a0 + (90 * i) / 6) * Math.PI) / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
-  return p;
+  const e: P[] = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; for (let k = 0; k < 4; k++) e.push([a[0] + ((b[0] - a[0]) * k) / 4, a[1] + ((b[1] - a[1]) * k) / 4]); }   // even spacing for the ink normals
+  return Object.assign(e, { sharp: true });
 };
 const ellPts = (cx: number, cy: number, rx: number, ry: number): P[] => { const p: P[] = []; for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; p.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return p; };
 const crescent = (cx: number, y: number, hw: number, depth: number, thick: number): P[] => {
@@ -711,6 +716,75 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       break;
     }
   }
+};
+// ---- props held in the hand (research P072/P176): drawn in the figure style (ink, painted 2-tone shading), about one
+// head tall whatever their real size (median 0.94 head heights, IQR 0.69-1.26). Seen in the originals: lottery ticket,
+// clipboard, phone, beer mug, magnifying glass, wallet, camera, banknotes. Coordinates: units from the grip point.
+export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money";
+const PH = 0.94 * HH;   // a prop is about one head tall
+const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at: P) => {
+  const s = pr.hand, ang = ((pr.angle ?? -8 * s) * Math.PI) / 180, L = HEAD_LIT * 0.75, D = HEAD_SHADE * 0.75;
+  g.save(); g.translate(at[0], at[1]); g.rotate(ang);
+  const paint = (c0: string) => { const gr = g.createLinearGradient(-PH * 0.4, -PH, PH * 0.4, 0); gr.addColorStop(0, mix(c0, "#ffffff", 0.18)); gr.addColorStop(0.55, c0); gr.addColorStop(1, mul(c0, 0.72)); return gr; };
+  const box = (x0: number, y0: number, x1: number, y1: number, r: number, fill: Fill) => inkedVar(g, rrect(x0, y0, x1, y1, r), fill, L, D);
+  const line = (x0: number, y0: number, x1: number, y1: number, w: number, c0: string) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineWidth = w; g.strokeStyle = c0; g.lineCap = "round"; g.stroke(); };
+  const u = PH;
+  switch (pr.kind) {
+    case "ticket": {   // held at the lower corner, standing up
+      const c0 = pr.color ?? "#58a6e8"; box(-0.12 * u, -1.0 * u, 0.5 * u, 0.02 * u, 0.03 * u, paint(c0));
+      box(-0.05 * u, -0.92 * u, 0.43 * u, -0.7 * u, 0.02 * u, "#ffd84a");
+      for (let i = 0; i < 4; i++) line(-0.02 * u, (-0.55 + i * 0.12) * u, 0.4 * u, (-0.55 + i * 0.12) * u, 0.025 * u, "rgba(255,255,255,0.8)");
+      break;
+    }
+    case "clipboard": {
+      box(-0.4 * u, -0.95 * u, 0.32 * u, 0.05 * u, 0.04 * u, paint(pr.color ?? "#b07a45"));
+      box(-0.33 * u, -0.85 * u, 0.25 * u, -0.02 * u, 0.01 * u, "#f8f6f0");
+      box(-0.13 * u, -1.0 * u, 0.05 * u, -0.86 * u, 0.02 * u, paint("#b8bcc4"));
+      for (let i = 0; i < 5; i++) line(-0.27 * u, (-0.72 + i * 0.13) * u, 0.18 * u, (-0.72 + i * 0.13) * u, 0.018 * u, "#9aa2b0");
+      break;
+    }
+    case "phone": {
+      box(-0.22 * u, -0.95 * u, 0.24 * u, 0.05 * u, 0.07 * u, paint(pr.color ?? "#2c2c34"));
+      box(-0.16 * u, -0.86 * u, 0.18 * u, -0.06 * u, 0.03 * u, "#9fd3f4");
+      break;
+    }
+    case "mug": {   // gripped by the handle on the side
+      const x0 = s > 0 ? 0.05 * u : -0.6 * u, gr = paint(pr.color ?? "#f2b33d");
+      const h: P[] = []; for (let i = 0; i <= 14; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 14; h.push([s * (0.08 * u + 0.12 * u * Math.cos(a)), -0.32 * u + 0.16 * u * Math.sin(a)]); }
+      for (let i = 14; i >= 0; i--) { const a = -Math.PI / 2 + (Math.PI * i) / 14; h.push([s * (0.08 * u + 0.05 * u * Math.cos(a)), -0.32 * u + 0.09 * u * Math.sin(a)]); }
+      inkedVar(g, h.map(([x, y]): P => [x - s * 0.08 * u, y]), "#e8e4dc", L, D);
+      box(x0, -0.62 * u, x0 + 0.55 * u, 0.0 * u, 0.06 * u, gr);
+      box(x0 - 0.02 * u, -0.72 * u, x0 + 0.57 * u, -0.55 * u, 0.08 * u, "#fbf4e2");   // foam
+      break;
+    }
+    case "magnifier": {   // held by the handle, the ring up
+      box(-0.05 * u, -0.5 * u, 0.06 * u, 0.06 * u, 0.04 * u, paint(pr.color ?? "#8a5228"));
+      const ring = ellPts(0, -0.78 * u, 0.32 * u, 0.32 * u);
+      inkedVar(g, ring, paint("#e3b54a"), L, D);
+      inkedVar(g, ellPts(0, -0.78 * u, 0.25 * u, 0.25 * u), "rgba(215,238,250,0.8)", L * 0.5, D * 0.5);
+      line(-0.12 * u, -0.92 * u, -0.02 * u, -0.98 * u, 0.03 * u, "rgba(255,255,255,0.9)");
+      break;
+    }
+    case "wallet": {
+      box(-0.42 * u, -0.5 * u, 0.42 * u, 0.04 * u, 0.06 * u, paint(pr.color ?? "#7a4a2a"));
+      line(0, -0.5 * u, 0, 0.04 * u, 0.02 * u, INK);
+      g.setLineDash([0.04 * u, 0.03 * u]); line(-0.36 * u, -0.43 * u, 0.36 * u, -0.43 * u, 0.012 * u, "#e8c48a"); g.setLineDash([]);
+      break;
+    }
+    case "camera": {
+      box(-0.36 * u, -0.48 * u, 0.36 * u, 0.0 * u, 0.06 * u, paint(pr.color ?? "#5a3a2e"));
+      box(-0.3 * u, -0.56 * u, -0.1 * u, -0.46 * u, 0.02 * u, "#2a2a30");
+      inkedVar(g, ellPts(0.04 * u, -0.24 * u, 0.15 * u, 0.15 * u), "#1c1c22", L, D);
+      inkedVar(g, ellPts(0.04 * u, -0.24 * u, 0.07 * u, 0.07 * u), "#6fa8d8", L * 0.5, D * 0.5);
+      break;
+    }
+    case "money": {
+      for (let i = 2; i >= 0; i--) box(-0.42 * u + i * 0.03 * u, -0.42 * u - i * 0.04 * u, 0.42 * u + i * 0.03 * u, -0.02 * u - i * 0.04 * u, 0.02 * u, paint(pr.color ?? "#7cc37a"));
+      inkedVar(g, ellPts(0.09 * u, -0.3 * u, 0.1 * u, 0.1 * u), "#a8dca6", L * 0.5, D * 0.5);
+      break;
+    }
+  }
+  g.restore();
 };
 /** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
  *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */

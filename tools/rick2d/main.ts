@@ -12,7 +12,12 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("cast")) {   // ?cast: a lineup told apart by head marker + garment colour (P063)
+if (location.search.includes("props")) {   // ?props: each held prop, about one head tall
+  const kinds = ["ticket", "clipboard", "phone", "mug", "magnifier", "wallet", "camera", "money"] as const;
+  kinds.forEach((kind, i) => { const s = (i % 2 ? -1 : 1) as 1 | -1; g.save(); g.translate(130 + (i % 4) * 470, 1000 + Math.floor(i / 4) * 1050); g.scale(0.62, 0.62);
+    drawRick(g, MAN, { face: "smug", [s > 0 ? "handR" : "handL"]: [s * 0.62 * 316, -430], prop: { kind, hand: s } }); g.restore();
+    g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText(kind, 130 + (i % 4) * 470, 1040 + Math.floor(i / 4) * 1050); });
+} else if (location.search.includes("cast")) {   // ?cast: a lineup told apart by head marker + garment colour (P063)
   const cast: [Look, Pose, string][] = [
     [{ top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, hair: "#5a3422", seed: 21 }, { face: "smug" }, "guard"],
     [{ top: "#d9a441", topStyle: "zip", hat: { kind: "beanie", color: "#5e6066", accent: "#4a4c52" }, hair: "#3a2a22", seed: 22 }, { face: "deadpan" }, "beanie"],

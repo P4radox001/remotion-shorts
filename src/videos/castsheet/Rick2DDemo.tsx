@@ -23,6 +23,7 @@ const CAST: Look[] = [
   { top: "#5a3a28", topStyle: "vest", accent: "#2f8a84", hat: { kind: "cowboy", color: "#d9c08a", accent: "#7a5030" }, mustache: "#2e1c14", seed: 28 },
 ];
 const CAST_FACES: Pose["face"][] = ["smug", "deadpan", "angry", "happy", "frown"];
+const CAST_PROPS: (Pose["prop"] | undefined)[] = [{ kind: "clipboard", hand: -1 }, undefined, undefined, { kind: "camera", hand: 1 }, { kind: "mug", hand: 1 }];
 const secAt = (f: number) => { let i = 0; SEC.forEach(([s], k) => { if (f >= s) i = k; }); return i; };
 const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 type V3 = [number, number, number];
@@ -184,13 +185,15 @@ const Inner: React.FC = () => {
         const up = ease((f - gf) / 2);
         man = { ...base, blink: 0, headTilt: 0, handL: lerpP(restHand(-1, 0.2), GEST.raise(-1), up), handR: lerpP(restHand(1, 0.2), GEST.raise(1), up) };
       } else if (name === "shrug") man = { ...base, handL: lerpP(restHand(-1, 0.2), GEST.shrug(-1), w), handR: lerpP(restHand(1, 0.2), GEST.shrug(1), w), headTilt: 10 * w };
-      else man = { ...base, handR: lerpP(restHand(1, 0.2), GEST[name](1), w), handL: name === "point" ? GEST.hip(-1) : null };
+      else man = { ...base, handR: lerpP(restHand(1, 0.2), GEST[name](1), w), handL: name === "point" ? GEST.hip(-1) : null,
+        prop: name === "holdUp" ? { kind: "ticket", hand: 1 } : name === "present" ? { kind: "phone", hand: 1 } : undefined };
       camPos = lerp3([0.35, 1.15, 3.0], [0.3, 1.2, 2.6], ease(lf / 210)); look = [0, 1.0, 0]; break;
     }
   }
   S.cast.forEach((k, i) => {
     if (sec !== 6) { k.place(0, 0, cam.position, false); return; }
-    const x = -1.12 + i * 0.56, p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i) };
+    const pr = CAST_PROPS[i], x = -1.12 + i * 0.56;
+    const p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i), prop: pr, ...(pr ? { [pr.hand > 0 ? "handR" : "handL"]: GEST.hold(pr.hand) } : {}) };
     k.place(x, i % 2 ? -0.35 : 0.15, cam.position); k.autoInk(cam, H); k.draw(CAST[i], p);   // a staggered row, all five in the vertical frame
   });
   if (sec === 6) { camPos = lerp3([0, 1.15, 7.4], [0, 1.15, 6.9], ease((f - 1020) / 90)); look = [0, 0.95, 0]; S.man.place(0, 0, cam.position, false); }
