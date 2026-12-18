@@ -6,13 +6,14 @@
 // - joins are ~6-frame straight-line cross-dissolves between two moving pictures (P038, P039, P043)
 // - heads about a fifth to a quarter of the frame width (P075), attention centre at ~45 % height (P028), the caption
 //   at 70 % (P145), deep staging with foreground, middle ground and background (P049)
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RickCard, Look, Pose, blink4, idle, propHands, shakeAt, GEST, restHand, walkPose, WALK_STRIDE, SU, shadowFor } from "../bridge/rick2d";
 import { buildStore, buildFort } from "../bridge/rickset";
+import { WORDS as VW, VOICE_END } from "./rickscene_words";
 import { Fx, glint, dust, debris, sparks, burst, ring, flash, PropCard, cardPoint, RICK_DIMS } from "../bridge/rickfx";
 
 const W = 1080, H = 1920;
@@ -24,9 +25,7 @@ const MIX = 6;   // dissolve length in frames (P038)
 const FPS = 30;
 
 // --- shot list (frames at 30 fps); each shot runs MIX/2 frames into its neighbours so the dissolve mixes two moving pictures
-const X = 225;   // the store shots start after the two exterior shots
-const DROP = 182;   // the worker drops the box (exterior)
-const HIT = X + 415;   // the terminal shows WINNER! and the cashier startles
+const X = 225;   // design-time offset of the store shots (the shot list is re-timed to the voice below)
 const SHOTS: Shot[] = [
   // E1. sunlit exterior, low in the grass: crane up + push toward the fort while the worker crosses the path
   { set: "fort", start: 0, len: 120, keys: [
@@ -66,7 +65,20 @@ const SHOTS: Shot[] = [
     { t: 0, pos: [1.0, 1.46, 2.3], look: [0.45, 1.28, -2.2], fov: 50, roll: 0.6 },
     { t: 0.55, pos: [0.75, 1.5, 0.95], look: [0.55, 1.33, -2.25], fov: 50, roll: -1.8 },
     { t: 3.5, pos: [0.7, 1.5, 0.78], look: [0.56, 1.34, -2.25], fov: 50, roll: -2.2 } ] },
-];export const RICKSCENE_FRAMES = X + 510;
+];
+// --- timing from the voice: each shot starts on a sentence, the picture ~0.15 s after the voice (P140); the camera keys
+// stretch with the shot. The file ends ~0.3 s after the last word, the caption holding it to the last frame (P142).
+const fr = (s: number) => Math.round(s * FPS);
+const sentStart = VW.map((_, i) => i).filter((i) => i === 0 || /[.!?]$/.test(VW[i - 1][1]));
+const wordAt = (re: RegExp) => VW.find((w) => re.test(w[1]))![0];
+const SENT = [0, 1, 3, 5, 6, 9];   // the sentence that opens each shot
+const END = fr(VOICE_END + 0.3);
+const starts = SENT.map((s, k) => (k === 0 ? 0 : fr(VW[sentStart[s]][0] + 0.15)));
+SHOTS.forEach((s, k) => { const len = (starts[k + 1] ?? END) - starts[k], r = len / s.len; s.keys.forEach((key) => (key.t *= r)); s.start = starts[k]; s.len = len; });
+const DROP = fr(wordAt(/^dropped$/));      // the worker drops the box on "dropped"
+const ANGER = fr(wordAt(/^turned$/));      // the boss fills purple on "turned purple"
+const HIT = fr(wordAt(/^winner/)) - 2;     // the terminal shows WINNER! and the cashier startles on "winner"
+export const RICKSCENE_FRAMES = END;
 
 // S-curve with a little residual speed at the joints, so chained phases flow (P032 + P035)
 const sc = (x: number) => { const c = Math.max(0, Math.min(1, x)); return 0.8 * c * c * (3 - 2 * c) + 0.2 * c; };
@@ -112,10 +124,10 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
     const { W: UW, CHIN } = RICK_DIMS, boxHand = CHIN + 0.72 * UW;
     const boxAt = (): [number, number, number] => cardPoint(worker, [0, boxHand], 0.02);
     const landAt = (): [number, number, number] => { const p = boxAt(); return [p[0], 0.1 * UW * SU, p[2]]; };
-    const fxOut: Fx[] = [burst(() => { const p = landAt(); return [p[0], 0.25, p[2] + 0.05]; }, DROP + 4, 0.75), dust([0.23, 0.02, 0.25], DROP + 6, { size: 0.55 }), debris([0.23, 0.05, 0.3], DROP + 6, { n: 8, color: "#d4b07a" })];
+    const fxOut: Fx[] = [burst(() => { const p = landAt(); return [p[0], 0.25, p[2] + 0.05]; }, DROP + 4, 0.75), dust([0.23, 0.02, 0.25], DROP + 6, { size: 0.85, color: "#d2b07c" }), debris([0.23, 0.05, 0.3], DROP + 6, { n: 8, color: "#d4b07a" })];
     const tk = (dx: number, dy: number) => () => cardPoint(cust, [0.19 * UW + dx * UW, CHIN + 0.32 * UW + dy * UW], 0.06);
     const termScreen = (): [number, number, number] => [1.1, 1.41, -1.3];
-    const fxIn: Fx[] = [glint(tk(0.1, -0.12), X + 150, 0.16), glint(tk(-0.08, 0.1), X + 172, 0.12), glint(tk(0.12, 0.14), X + 200, 0.14),
+    const fxIn: Fx[] = [glint(tk(0.1, -0.12), SHOTS[3].start + 15, 0.16), glint(tk(-0.08, 0.1), SHOTS[3].start + 37, 0.12), glint(tk(0.12, 0.14), SHOTS[3].start + 62, 0.14),
       burst(termScreen, HIT, 0.85), ring(termScreen, HIT + 1, 1.4, 15, "#fff1b0"), sparks([1.1, 1.41, -1.25], HIT + 2, { n: 18 })];
     fxOut.forEach((e) => fort.root.add(e.obj)); fxIn.forEach((e) => set.root.add(e.obj));
     return { root, set, fort, kyle, cust, guard, boss, worker, box, boxAt, landAt, fx: [...fxOut, ...fxIn] };
@@ -129,7 +141,6 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   }
   const shot = act?.i ?? 0, lf = act ? f - act.s.start : 0, out = act?.s.set === "fort";
   S.fort.root.visible = out; S.set.root.visible = !out;
-  S.fx.forEach((e) => e.update(f, cam));
   gl.toneMappingExposure = flash(f, HIT) * flash(f, DROP + 4, 0.12);   // brightness steps at the impacts (P159)
   // the terminal flips to WINNER! in one frame at the hit, its glow grows over ~13 f (P107)
   const P = S.set.parts!; P.tscrWin.visible = f >= HIT; P.tscr.visible = f < HIT; P.tGlow.visible = f >= HIT;
@@ -139,7 +150,7 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
   let kp: Pose = { face: "deadpan", turn: -0.2, blink: blink4(f, 11) };
   if (shot === 5) {   // the startle: ring eyes and arms up in 2 f on the hit, trembling with shake lines (P090, P093)
-    const hit = HIT - (X + 405), after = lf - hit;
+    const hit = HIT - SHOTS[5].start, after = lf - hit;
     if (after >= 0) {
       const up = Math.min(1, after / 2), k = after < 45 ? 1 : Math.max(0, 1 - (after - 45) / 30);
       kp = { face: "shock", turn: -0.1, blink: 0, sweat: true, handL: lerpP(restHand(-1, 0.2), GEST.raise(-1), up), handR: lerpP(restHand(1, 0.2), GEST.raise(1), up), jitter: k > 0 ? shakeAt(f, k) : undefined, shakeLines: after > 2 && after < 50 };
@@ -156,37 +167,60 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   const steps = Math.min(f / 10.5, 7), wx = -3.6 + steps * 2 * WALK_STRIDE * SU, walking = f / 10.5 < 7;
   const dropped = f >= DROP, wk: Pose = walking ? { ...walkPose(steps / 2, 1), face: "deadpan", blink: blink4(f, 41) }
     : dropped ? { face: "shock", turn: -0.45, blink: 0, sweat: true, handL: lerpP(propHands("box").handL!, GEST.raise(-1), Math.min(1, (f - DROP) / 3)), handR: lerpP(propHands("box").handR!, GEST.raise(1), Math.min(1, (f - DROP) / 3)) }
-    : add({ face: f > 160 ? "frown" : "deadpan", turn: -0.45, blink: blink4(f, 41) }, 13);
+    : add({ face: f > DROP - 20 ? "frown" : "deadpan", turn: -0.45, blink: blink4(f, 41) }, 13);
   if (!dropped) Object.assign(wk, { prop: { kind: "box", hand: 0 }, ...propHands("box") });
   // the boss: points, then after the crash his face fills purple from the chin up (P155) and he trembles (P093)
-  const mad = f - (DROP + 8), bp0: Pose = { face: mad >= 0 ? "angry" : f > 130 ? "smug" : "deadpan", turn: 0.4, blink: blink4(f, 43), handR: f > 128 && mad < 0 ? GEST.point(1) : null, handL: GEST.hip(-1) };
+  const mad = f - ANGER, bp0: Pose = { face: mad >= 0 ? "angry" : f > SHOTS[1].start + 10 ? "smug" : "deadpan", turn: 0.4, blink: blink4(f, 43), handR: f > SHOTS[1].start + 8 && mad < 0 ? GEST.point(1) : null, handL: GEST.hip(-1) };
   const bp: Pose = mad >= 0 ? { ...bp0, tint: { kind: "anger", k: Math.min(1, mad / 6) }, jitter: mad > 6 ? shakeAt(f, 0.8) : undefined, handR: GEST.hip(1) } : add(bp0, 17);
   // the dropped box: falls in 4 frames (P082), lands tilted and stays
   if (out && dropped) { const k = Math.min(1, (f - DROP) / 4) ** 2, a = S.boxAt(), b = S.landAt(); S.box.draw("box", f - DROP >= 4 ? 7 : 0); S.box.place([a[0], a[1] + (b[1] - a[1]) * k, a[2]], cam.position); } else S.box.mesh.visible = false;
   S.boss.place(S.fort.marks.boss.x, S.fort.marks.boss.z, cam.position); S.boss.autoInk(cam, H); S.boss.draw(BOSS, bp);
   S.worker.place(walking ? wx : wx, S.fort.marks.worker.z, cam.position); S.worker.autoInk(cam, H); S.worker.draw(WORKER, wk);
+  S.fx.forEach((e) => e.update(f, cam));   // after the figures are placed: effects pinned to them follow this frame
   return <primitive object={S.root} dispose={null} />;
 };
 const lerpP = (a: [number, number], b: [number, number], k: number): [number, number] => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 
-// captions: one or two words, bold white with a dark outline, a fixed slot at 70 % height, swapped instantly (P115-P118)
-const WORDS0: [number, string][] = [[2, "Kyle"], [14, "sells"], [24, "tickets"], [38, "all"], [46, "day."], [70, "Same"], [82, "counter,"], [100, "same"], [110, "faces."],
-  [140, "Then"], [150, "this"], [160, "guy"], [172, "shows"], [184, "up"], [196, "with"], [206, "a"], [214, "ticket."],
-  [244, "The"], [252, "whole"], [264, "store"], [278, "goes"], [290, "quiet."], [320, "Even"], [334, "the"], [342, "guard"], [356, "stops."], [380, "Because"],
-  [410, "that"], [420, "ticket"], [434, "is"], [444, "a"], [452, "winner."]];
-const WORDS: [number, string][] = [[2, "Every"], [12, "morning,"], [30, "the"], [38, "boss"], [50, "counts"], [62, "his"], [70, "crates."], [96, "Today"], [108, "one"], [116, "is"],
-  [126, "missing."], [150, "So"], [158, "he"], [166, "blames"], [180, "the"], [188, "new"], [196, "guy."], ...WORDS0.map(([t, w]): [number, string] => [t + X, w])];
-const Captions: React.FC = () => {
-  const f = useCurrentFrame(), ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H);
-    let w = ""; for (const [t, s] of WORDS) if (f >= t) w = s;
-    g.font = '900 92px "Arial Black", Impact, sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    g.lineWidth = 18; g.strokeStyle = "#16121a"; g.strokeText(w, W / 2, H * 0.703); g.fillStyle = "#ffffff"; g.fillText(w, W / 2, H * 0.703);
-  }, [f]);
-  return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />;
+// captions (P115-P118, P134, P137, P143, P171): one word, sometimes two short ones, sentence case with punctuation;
+// heavy rounded white sans with a thick black outline and a soft shadow, cap height ~55 px, centred at 70.3 % height;
+// a word swaps in instantly at full size on its spoken onset (first word of a sentence / after a pause ~0.1 s early)
+// and holds through pauses until the next one; the caption is a top layer over dissolves and flashes.
+type Cap = { f: number; text: string };
+const CAPS: Cap[] = (() => {
+  const out: Cap[] = [];
+  for (let i = 0; i < VW.length; i++) {
+    const [t, w] = VW[i], prev = VW[i - 1], gap = prev ? t - (prev[0] + prev[2]) : 1, sentFirst = !prev || /[.!?]$/.test(prev[1]);
+    let text = w; const nx = VW[i + 1];
+    // pair two short words that run together ("the boss", "a ticket") about one time in five (P137)
+    if (nx && !/[.,!?]$/.test(w) && w.length <= 3 && (w + " " + nx[1]).length <= 9 && nx[0] - t < 0.22) { text = w + " " + nx[1]; i++; }
+    out.push({ f: Math.max(0, fr(t - (sentFirst || gap >= 0.15 ? 0.1 : 0))), text });
+  }
+  return out;
+})();
+const NUNITO = "https://fonts.googleapis.com/css2?family=Nunito:wght@900&display=block";
+const useCaptionFont = () => {
+  const [h] = useState(() => delayRender("caption font"));
+  useEffect(() => {
+    let done = false; const finish = () => { if (!done) { done = true; continueRender(h); } };
+    fetch(NUNITO).then((r) => r.text()).then((css) => {
+      const urls = [...css.matchAll(/url\((https:[^)]+\.woff2)\)/g)].map((m) => m[1]);
+      return Promise.all(urls.map((u) => new FontFace("Nunito", `url(${u})`, { weight: "900" }).load().then((ff) => document.fonts.add(ff))));
+    }).catch(() => undefined).finally(finish);
+    const to = setTimeout(finish, 8000); return () => clearTimeout(to);
+  }, [h]);
 };
-
+const Captions: React.FC = () => {
+  useCaptionFont();
+  const f = useCurrentFrame(); let text = "";
+  for (const c of CAPS) if (f >= c.f) text = c.text;
+  return (
+    <AbsoluteFill>
+      <div style={{ position: "absolute", left: 0, right: 0, top: H * 0.703, transform: "translateY(-50%)", textAlign: "center",
+        fontFamily: "Nunito, 'Arial Rounded MT Bold', 'Arial Black', sans-serif", fontWeight: 900, fontSize: 78, lineHeight: 1, color: "#ffffff",
+        WebkitTextStroke: "15px #000000", paintOrder: "stroke fill", textShadow: "4px 6px 8px rgba(0,0,0,0.45)", whiteSpace: "nowrap" }}>{text}</div>
+    </AbsoluteFill>
+  );
+};
 const LayerCanvas: React.FC<{ parity: number }> = ({ parity }) => {
   const f = useCurrentFrame(), act = activeShot(f, parity);
   const op = parity === 0 ? (act ? 1 : 0) : act ? act.w : 0;   // the even layer sits underneath at full strength
@@ -204,5 +238,6 @@ export const RickScene: React.FC = () => (
     <LayerCanvas parity={0} />
     <LayerCanvas parity={1} />
     <Captions />
+    <Audio src={staticFile("rickscene/mix.wav")} />
   </AbsoluteFill>
 );

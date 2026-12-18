@@ -60,7 +60,7 @@ export const dust = (at: V3, f0: number, { n = 9, color = "#d9bf93", size = 0.5,
     parts.forEach((s, i) => {
       const a = (i / n) * Math.PI * 2 + rnd(i) * 0.6, out = (0.15 + 0.55 * rnd(i + 3)) * size * e, r = size * (0.35 + 0.5 * e) * (0.7 + 0.5 * rnd(i + 7));
       s.visible = true; s.position.set(at[0] + Math.cos(a) * out * 1.6, at[1] + r * 0.35 + 0.25 * size * e * rnd(i + 5), at[2] + Math.sin(a) * out * 0.8);
-      s.scale.setScalar(r); (s.material as THREE.SpriteMaterial).opacity = 0.62 * (1 - u) ** 1.4;
+      s.scale.setScalar(r); (s.material as THREE.SpriteMaterial).opacity = 0.8 * (1 - u) ** 1.2;
     });
   } };
 };
