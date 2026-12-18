@@ -219,12 +219,12 @@ export const buildFort = (): SetKit => {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground);
   const dirt = canvasTex(256, 1024, (g) => {
     g.clearRect(0, 0, 256, 1024);
-    for (let i = 0; i < 1400; i++) { const y = rnd(i) * 1024, half = 70 + 18 * Math.sin(y / 90); const x = 128 + (rnd(i + 1) - 0.5) * 2 * half; g.fillStyle = ["#b58a5a", "#a2784c", "#c79c6a", "#8d6a44"][i % 4]; g.beginPath(); g.arc(x, y, 6 + 10 * rnd(i + 2), 0, 7); g.fill(); }
+    for (let i = 0; i < 5200; i++) { const y = rnd(i) * 1024, half = 78 + 16 * Math.sin(y / 90); const x = 128 + (rnd(i + 1) - 0.5) * 2 * half * Math.sqrt(rnd(i + 9)); g.fillStyle = ["#c9a272", "#b8905f", "#d6b17f", "#a8814f"][i % 4]; g.beginPath(); g.arc(x, y, 3 + 5 * rnd(i + 2), 0, 7); g.fill(); }
   });
   const path = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 18), new THREE.MeshStandardMaterial({ map: dirt, transparent: true, roughness: 0.95, depthWrite: false }));
   path.rotation.x = -Math.PI / 2; path.position.set(1.2, 0.01, 2); path.receiveShadow = true; root.add(path);
   // pebbles along the path
-  const peb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std("#a8a49c", 0.7), 160);
+  const peb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std("#ffffff", 0.7), 160);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
   for (let i = 0; i < 160; i++) {
     const s = 0.03 + 0.06 * rnd(i + 40), x = 1.2 + (rnd(i) - 0.5) * 3.6, z = -5 + rnd(i + 9) * 14;
@@ -246,10 +246,10 @@ export const buildFort = (): SetKit => {
   blades.count = n; blades.receiveShadow = true; root.add(blades);
   // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
   const stone = canvasTex(1024, 512, (g) => {
-    g.fillStyle = "#8f9296"; g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = "#9a9790"; g.fillRect(0, 0, 1024, 512);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
-      const x = c * 120 + (r % 2) * 60 - 30, y = r * 64, v = 0.85 + 0.25 * rnd(r * 11 + c);
-      g.fillStyle = `rgb(${(160 * v) | 0},${(162 * v) | 0},${(166 * v) | 0})`; g.fillRect(x + 3, y + 3, 114, 58);
+      const x = c * 120 + (r % 2) * 60 - 30, y = r * 64, v = 0.88 + 0.2 * rnd(r * 11 + c);
+      g.fillStyle = `rgb(${Math.min(255, 196 * v) | 0},${Math.min(255, 192 * v) | 0},${Math.min(255, 184 * v) | 0})`; g.fillRect(x + 3, y + 3, 114, 58);
       g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(x + 3, y + 3, 114, 8);
     }
   }, [5, 1.4]);
@@ -295,9 +295,10 @@ export const buildFort = (): SetKit => {
     for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.9 + 0.3 * rnd(i * 4 + k), 20, 14), std(["#3f8a2e", "#4f9a35", "#5ea83f"][k % 3], 0.7)); c.position.set((rnd(i * 7 + k) - 0.5) * 1.2, 2.1 + rnd(k + i) * 0.7, (rnd(i * 9 + k) - 0.5) * 0.8); c.castShadow = true; t.add(c); }
     root.add(t);
   }
-  // light: a warm sun from behind-left (shadows come toward the lens) + blue sky fill (shadows lean blue, P073)
-  root.add(new THREE.HemisphereLight("#a8cdf5", "#5a7a3a", 1.0));
-  const sun = new THREE.DirectionalLight("#fff0cf", 3.0); sun.position.set(-7, 10, -9); sun.target.position.set(0, 0, 0); sun.castShadow = true;
+  // light: a warm sun high from the front-left, so the wall and faces of the set are lit and shadows fall back-right,
+  // + blue sky fill (shadows lean blue, P073)
+  root.add(new THREE.HemisphereLight("#a8cdf5", "#6a8a4a", 1.1));
+  const sun = new THREE.DirectionalLight("#fff0cf", 2.8); sun.position.set(-8, 11, 7); sun.target.position.set(0, 0, -2); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 40;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4; root.add(sun, sun.target);
   const marks = { boss: new THREE.Vector3(-0.4, 0, -1.0), worker: new THREE.Vector3(0.9, 0, 0.2) };

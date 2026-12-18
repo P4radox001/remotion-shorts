@@ -497,7 +497,7 @@ export const H_HEIGHT = HH;
 /** draw one figure with the sole centre at (0,0) */
 /** inkK: line weight multiplier (1 = the weights measured on ~450 px heads); RickCard.autoInk sets it from screen size */
 export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
-  INKK = inkK; FL = 0.03 * W * inkK;
+  INKK = inkK; FL = 0.03 * W * Math.min(inkK, 1.15);   // face marks grow less than the contour, or brows and lids merge on small heads
   ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
   if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
   if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }, inkK); g.restore(); return; }

@@ -192,7 +192,7 @@ const LayerCanvas: React.FC<{ parity: number }> = ({ parity }) => {
   const op = parity === 0 ? (act ? 1 : 0) : act ? act.w : 0;   // the even layer sits underneath at full strength
   return (
     <AbsoluteFill style={{ opacity: op }}>
-      <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0 }} camera={{ fov: 50, near: 0.05, far: 60 }}>
+      <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0 }} camera={{ fov: 50, near: 0.05, far: 400 }}>
         <Layer parity={parity} />
       </ThreeCanvas>
     </AbsoluteFill>
