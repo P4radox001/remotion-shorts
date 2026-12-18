@@ -32,6 +32,9 @@ export type Pose = {
   mouth?: number;
   tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
   prop?: { kind: PropKind; hand: -1 | 1 | 0; angle?: number; color?: string };   // hand 0: both hands   // something held, drawn with the figure (P072/P176)
+  jitter?: P;           // whole-figure shake offset for this frame (shakeAt; research P093)
+  shakeLines?: boolean; // thin curved shake lines beside the head (V10)
+  hatOff?: { t: number; dir?: 1 | -1 };   // the hat was knocked off t frames ago: it lifts, spins and lands (research P085)
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
@@ -496,6 +499,9 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
   if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
   if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }, inkK); g.restore(); return; }
+  if (po.jitter) { g.save(); g.translate(po.jitter[0], po.jitter[1]); drawRick(g, lk, { ...po, jitter: undefined }, inkK); g.restore(); return; }
+  const hatFly = !!(po.hatOff && lk.hat), lkHat = lk;
+  if (hatFly) lk = { ...lk, hat: undefined };   // the head underneath shows its own hair
   const turn = clamp(po.turn ?? 0, -1, 1), bob = po.bob ?? 0, lean = (po.lean ?? 0) * DEG;
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
   const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
@@ -547,6 +553,18 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   if (!po.back) drawFace(g, lk, po);
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
+  if (po.shakeLines && !po.back) {   // two short curved strokes each side of the head (V10)
+    g.save(); g.translate(0, HEAD_CY); g.strokeStyle = INK; g.lineCap = "round"; g.lineWidth = 0.022 * W * INKK;
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const x = s * (0.6 + i * 0.09) * W; g.beginPath(); g.arc(x - s * 0.25 * W, -0.05 * W, 0.25 * W, s > 0 ? -0.35 : Math.PI - 0.35, s > 0 ? 0.35 : Math.PI + 0.35); g.stroke(); }
+    g.restore();
+  }
+  if (hatFly) {   // research P085: up, sideways and spinning, then it lands on the floor beside the figure and stays
+    const { t, dir = 1 } = po.hatOff!, land = -HEAD_CY - BRIM_Y, vy = -0.15 * W, gr = 0.012 * W;
+    const tl = (-vy + Math.sqrt(vy * vy + 2 * gr * land)) / gr, tt = Math.min(t, tl);
+    const dx = dir * 0.035 * W * tt, dy = vy * tt + 0.5 * gr * tt * tt, ang = t < tl ? dir * 15 * t * DEG : 0;
+    g.save(); g.translate(dx, HEAD_CY + dy); g.translate(0, BRIM_Y); g.rotate(ang); g.translate(0, -BRIM_Y);
+    drawHat(g, lkHat, { ...po, back: false }, 0); g.restore();
+  }
   for (const s of [-1, 1]) if (overFace(s)) arm(s, hands[s]);
   if (po.prop?.hand === 0 && !po.back && hdAt[-1] && hdAt[1]) {   // two-handed: over both hands, level between them
     const a = hdAt[-1], b = hdAt[1]; drawProp(g, { angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, ...po.prop }, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 1);
@@ -828,7 +846,13 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
     }
   }
   g.restore();
-};/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
+};/** research P093: a shocked, angry or straining figure vibrates in place by a few pixels per frame (2-4 px on a ~450 px
+ *  head, V09) while the pose holds. k 0..1 scales it; a new random offset every frame. */
+export const shakeAt = (f: number, k = 1): P => {
+  const h = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) - 0.5; };
+  const a = 0.0075 * W * 2 * k; return [a * h(f), a * 0.6 * h(f + 71.3)];
+};
+/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
  *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */
 export const blink4 = (f: number, seed: number, extra: number[] = []) => {
   const period = 60 + ((seed * 37) % 90), k = (f + seed * 13) % period;

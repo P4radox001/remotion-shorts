@@ -1,6 +1,6 @@
 // Local look check for bridge/rick2d.ts: a sheet of turns, faces, walk phases and gestures on a flat background
 // (http://127.0.0.1:5181 via serve.mjs), or ?close for three chest-up close-ups at the reference's close-up size.
-import { drawRick, FACES, GEST, walkPose, Look, Pose , PROP_GRIP, propHands } from "../../src/videos/bridge/rick2d";
+import { drawRick, FACES, GEST, walkPose, Look, Pose , PROP_GRIP, propHands, shakeAt } from "../../src/videos/bridge/rick2d";
 
 const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short", seed: 3 };
 const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat", seed: 7 };
@@ -12,7 +12,12 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("props")) {   // ?props: each held prop with its grip, sizes from the originals
+if (location.search.includes("shock")) {   // ?shock: the hat flying off at t = 0..40 f, with the tremble
+  const HM: Look = { ...MAN, hat: { kind: "bowler", color: "#2b2b30" } };
+  [0, 3, 6, 10, 16, 24, 32, 44].forEach((t, i) => { const x = 140 + (i % 4) * 450, y = 1000 + Math.floor(i / 4) * 1050; g.save(); g.translate(x, y); g.scale(0.55, 0.55);
+    drawRick(g, HM, { face: "shock", handL: GEST.raise(-1), handR: GEST.raise(1), hatOff: { t, dir: 1 }, jitter: shakeAt(t, 1), shakeLines: true }); g.restore();
+    g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText("t=" + t, x, y + 40); });
+} else if (location.search.includes("props")) {   // ?props: each held prop with its grip, sizes from the originals
   const kinds = ["ticket", "phone", "money", "wallet", "camera", "mug", "magnifier", "dynamite", "clipboard", "newspaper", "box"] as const;
   kinds.forEach((kind, i) => { const s = (i % 2 ? -1 : 1) as 1 | -1, both = PROP_GRIP[kind] === "both", x = 120 + (i % 4) * 470, y = 980 + Math.floor(i / 4) * 720;
     g.save(); g.translate(x, y); g.scale(0.5, 0.5);

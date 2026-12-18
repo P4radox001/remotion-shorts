@@ -7,11 +7,11 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth , propHands } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth , propHands, shakeAt } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
-export const RICK2D_FRAMES = 1290;
-const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"], [1020, "CAST"], [1110, "STATES"]];
+export const RICK2D_FRAMES = 1380;
+const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"], [1020, "CAST"], [1110, "STATES"], [1290, "SHOCK"]];
 // state recolours (research P146/P155), 30 f each: anger rises from the chin in 6 f; dimming light in steps
 const STATES: [Pose["tint"], Pose["face"], string][] = [[undefined, "deadpan", "normal"], [{ kind: "anger", k: 1 }, "angry", "anger"], [{ kind: "drained", k: 1 }, "shock", "drained"], [{ kind: "dim", k: 1 }, "deadpan", "dim light"], [{ kind: "lamp", k: 1 }, "smug", "lamp light"], [{ kind: "grey", k: 1 }, "dots", "grey"]];
 // a lineup told apart by headwear + the colour of the one torso garment (research P063)
@@ -33,6 +33,7 @@ const lerpP = (a: P, b: P, k: number): P => [a[0] + (b[0] - a[0]) * k, a[1] + (b
 const reach = (f: number, f0: number) => { const t = f - f0; if (t <= 0) return 0; if (t < 5) return ease(t / 5) * 1.06; return 1 + 0.06 * Math.exp(-(t - 5) / 2) * Math.cos((t - 5) * 0.9); };
 
 const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short", seed: 3 };
+const HAT_MAN: Look = { ...MAN, hat: { kind: "bowler", color: "#2b2b30" } };
 const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat", seed: 7 };
 
 // ---------------- the set: lit, glossy, no outlines ----------------
@@ -176,6 +177,16 @@ const Inner: React.FC = () => {
       man = { face, tint: tint ? { ...tint, k: prog } : undefined, blink: blink4(f, 19) };
       camPos = [0.1, 1.3, 2.2]; look = [0, 1.2, 0]; break;
     }
+    case 8: {   // shock (research P085 + P093): ring eyes and arms up on the hit, the hat flies off, the body trembles
+      const hit = 18, after = lf - hit;
+      if (after < 0) man = { face: "deadpan", blink: blink4(f, 23), turn: 0.1 };
+      else {
+        const up = ease(after / 2), k = after < 40 ? 1 : Math.max(0, 1 - (after - 40) / 25);
+        man = { face: "shock", blink: 0, turn: 0.1, handL: lerpP(restHand(-1, 0.2), GEST.raise(-1), up), handR: lerpP(restHand(1, 0.2), GEST.raise(1), up),
+          hatOff: { t: after, dir: 1 }, jitter: k > 0 ? shakeAt(f, k) : undefined, shakeLines: after > 2 && after < 45 };
+      }
+      camPos = [0.2, 1.2, 3.3]; look = [0.15, 0.95, 0]; break;
+    }
     case 5: {   // gestures: reach in 5 f, hold; ends on a startle
       const G: [keyof typeof GEST | "startle", Pose["face"]][] = [["hip", "smug"], ["point", "talk"], ["raise", "deadpan"], ["chin", "deadpan"], ["shrug", "frown"], ["present", "happy"], ["holdUp", "grin"], ["startle", "shock"]];
       const k = Math.min(G.length - 1, Math.floor(lf / 26)), gf = f0 + k * 26, [name, face] = G[k];
@@ -202,7 +213,7 @@ const Inner: React.FC = () => {
     man = add(man, 3); if (woman) woman = add(woman, 7);
   }
   cam.position.set(...camPos); cam.lookAt(...look);
-  if (sec !== 6) { S.man.place(manAt[0], manAt[1], cam.position); S.man.autoInk(cam, H); S.man.draw(MAN, man); }
+  if (sec !== 6) { S.man.place(manAt[0], manAt[1], cam.position); S.man.autoInk(cam, H); S.man.draw(sec === 8 ? HAT_MAN : MAN, man); }
   if (woman) { S.woman.place(womanAt[0], womanAt[1], cam.position); S.woman.autoInk(cam, H); S.woman.draw(WOMAN, woman); } else S.woman.place(0, 0, cam.position, false);
   return <primitive object={S.root} dispose={null} />;
 };
