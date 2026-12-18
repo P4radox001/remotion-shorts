@@ -30,10 +30,10 @@ const HEAD_CY = -963 + RY;                  // head top at -963 (3.2 HH tall, so
 const CHIN = HEAD_CY + RY;                  // -663
 const T_TOP = CHIN - 40, T_BOT = CHIN + 0.96 * HH, T_MAX = 0.69 * W / 2;   // torso: chin to -375, max half-width 109
 const HIP_Y = T_BOT - 30, HIP_X = 0.29 * W / 2;
-const SH_Y = CHIN + 28, SH_X = 0.27 * W;
+const SH_Y = CHIN + 30, SH_X = 0.29 * W;
 const ARM = HH * 1.0, LEG = -HIP_Y;
 const LW = 0.055 * W, AW = 0.05 * W, HAND = 0.06 * W;
-const OUT_THIN = 0.04 * W, OUT_SHADE = 0.034 * W;   // stroke (half outside = 0.02 W) + shade-side offset -> ~0.054 W
+const OUT_THIN = 0.056 * W, OUT_SHADE = 0.024 * W;   // stroke (half outside = 0.028 W) + shade-side offset -> ~0.052 W (close-ups read heavy)
 const LIGHT: P = [-0.6, -0.8];   // painted key from the upper left
 const SHADE: P = [-LIGHT[0], -LIGHT[1]];
 
@@ -69,18 +69,19 @@ const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   const path = () => { g.beginPath(); g.moveTo(...pts[0]); if (pts.length === 3) { const [a, e, b] = pts, k = 0.85; g.bezierCurveTo(a[0] + (e[0] - a[0]) * k, a[1] + (e[1] - a[1]) * k, b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, b[0], b[1]); } else pts.slice(1).forEach((p) => g.lineTo(...p)); };
   g.lineCap = "round"; g.lineJoin = "round";
   path(); g.strokeStyle = INK; g.lineWidth = w; g.stroke();
-  g.save(); g.translate(LIGHT[0] * w * 0.22, LIGHT[1] * w * 0.22); path(); g.strokeStyle = "rgba(160,140,158,0.55)"; g.lineWidth = w * 0.28; g.stroke(); g.restore();
+  g.save(); g.translate(LIGHT[0] * w * 0.22, LIGHT[1] * w * 0.22); path(); g.strokeStyle = "rgba(160,140,158,0.35)"; g.lineWidth = w * 0.26; g.stroke(); g.restore();
 };
 
 // ---------------- torso ----------------
 const torsoHalf = (s: number) => {   // s 0 (top, inside the head) .. 1 (round bottom)
   const c = 0.62;
-  return s < c ? T_MAX * (0.66 + 0.34 * Math.sin((s / c) * Math.PI / 2)) : T_MAX * Math.sqrt(Math.max(0, 1 - ((s - c) / (1 - c)) ** 2));
+  return s < c ? T_MAX * (0.8 + 0.2 * Math.sin((s / c) * Math.PI / 2)) : T_MAX * Math.sqrt(Math.max(0, 1 - ((s - c) / (1 - c)) ** 2));
 };
 const torsoPath = () => {
-  const p = new Path2D(), N = 40, H = T_BOT - T_TOP;
-  for (let i = 0; i <= N; i++) { const s = i / N; const x = -torsoHalf(s), y = T_TOP + s * H; i ? p.lineTo(x, y) : p.moveTo(x, y); }
-  for (let i = N; i >= 0; i--) { const s = i / N; p.lineTo(torsoHalf(s), T_TOP + s * H); }
+  const p = new Path2D(), N = 80, H = T_BOT - T_TOP;
+  const sAt = (i: number) => 1 - (1 - i / N) ** 1.6;   // samples bunch up at the round bottom (no point)
+  for (let i = 0; i <= N; i++) { const s = sAt(i); const x = -torsoHalf(s), y = T_TOP + s * H; i ? p.lineTo(x, y) : p.moveTo(x, y); }
+  for (let i = N; i >= 0; i--) { const s = sAt(i); p.lineTo(torsoHalf(s), T_TOP + s * H); }
   p.closePath(); return p;
 };
 const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
@@ -107,9 +108,9 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.badge) { const y = CHIN + 70, x = wrapX(y, 0.5); g.fillStyle = lk.badge; g.fillRect(x - 26, y - 13, 52, 26); g.lineWidth = 3.5; g.strokeStyle = INK; g.strokeRect(x - 26, y - 13, 52, 26); }
   // head shadow under the chin, glossy streak on the lit flank, rim on the shade edge
   const hs = g.createRadialGradient(0, CHIN - 30, 10, 0, CHIN - 30, RX * 0.9); hs.addColorStop(0, "rgba(30,15,35,0.32)"); hs.addColorStop(1, "rgba(30,15,35,0)");
-  g.fillStyle = hs; g.fillRect(-T_MAX, T_TOP, 2 * T_MAX, 120);
+  g.fillStyle = hs; g.fillRect(-T_MAX, T_TOP, 2 * T_MAX, RX + 20);
   const sp = g.createLinearGradient(-T_MAX * 0.85, 0, -T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = sp; g.fillRect(-T_MAX, CHIN + 30, T_MAX, T_BOT - CHIN - 70);
+  g.filter = "blur(7px)"; g.fillStyle = sp; g.beginPath(); g.ellipse(-0.62 * T_MAX, (CHIN + T_BOT) / 2 + 10, 0.3 * T_MAX, (T_BOT - CHIN) * 0.36, 0, 0, Math.PI * 2); g.fill(); g.filter = "none";
   g.save(); g.translate(-7, -4); g.lineWidth = 6; g.strokeStyle = "rgba(255,240,250,0.16)"; g.stroke(path); g.restore();
   g.restore();
 };
@@ -119,12 +120,12 @@ const headPath = () => { const p = new Path2D(); p.ellipse(0, 0, RX, RY, 0, 0, M
 const headFill = (g: CanvasRenderingContext2D, skin?: string) => {
   const gr = g.createRadialGradient(-0.32 * RX, -0.38 * RY, 0, -0.1 * RX, -0.1 * RY, 1.32 * RX);
   const s = skin ?? "#fffefa";
-  gr.addColorStop(0, s); gr.addColorStop(0.42, mix(s, "#ede0e7", 0.25)); gr.addColorStop(0.72, mix(s, "#ede0e7", 1)); gr.addColorStop(1, mix(s, "#bdb2c2", 1));
+  gr.addColorStop(0, s); gr.addColorStop(0.55, mix(s, "#ede0e7", 0.2)); gr.addColorStop(0.8, mix(s, "#ede0e7", 0.85)); gr.addColorStop(1, mix(s, "#c9bfcd", 1));
   return gr;
 };
 const hairPath = (style: string, turn: number) => {
   const p = new Path2D(), R2 = RX + 0.025 * W, Ry2 = RY + 0.025 * W;
-  const fr = -RY + 0.27 * HH, side = -RY + 0.42 * HH, back = -RY + 0.66 * HH;
+  const fr = -RY + 0.24 * HH, side = -RY + 0.42 * HH, back = -RY + 0.66 * HH;
   const yl = style === "bob" ? RY * 0.45 : side + Math.max(0, turn) * (back - side);    // far side shows the back of the head
   const yr = style === "bob" ? RY * 0.45 : side + Math.max(0, -turn) * (back - side);
   const sx = turn * 0.2 * W;   // the parting/fringe slides with the face
@@ -132,16 +133,10 @@ const hairPath = (style: string, turn: number) => {
   p.ellipse(0, 0, R2, Ry2, 0, Math.PI - Math.asin(clamp(yl / Ry2, -1, 1)), Math.PI * 2 + Math.asin(clamp(yr / Ry2, -1, 1)));
   const xr = R2 * Math.cos(Math.asin(clamp(yr / Ry2, -1, 1)));
   if (style === "bob") { p.lineTo(xr - 18, yr); p.quadraticCurveTo(xr - 30, fr, sx + 40, fr - 6); p.quadraticCurveTo(sx - 60, fr + 10, -R2 * 0.9 + 18, yl); p.closePath(); return p; }
-  // fringe: lumpy edge from right side to left, peaks at the parting
-  const n = 7, xl = -R2 * Math.cos(Math.asin(clamp(yl / Ry2, -1, 1)));
-  p.quadraticCurveTo(xr * 0.92, (yr + fr) / 2, xr * 0.78, fr - 4);
-  for (let i = 0; i < n; i++) {
-    const k0 = i / n, k1 = (i + 1) / n;
-    const xa = xr * 0.78 + (xl * 0.78 - xr * 0.78) * k0, xb = xr * 0.78 + (xl * 0.78 - xr * 0.78) * k1;
-    const dip = style === "side" && xb < sx ? -10 : 0;
-    p.quadraticCurveTo((xa + xb) / 2 + sx * 0.15, fr + 16 + dip, xb, fr + (Math.abs(xb - sx) < 50 ? -8 : 2) + dip);
-  }
-  p.quadraticCurveTo(xl * 0.92, (yl + fr) / 2, xl, yl);
+  // fringe: one smooth swept curve across the forehead (lowest on the sweep side), no lumps
+  const xl = -R2 * Math.cos(Math.asin(clamp(yl / Ry2, -1, 1))), sw = style === "side" ? -1 : 1;
+  // end points sit at ear level, so the handles go well above the fringe line for the middle to reach it
+  p.bezierCurveTo(xr * 0.62 + sx * 0.3, fr + (sw > 0 ? -22 : -60), xl * 0.5 + sx * 0.3, fr + (sw > 0 ? -60 : -22), xl, yl);
   p.closePath(); return p;
 };
 const drawHair = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
@@ -151,13 +146,15 @@ const drawHair = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   gr.addColorStop(0, mix(col, "#ffffff", 0.14)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.66));
   inked(g, path, gr);
   g.save(); g.clip(path);
-  // strands: darker strokes from the crown to the fringe
-  const cx = -turn * 0.1 * W, cy = -RY - 20;
-  g.strokeStyle = mul(col, 0.62); g.lineWidth = 3.2; g.lineCap = "round";
-  for (let i = -6; i <= 6; i++) { const ex = turn * 0.2 * W + i * 26, ey = -RY + 0.27 * HH; g.beginPath(); g.moveTo(cx + i * 6, cy); g.quadraticCurveTo(cx + i * 20, cy + 40, ex, ey + 6); g.stroke(); }
-  // highlight band
-  g.strokeStyle = mix(col, "#fff2e0", 0.45); g.globalAlpha = 0.55; g.lineWidth = 9;
-  g.beginPath(); g.ellipse(0, 0, RX * 0.8, RY * 0.78, 0, Math.PI * 1.12, Math.PI * 1.42); g.stroke(); g.globalAlpha = 1;
+  // a parting line and a few long strands, then two broad highlight strokes on the lit side
+  const px = turn * 0.16 * W - (style === "side" ? -0.2 : 0.2) * W, fr = -RY + 0.27 * HH;
+  g.strokeStyle = mul(col, 0.55); g.lineCap = "round"; g.lineWidth = 4.5;
+  g.beginPath(); g.moveTo(px - 6, -RY - 12); g.quadraticCurveTo(px + 4, (fr - RY) / 2, px + 14, fr - 4); g.stroke();
+  g.lineWidth = 3;
+  for (const k of [0.35, 0.6, 0.85]) { const x0 = px + (RX * 0.9 - px) * k; g.beginPath(); g.moveTo(px + 8, -RY - 4); g.quadraticCurveTo(x0, -RY + 10, x0 + 20, fr + 4); g.stroke(); }
+  g.strokeStyle = mix(col, "#fff2e0", 0.5); g.globalAlpha = 0.45; g.lineWidth = 11;
+  for (const [a0, a1, r] of [[1.13, 1.3, 0.84], [1.34, 1.46, 0.9]]) { g.beginPath(); g.ellipse(0, 0, RX * r, RY * r, 0, Math.PI * a0, Math.PI * a1); g.stroke(); }
+  g.globalAlpha = 1;
   g.restore();
 };
 const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
@@ -168,17 +165,17 @@ const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
 };
 
 const eyeBlink = (g: CanvasRenderingContext2D, x: number, y: number, s: number) => { g.beginPath(); g.moveTo(x - 25 * s, y); g.lineTo(x + 25 * s, y); g.lineWidth = 9; g.stroke(); };
-/** tapered brow, 0.165 W long, 0.04 W thick at the inner end; a > 0 drops the inner end (angry), a < 0 lifts it */
+/** brow: a thick round-capped arc, 0.18 W long, 0.036 W thick; a > 0 drops the inner end (angry), a < 0 lifts it */
 const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side: number, a: number) => {
-  const L = (0.165 * W * s) / 2, dy = L * Math.tan(a * DEG);
+  const L = (0.18 * W * s) / 2, dy = L * Math.tan(a * DEG);
   const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy;
-  g.beginPath(); g.moveTo(ix, iy - 6.5); g.lineTo(ox, oy - 2.5); g.lineTo(ox, oy + 2.5); g.lineTo(ix, iy + 6.5); g.closePath();
-  g.lineJoin = "round"; g.lineWidth = 3; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(ix, iy); g.quadraticCurveTo(x, y - 9, ox, oy + 3);
+  g.lineCap = "round"; g.lineWidth = 0.036 * W; g.stroke();
 };
 const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
-  const EY = -RY + 0.49 * HH, BY = -RY + 0.29 * HH, MY = -RY + 0.71 * HH;
+  const EY = -RY + 0.5 * HH, BY = -RY + 0.335 * HH, MY = -RY + 0.72 * HH;
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -196,7 +193,7 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
       }
       case "shock": {
         g.beginPath(); g.arc(x, EY - 4, 0.115 * W * s, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 0.026 * W; g.stroke(); g.fillStyle = INK;
-        g.beginPath(); g.arc(x + lk2 * 0.6, EY - 4, 0.038 * W * s, 0, Math.PI * 2); g.fill(); break;
+        g.beginPath(); g.arc(x + lk2 * 0.6 - side * 5, EY + 4, 0.025 * W * s, 0, Math.PI * 2); g.fill(); break;
       }
       case "happy": case "grin": {
         g.beginPath(); g.moveTo(x - 24 * s, EY + 6); g.lineTo(x, EY - 14); g.lineTo(x + 24 * s, EY + 6); g.lineWidth = 8; g.stroke(); break;
@@ -256,7 +253,7 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
 };
 
 // ---------------- the whole figure ----------------
-export const restHand = (side: number, turn = 0): P => [side * (0.33 * W) * (1 - 0.3 * Math.abs(turn)) + turn * 14, T_BOT + 6];
+export const restHand = (side: number, turn = 0): P => [side * (0.4 * W) * (1 - 0.25 * Math.abs(turn)) + turn * 14, T_BOT + 22];
 export const shoulder = (side: number, turn = 0): P => [side * SH_X * (1 - 0.35 * Math.abs(turn)) + turn * 0.06 * W, SH_Y];
 /** named hand targets (units from the sole centre); side -1 = screen-left hand */
 export const GEST = {
@@ -283,7 +280,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
     const H = hip(s), F: P = [f[0], -f[1]], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : s;
     const E = joint(H, F, LEG / 2, LEG / 2 + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
     limb(g, [H, E, F], LW);
-    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.75, fl = 0.13 * W;
+    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = 0.17 * W;
     g.lineCap = "round"; g.strokeStyle = INK; g.lineWidth = LW * 1.25; g.beginPath(); g.moveTo(F[0] - fd * 4, F[1] - 7); g.lineTo(F[0] + fd * fl, F[1] - 4 + (f[1] > 0 ? -f[1] * 0.1 : 0)); g.stroke();
   }
   // body group: lean about the hips

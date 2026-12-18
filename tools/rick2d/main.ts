@@ -1,5 +1,5 @@
-// Local look check for bridge/rick2d.ts: a sheet of turns, faces, walk phases and gestures on a flat background.
-// build: npx esbuild tools/rick2d/main.ts --bundle --outfile=tools/rick2d/out.js  then open tools/rick2d/index.html
+// Local look check for bridge/rick2d.ts: a sheet of turns, faces, walk phases and gestures on a flat background
+// (http://127.0.0.1:5181 via serve.mjs), or ?close for three chest-up close-ups at the reference's close-up size.
 import { drawRick, FACES, GEST, walkPose, Look, Pose } from "../../src/videos/bridge/rick2d";
 
 const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short" };
@@ -12,12 +12,14 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-// row 0: turns
-[-1, -0.6, -0.3, 0, 0.3, 0.6, 1].forEach((t, i) => cell(i, 0, MAN, { turn: t, face: "deadpan", handR: i === 3 ? GEST.hip(1) : null }, `turn ${t}`));
-// row 1-2: faces (head close)
-FACES.forEach((f, i) => cell(i % 7, 1 + Math.floor(i / 7), i % 2 ? WOMAN : KYLE, { face: f, turn: 0.15 * Math.sin(i) }, f));
-// row 3: side walk phases
-[0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75].forEach((p, i) => cell(i, 3, MAN, { ...walkPose(p, 1), face: "deadpan" }, `walk ${p}`));
-// row 4: gestures
-(["hip", "point", "raise", "chin", "shrug", "present", "holdUp"] as const).forEach((n, i) =>
-  cell(i, 4, KYLE, { face: n === "point" ? "talk" : "smug", turn: 0.2, handR: GEST[n](1), handL: n === "shrug" ? GEST.shrug(-1) : null }, n));
+if (location.search.includes("close")) {
+  ([[KYLE, { face: "talk", turn: 0.1 }], [MAN, { face: "shock" }], [WOMAN, { face: "talk", turn: 0.25 }]] as [Look, Pose][]).forEach(([lk, po], i) => {
+    g.save(); g.translate(300 + i * 600, 1900); g.scale(1.55, 1.55); g.translate(0, 300); drawRick(g, lk, po); g.restore();
+  });
+} else {
+  [-1, -0.6, -0.3, 0, 0.3, 0.6, 1].forEach((t, i) => cell(i, 0, MAN, { turn: t, face: "deadpan", handR: i === 3 ? GEST.hip(1) : null }, `turn ${t}`));
+  FACES.forEach((f, i) => cell(i % 7, 1 + Math.floor(i / 7), i % 2 ? WOMAN : KYLE, { face: f, turn: 0.15 * Math.sin(i) }, f));
+  [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75].forEach((p, i) => cell(i, 3, MAN, { ...walkPose(p, 1), face: "deadpan" }, `walk ${p}`));
+  (["hip", "point", "raise", "chin", "shrug", "present", "holdUp"] as const).forEach((n, i) =>
+    cell(i, 4, KYLE, { face: n === "point" ? "talk" : "smug", turn: 0.2, handR: GEST[n](1), handL: n === "shrug" ? GEST.shrug(-1) : null }, n));
+}
