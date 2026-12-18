@@ -312,12 +312,14 @@ const facePts = (turn: number): P[] => FACE_PTS.map(([x, y]): P => [x * (1 - 0.4
 const CAP_TOP = RY - 0.97 * W;
 /** the top edge of the face (the hairline) as y(x), from the traced face; x in head-local units */
 const FACE_TOP = (() => {
-  const xs = FACE_PTS.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), n = 48, top: number[] = [];
-  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, near = FACE_PTS.filter((p) => Math.abs(p[0] - x) < ((x1 - x0) / n) * 1.5); top.push(Math.min(...near.map((p) => p[1]))); }
-  const sm = top.map((_, i) => (top[Math.max(0, i - 1)] + 2 * top[i] + top[Math.min(n, i + 1)]) / 4);
-  return { x0, x1, n, y: sm };
+  // the hairline traced off the reference Kyle frame the user sent (head 180 px wide, 182 px top to chin): high in the
+  // middle-left (0.29 of the head height), sweeping down over the right temple to eye level (0.54) - the side-swept fringe.
+  // [x px, y px] from that frame; x centre 93.5, head top y 12.
+  const P: [number, number][] = [[14, 83], [20, 80], [26, 77], [32, 74], [38, 72], [44, 70], [50, 68], [56, 67], [62, 65], [68, 65], [74, 64], [80, 64], [86, 64], [92, 65], [98, 66], [104, 67], [110, 68], [116, 69], [122, 70], [128, 72], [134, 76], [140, 81], [146, 85], [152, 89], [158, 94], [164, 100], [170, 106], [176, 111]];
+  const top = SK_C[1] - 0.5 * W, xs = P.map(([x]) => ((x - 93.5) / 180) * W), ys = P.map(([, y]) => top + ((y - 12) / 182) * 0.97 * W);
+  return { x0: xs[0], x1: xs[xs.length - 1], xs, ys };
 })();
-const faceTopY = (x: number) => { const { x0, x1, n, y } = FACE_TOP, u = clamp((x - x0) / (x1 - x0), 0, 1) * n, i = Math.min(n - 1, Math.floor(u)); return y[i] + (y[i + 1] - y[i]) * (u - i); };
+const faceTopY = (x: number) => { const { xs, ys } = FACE_TOP; if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
 const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
   const back = !!po.back, sd = lk.seed ?? 1, col = lk.hair ?? "#7c4821", t = TMPL[tmplOf(lk)], at = Math.abs(turn);
   if (back) for (const s of [-1, 1]) {   // ears show only from behind
@@ -358,19 +360,20 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
   gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
   g.fillStyle = gr; g.fillRect(-W, -2 * W, 2 * W, 4 * W);
-  // brush texture following the dome: darker strand strokes, broad lighter bands on the lit side
-  const cx = dx, cy = SK_C[1] + 0.02 * W, R = 0.5 * W;
-  g.lineCap = "round";
-  for (let k = 0; k < 7; k++) {
-    const r = 0.72 + 0.27 * (k / 6), a0 = Math.PI * (1.08 + 0.08 * rnd(sd, 20 + k)), a1 = Math.PI * (1.55 + 0.3 * rnd(sd, 30 + k));
-    g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.45 + 0.3 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
-    g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, a0, a1); g.stroke();
+  // strands follow the sweep of the fringe (reference Kyle): copies of the hairline lifted toward the crown, a few darker
+  // strokes and two broad lighter bands, all running from the high side down toward the temple the fringe covers
+  const cx = dx;
+  g.lineCap = "round"; g.lineJoin = "round";
+  const lifted = (k: number, from: number, to: number) => { const top = SK_C[1] - 0.5 * W, pts: P[] = [];
+    for (let i = 0; i < line.length; i++) { const u = i / (line.length - 1); if (u < from || u > to) continue; const [x, y] = line[i]; pts.push([x, y + (top - y) * k]); } return pts; };
+  const strokeP = (p: P[]) => { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); };
+  for (let k = 0; k < 5; k++) {
+    g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.5 + 0.25 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
+    strokeP(lifted(0.16 + k * 0.15, 0.12 + 0.1 * rnd(sd, 20 + k), 0.75 + 0.2 * rnd(sd, 30 + k)));
   }
   g.strokeStyle = mix(col, "#fff2e0", 0.5);
-  for (const [a0, a1, r, w, al] of [[1.12, 1.32, 0.88, 14, 0.45], [1.34, 1.5, 0.93, 10, 0.38], [1.18, 1.27, 0.76, 8, 0.3]]) {
-    g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * a0, Math.PI * a1); g.stroke();
-  }
-  g.globalAlpha = 1;
+  for (const [k, w, al, f, t] of [[0.42, 14, 0.42, 0.2, 0.62], [0.62, 10, 0.34, 0.28, 0.55]]) { g.globalAlpha = al; g.lineWidth = w; strokeP(lifted(k, f, t)); }
+  g.globalAlpha = 1; void cx;
   hairCurls(g, col, -0.6 * W, CAP_TOP, 0.6 * W, napeY, sd);
   if (!back && at < 0.6 && hexLum(col) < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
     const px = t.part * W * sq + off;
@@ -439,20 +442,22 @@ const eyeBlink = (g: CanvasRenderingContext2D, x: number, y: number, s: number) 
 /** brow: a thick slanted bar with blunt ends, inner end thicker (0.056 W -> 0.036 W), 0.19 W long, a slight arch;
  *  a > 0 drops the inner end (angry), a < 0 lifts it */
 const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side: number, a: number) => {
-  const L = (0.19 * W * s) / 2, dy = L * Math.tan(a * DEG), ti = 0.015 * W, to = 0.01 * W;
-  const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy, mx = x, my = y - 7;
-  g.beginPath(); g.moveTo(ix, iy - ti); g.quadraticCurveTo(mx, my - (ti + to) / 2, ox, oy - to); g.lineTo(ox, oy + to);
-  g.quadraticCurveTo(mx, my + (ti + to) / 2, ix, iy + ti); g.closePath();
+  // reference Kyle: an arch 0.17 W long, ~0.03 W thick in the middle tapering to thin ends, the middle ~0.025 W above the ends
+  const L = (0.17 * W * s) / 2, dy = L * Math.tan(a * DEG), ti = 0.004 * W, to = 0.003 * W;
+  const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy, mx = x, my = y - 0.05 * W + 0.03 * W;   // the arch is drawn lower so its top clears the hairline
+  g.beginPath(); g.moveTo(ix, iy - ti); g.quadraticCurveTo(mx, my - 0.035 * W, ox, oy - to); g.lineTo(ox, oy + to);
+  g.quadraticCurveTo(mx, my + 0.035 * W, ix, iy + ti); g.closePath();
   g.lineJoin = "round"; g.lineWidth = 3; g.fill(); g.stroke();
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
   // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
   const hd = lk.hat ? 0.06 * W : 0;
-  const BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
+  const BY = Math.max(-RY + 0.56 * HH + hd - 0.11 * W, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
   // with glasses the lens top must clear the brows by a visible gap (else hairline, brows and frames merge into one dark
   // band when the head is small): the eyes drop until it does, the mouth follows by half
-  const ey0 = -RY + 0.5 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
+  // reference Kyle (the frame the user sent): lids at 0.56 of the head height, brows 0.11 W above them, mouth at 0.72
+  const ey0 = -RY + 0.56 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
   const EY = ey0 + gl, MY = -RY + 0.72 * HH + hd * 0.6 + gl * 0.5;
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
@@ -462,7 +467,10 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     if (shut || face === "closed") { eyeBlink(g, x, EY, s * (face === "closed" ? 1 : 0.9)); continue; }
     switch (face) {
       case "deadpan": case "talk": {   // half-lid: lid line + half disc below it
-        g.beginPath(); g.ellipse(x + lk2, EY - 2, 0.05 * W * s, 0.045 * W, 0, 0, Math.PI); g.fill();
+        // reference Kyle (two frames): an egg-shaped eyeball hanging under the lid, 0.09 W wide and ~0.10 W deep below the
+        // lid line, its top hidden by the lid (was a shallow half-moon 0.045 W deep)
+        g.save(); g.beginPath(); g.rect(x - 0.12 * W, EY - 3, 0.24 * W, 0.2 * W); g.clip();
+        g.beginPath(); g.ellipse(x + lk2, EY - 3 + 0.035 * W, 0.046 * W * s, 0.063 * W, 0, 0, Math.PI * 2); g.fill(); g.restore();
         g.beginPath(); g.moveTo(x - 0.1 * W * s, EY - 3); g.lineTo(x + 0.1 * W * s, EY - 3); g.lineWidth = FL; g.stroke(); break;
       }
       case "smug": {
@@ -491,7 +499,9 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   g.lineWidth = FL;
   if (po.mouth !== undefined) { drawTalkMouth(g, mx, MY, po.mouth); g.fillStyle = INK; g.strokeStyle = INK; }
   else switch (face) {
-    case "deadpan": case "dots": case "closed": g.beginPath(); g.moveTo(mx - mw(0.06), MY); g.lineTo(mx + mw(0.06), MY); g.stroke(); break;
+    case "deadpan": case "dots": case "closed": {   // reference: a small filled oval, 0.12 W wide, ~0.035 W thick
+      g.beginPath(); g.ellipse(mx, MY + 0.008 * W, mw(0.058), 0.019 * W, 0, 0, Math.PI * 2); g.fill(); break;
+    }
     case "smug": g.beginPath(); g.moveTo(mx - mw(0.04), MY + 2); g.quadraticCurveTo(mx + mw(0.04), MY + 12, mx + mw(0.1), MY - 6); g.stroke(); break;
     case "happy": g.beginPath(); g.moveTo(mx - mw(0.09), MY - 6); g.quadraticCurveTo(mx, MY + 20, mx + mw(0.09), MY - 6); g.stroke(); break;
     case "shock": case "worried": {
