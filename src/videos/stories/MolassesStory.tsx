@@ -424,21 +424,21 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       W3.drips.forEach((d, k) => { const ph = (t * 0.9 + k * 0.37) % 1; d.visible = true; d.position.set(px - 1.6 + 0.45 * k, 3.6 - 3.4 * ph * ph, pz + 0.12); });
       C.kid1.place(px - 0.6, pz + 0.9, cam); draw(C.kid1, KID1, 83, { expr: "love", opts: { facing: 0.4, look: -0.6, hands: { R: { x: 70, y: -0.2 } } } }, (p) => heldAt(p, KID1, 83, 70, -0.2, "cup"));
       C.kid2.place(px + 0.6, pz + 1.0, cam); draw(C.kid2, KID2, 88, { expr: "grin", opts: { facing: -0.3, hands: { L: { x: -70, y: 0.3 } } } }, (p) => heldAt(p, KID2, 88, -70, 0.3, "cup"));
-      return { st: { cam: lerp3([px + 1.5, 1.2, pz + 4.6], [px + 0.8, 1.4, pz + 3.6], g), look: lerp3([px, 1.6, pz], [px, 2.2, pz], g), cInf: 10, roll: 0.04 }, mood: "normal", light: "day" };
+      return { st: { cam: lerp3([px + 2.2, 1.3, pz + 6.4], [px + 1.4, 1.45, pz + 5.2], g), look: lerp3([px, 1.6, pz], [px, 2.0, pz], g), cInf: 9, roll: 0.04 }, mood: "normal", light: "day" };
     }
     case "paint": {   // a painter rolls brown paint over the leaks (the brown skin rises from the ground)
       const k = ease(ramp(t, t0 + 0.1, w(93) + 0.3));
       W3.paint.visible = true; W3.paint.scale.y = Math.max(0.01, k);
       const ang = 0.15, px = TX + Math.sin(ang) * (TR + 0.6), pz = TZ + Math.cos(ang) * (TR + 0.6), py = Math.max(0, TH * k - 3.2);
       W3.ladder.visible = true; W3.ladder.position.set(px, 0, pz - 0.25); W3.ladder.rotation.x = -0.12;
-      C.painter.place(px, pz + 0.15, cam, Math.min(py, 4.5)); draw(C.painter, PAINTER, 77, { hit: w(87), expr: t > w(88) ? "smug" : "determined", opts: { facing: -0.2, hands: { R: { x: 62 + 8 * Math.sin(t * 6), y: -0.3 } } } }, (p) => heldAt(p, PAINTER, 77, 62 + 8 * Math.sin(t * 6), -0.3, "roller"));
-      return { st: { cam: lerp3([px + 6, 3.5, pz + 10], [px + 3.5, 5.0, pz + 7], g), look: lerp3([px, 3.0, pz], [px, 4.5, pz], g), cInf: 3 }, mood: "normal", light: "day" };
+      C.painter.place(px, pz + 0.15, cam, Math.min(py, 2.6)); draw(C.painter, PAINTER, 77, { hit: w(87), expr: t > w(88) ? "smug" : "determined", opts: { facing: -0.2, hands: { R: { x: 62 + 8 * Math.sin(t * 6), y: -0.3 } } } }, (p) => heldAt(p, PAINTER, 77, 62 + 8 * Math.sin(t * 6), -0.3, "roller"));
+      return { st: { cam: lerp3([px + 8, 2.4, pz + 13.5], [px + 5.5, 3.2, pz + 11.5], g), look: lerp3([px, 4.0, pz], [px, 5.0, pz], g), cInf: 3 }, mood: "normal", light: "day" };
     }
     case "burst": {   // winter: two workers look up as the rivets go like gunshots; the tank opens (impact kick)
       C.man1.place(TX - 4, TZ + TR + 6, cam); draw(C.man1, MAN1, 9, { hit: T_BURST, expr: t > w(99) ? "shock" : "neutral", opts: { facing: -0.4, look: -0.5 } });
       C.man2.place(TX + 3.5, TZ + TR + 7.5, cam); draw(C.man2, MAN2, 5, { hit: T_BURST + 0.1, expr: t > w(99) ? "scared" : "smile", opts: { facing: 0.3 } });
       const kick = t > T_BURST ? 0.35 * Math.exp(-(t - T_BURST) * 6) * (Math.floor((t - T_BURST) * FPS) % 2 ? 1 : -1) : 0;
-      return { st: { cam: lerp3([TX + 7, 1.6, 7.5], [TX + 5, 2.4, 5.5], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 7.5, TZ], cInf: 3, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
+      return { st: { cam: lerp3([TX + 7, 1.1, 8.5], [TX + 5, 1.5, 6.5], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 10, TZ], cInf: 3, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
     }
     case "wave": {   // side-on down the street: the crest is as tall as the house beside it; a man runs for it
       const fr = FR(tau), fx = TX - Math.sqrt(Math.max(0, fr * fr - (1 - TZ) ** 2));
@@ -466,7 +466,7 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       W3.ribbon.visible = warm && k > 0; W3.ribbon.position.set(-0.45 + 0.05, 0.86 + 0.24 + 0.2 * (1 - k), -1.7); W3.ribbon.scale.y = Math.max(0.05, 0.4 * k);
       W3.spoonCold.rotation.z = !warm ? 0.03 * Math.sin((t - w(164)) * 30) * Math.exp(-(t - w(164)) * 3) : 0;
       W3.roomLamp.intensity = 120; W3.roomLamp.position.set(X - 1.5, 3.4, 0.6); W3.roomLamp.target.position.set(X, 0.9, -1.7);
-      const side = warm ? -0.45 : 0.45, from = warm ? lerp3([X - 1.2, 1.35, -0.3], [X - 0.75, 1.2, -0.75], ease(ramp(t, t0, w(162)))) : lerp3([X + 0.55, 1.3, -0.6], [X + 0.75, 1.15, -0.9], ease(ramp(t, w(162), END)));
+      const side = warm ? -0.3 : 0.3, from = warm ? lerp3([X - 0.6, 1.5, 0.7], [X - 0.45, 1.35, 0.1], glide(ramp(t, t0, w(162)))) : lerp3([X + 0.15, 1.35, 0.1], [X + 0.4, 1.25, -0.35], glide(ramp(t, w(162), END)));
       return { st: { cam: from, look: [X + side, 1.0, -1.7], cInf: 11 }, mood: "normal", light: "inside" };
     }
     case "stuck": {   // dusk, cold: people caught in the setting sheet, sinking as they pull (the one dark shot)
@@ -476,16 +476,16 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
         c.place(x, z, cam, -0.1 - 0.25 * sink + 0.05 * pl); draw(c, o, sd, { expr: sink > 0.4 ? "scared" : "pained", opts: { hands: gesture("hands_up", 0.5 + 0.5 * pl, t), squash: -0.04 * pl } });
       }
       W3.lamp.intensity = 90; W3.lamp.position.set(26, 4.5, 9); W3.lamp.distance = 30;
-      return { st: { cam: lerp3([30, 2.6, 16], [26, 2.0, 12.5], g), look: [20, 0.9, 4.6], cInf: 6 }, mood: "eerie", light: "dusk" };
+      return { st: { cam: lerp3([28.5, 2.6, 9.2], [25.5, 2.0, 8.6], g), look: [20, 0.9, 4.6], cInf: 6 }, mood: "eerie", light: "dusk" };
     }
     case "rescue": {   // rescuers wade in up to their waists with a lantern
       C.sailor.place(8 + 0.6 * lt, 4, cam, 0.1); draw(C.sailor, SAILOR, 41, { expr: "determined", opts: { facing: -0.4, hands: gesture("offer", 1, t) } });
       C.man2.place(12.5 + 0.4 * lt, 6, cam, 0.05); draw(C.man2, MAN2, 5, { expr: "determined", opts: { facing: -0.3 } });
       W3.lamp.intensity = 70; W3.lamp.position.set(9.5 + 0.6 * lt, 1.6, 4.6); W3.lamp.distance = 22;
-      return { st: { cam: lerp3([14, 1.8, 14], [12, 1.5, 11], g), look: [10, 0.9, 4.5], cInf: 7 }, mood: "eerie", light: "dusk" };
+      return { st: { cam: lerp3([15.5, 1.8, 9.3], [13.5, 1.5, 8.8], g), look: [10, 0.9, 4.5], cInf: 7 }, mood: "eerie", light: "dusk" };
     }
     case "harbor": {   // aerial over the harbor, the water stained brown
-      return { st: { cam: lerp3([-30, 40, -10], [-6, 30, -24], g), look: lerp3([10, 0, -90], [20, 0, -100], g), cInf: 0 }, mood: "normal", light: "day" };
+      return { st: { cam: lerp3([-34, 24, -14], [-16, 17, -26], g), look: lerp3([0, 2, -75], [8, 1, -85], g), cInf: 0 }, mood: "normal", light: "day" };
     }
     case "rule": {   // the engineer signs the permit; the stamp comes down on "signature"
       const X = OFFICE_X;
