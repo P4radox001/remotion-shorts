@@ -186,7 +186,7 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
-  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.06 * W);   // band measured -10 with 0.05/0.085 (ref -6) g.fillStyle = lit; g.fill(shape);
+  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.06 * W); g.fillStyle = lit; g.fill(shape);   // band measured -10 with 0.05/0.085 (ref -6)
   g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
@@ -510,7 +510,7 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
   // 11 f per step, body surging 0.22 W p-p along the walk; front walk (guard, Prisoner Who Tunneled 45.7 s) bob only
   // 0.054 W, side-to-side sway 0.096 W p-p, 12 f per step
   const bob = (side ? 0.175 : 0.054) * W * Math.sin(ph * Math.PI * 2) ** 2 - (side ? 0.04 : 0.012) * W;
-  const shift = side ? Math.sign(turn) * 0.11 * W * Math.sin(ph * Math.PI * 4) : 0.048 * W * Math.sin(ph * Math.PI * 2);
+  const shift = side ? Math.sign(turn) * 0.11 * W * Math.sin(ph * Math.PI * 4) : 0.025 * W * Math.sin(ph * Math.PI * 2);   // + the rock below = 0.096 W p-p at the head (0.048 + 3 deg gave 0.254)
   const d = Math.sign(turn) || 1;
   const hand = (s: number, ang: number): P => {   // body-local shoulder + a swung arm, then into the bobbing frame
     const S = shoulder(s, turn), r = ARM * (ang > 0 ? 0.86 : 0.96), a2 = (ang * Math.PI) / 180;
@@ -518,7 +518,7 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
   };
   const swing = 38 * Math.cos(ph * Math.PI * 2);   // + = forward; the left arm goes back while the left foot is forward
   return {
-    turn, bob, lean: side ? d * 7 : 3 * Math.sin(ph * Math.PI * 2), shiftX: shift,
+    turn, bob, lean: side ? d * 7 : 0.8 * Math.sin(ph * Math.PI * 2), shiftX: shift,
     footL: [a[0] + fx(-1) - (a[1] > 0 ? shift * 0.5 : shift), a[1]], footR: [b[0] + fx(1) - (b[1] > 0 ? shift * 0.5 : shift), b[1]],
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
