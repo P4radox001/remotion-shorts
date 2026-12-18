@@ -218,6 +218,10 @@ const TMPL: Record<Tmpl, { head: number[]; cap: number[]; part: number }> = {
   wrong: { head: TRACED.kyle.head, cap: [...HAND_CAPS.wrong, ...CLOSE_CAP], part: -0.12 },
 };
 const toLocal = (a: number[], dx = 0): P[] => { const o: P[] = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] * W + dx, RY + a[i + 1] * W]); return o; };
+/** hair volume (reference close-ups: the hair is a puffy mass wider than the face, overhanging the head outline at
+ *  the sides and the top): the traced cap is blown up around a point low in the head, wider than it is taller */
+const HAIR_VOL: [number, number] = [1.09, 1.05];
+const volume = (p: P[], cx: number): P[] => { const cy = -0.05 * W; return p.map(([x, y]) => [cx + (x - cx) * HAIR_VOL[0], cy + (y - cy) * HAIR_VOL[1]]); };
 const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hat ? "wrong" : lk.hairStyle === "side" ? "wrong" : lk.hairStyle === "bun" ? "gone" : "kyle");   // under a hat: the thin cap (no tuft)
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
 /** the hairline (top of the face fill) near the middle of the face, head-local y */
@@ -338,7 +342,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   else {
     // same winding for both, so the union path (nonzero) has no hole where they overlap
     const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
-    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
+    const cap = ccw(volume(toLocal(t.cap), 0)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
     g.save(); g.clip(capArea); inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); g.restore();
     inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
     g.save(); g.clip(capArea); const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"); g.restore();
@@ -377,7 +381,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
 const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   const t = TMPL[tmplOf(lk)], dx = turn * 0.06 * W, sd = lk.seed ?? 1, top = RY - 1.06 * W;
   if (lk.hairStyle !== "bald") {
-    const col = lk.hair ?? "#7c4821", capPts = toLocal(t.cap, dx);
+    const col = lk.hair ?? "#7c4821", capPts = volume(toLocal(t.cap, dx), dx);
     const gr = g.createLinearGradient(-RX * 0.6, top, RX * 0.7, 0);
     gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
     const path = inkedVar(g, capPts, gr, HEAD_LIT, HEAD_SHADE);
