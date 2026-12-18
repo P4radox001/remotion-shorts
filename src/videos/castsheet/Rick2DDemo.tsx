@@ -7,7 +7,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth , propHands } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICK2D_FRAMES = 1290;
@@ -23,7 +23,7 @@ const CAST: Look[] = [
   { top: "#5a3a28", topStyle: "vest", accent: "#2f8a84", hat: { kind: "cowboy", color: "#d9c08a", accent: "#7a5030" }, mustache: "#2e1c14", seed: 28 },
 ];
 const CAST_FACES: Pose["face"][] = ["smug", "deadpan", "angry", "happy", "frown"];
-const CAST_PROPS: (Pose["prop"] | undefined)[] = [{ kind: "clipboard", hand: -1 }, undefined, undefined, { kind: "camera", hand: 1 }, { kind: "mug", hand: 1 }];
+const CAST_PROPS: (Pose["prop"] | undefined)[] = [{ kind: "clipboard", hand: 0 }, { kind: "ticket", hand: 1 }, { kind: "dynamite", hand: -1 }, { kind: "camera", hand: 1 }, { kind: "mug", hand: 1 }];
 const secAt = (f: number) => { let i = 0; SEC.forEach(([s], k) => { if (f >= s) i = k; }); return i; };
 const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 type V3 = [number, number, number];
@@ -193,7 +193,7 @@ const Inner: React.FC = () => {
   S.cast.forEach((k, i) => {
     if (sec !== 6) { k.place(0, 0, cam.position, false); return; }
     const pr = CAST_PROPS[i], x = -1.12 + i * 0.56;
-    const p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i), prop: pr, ...(pr ? { [pr.hand > 0 ? "handR" : "handL"]: GEST.hold(pr.hand) } : {}) };
+    const p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i), prop: pr, ...(pr ? propHands(pr.kind, pr.hand < 0 ? -1 : 1) : {}) };
     k.place(x, i % 2 ? -0.35 : 0.15, cam.position); k.autoInk(cam, H); k.draw(CAST[i], p);   // a staggered row, all five in the vertical frame
   });
   if (sec === 6) { camPos = lerp3([0, 1.15, 7.4], [0, 1.15, 6.9], ease((f - 1020) / 90)); look = [0, 0.95, 0]; S.man.place(0, 0, cam.position, false); }

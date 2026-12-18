@@ -31,7 +31,7 @@ export type Pose = {
   sweat?: boolean;
   mouth?: number;
   tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
-  prop?: { kind: PropKind; hand: -1 | 1; angle?: number; color?: string };   // something held, drawn with the figure (P072/P176)
+  prop?: { kind: PropKind; hand: -1 | 1 | 0; angle?: number; color?: string };   // hand 0: both hands   // something held, drawn with the figure (P072/P176)
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
@@ -519,10 +519,14 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const E = joint(S, Hd, ARM / 2, ARM / 2, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
     limb(g, [S, E, Hd], AW * INKK);
-    if (po.prop && po.prop.hand === s && !po.back) drawProp(g, po.prop, Hd);   // under the hand ball: the hand grips it
+    const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
+    if (one && grip === "fist") drawProp(g, one, Hd, s);   // the handle goes under the hand ball: it passes through the fist
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
+    if (one && grip !== "fist") drawProp(g, one, Hd, s);   // flat things are drawn over the hand (it holds them from behind)
+    hdAt[s] = Hd;
     
   };
+  const hdAt: Record<number, P> = {};
   const farSide = turn > 0.25 ? -1 : turn < -0.25 ? 1 : 0;
   const hands: Record<number, P | null | undefined> = { [-1]: po.handL, [1]: po.handR };
   // an arm comes out from behind the bean (its root is hidden by the torso outline) unless the hand is in front of
@@ -544,6 +548,9 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
   for (const s of [-1, 1]) if (overFace(s)) arm(s, hands[s]);
+  if (po.prop?.hand === 0 && !po.back && hdAt[-1] && hdAt[1]) {   // two-handed: over both hands, level between them
+    const a = hdAt[-1], b = hdAt[1]; drawProp(g, { angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, ...po.prop }, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 1);
+  }
   g.restore();
 };
 
@@ -717,76 +724,111 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
     }
   }
 };
-// ---- props held in the hand (research P072/P176): drawn in the figure style (ink, painted 2-tone shading), about one
-// head tall whatever their real size (median 0.94 head heights, IQR 0.69-1.26). Seen in the originals: lottery ticket,
-// clipboard, phone, beer mug, magnifying glass, wallet, camera, banknotes. Coordinates: units from the grip point.
-export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money";
-const PH = 0.94 * HH;   // a prop is about one head tall
-const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at: P) => {
-  const s = pr.hand, ang = ((pr.angle ?? -8 * s) * Math.PI) / 180, L = HEAD_LIT * 0.75, D = HEAD_SHADE * 0.75;
+// ---- props held in the hand (research P072/P176; grips read off the originals, study/props/grips.jpg + holds.jpg).
+// Drawn in the figure style: ink outline, painted 2-tone shading. Sizes (in head widths W) from hand-held specimens:
+// Kyle's scratch ticket 0.32 x 0.51 W, the Vault Buster ticket held at the chin 0.37 x 0.70 W, dynamite 0.57 x 0.12 W,
+// a newspaper held in two hands 1.37 W wide, a desk box 1.1 W wide. (The 0.94-head median of P176 includes table-top
+// things like a piggy bank; small things in the hand are half to three quarters of a head.)
+// Grips seen in the originals:
+//   "front": flat things (tickets, phone, cash, wallet, card, camera) are held up in front of the chest or chin, upright,
+//            and drawn OVER the hand: the hand ball hides behind the lower outer corner, the thing reaches inward/up.
+//   "fist":  things with a handle or a stick (magnifier, mug handle, dynamite, tools) pass through the fist: the hand
+//            ball is drawn over the handle and the handle sticks out on both sides.
+//   "both":  big flat things (clipboard, newspaper, box) are held with both hands at their lower sides, in front.
+export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money" | "dynamite" | "newspaper" | "box";
+export const PROP_GRIP: Record<PropKind, "front" | "fist" | "both"> = {
+  ticket: "front", phone: "front", money: "front", wallet: "front", camera: "front",
+  mug: "fist", magnifier: "fist", dynamite: "fist", clipboard: "both", newspaper: "both", box: "both",
+};
+/** where the hand(s) go to show or carry a prop: in front of the chest, the item rising to the chin */
+export const propHands = (kind: PropKind, s: 1 | -1 = 1): { handL?: P; handR?: P } => {
+  const grip = PROP_GRIP[kind];
+  if (grip === "both") { const y = CHIN + (kind === "box" ? 0.72 : kind === "newspaper" ? 1.05 : 0.82) * W, x = (kind === "newspaper" ? 0.52 : kind === "box" ? 0.5 : 0.3) * W; return { handL: [-x, y], handR: [x, y] }; }
+  const h: P = grip === "front" ? [s * 0.3 * W, CHIN + 0.55 * W] : [s * 0.55 * W, CHIN + 0.72 * W];   // chest height: the item rises to the chin
+  return s > 0 ? { handR: h } : { handL: h };
+};
+const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at: P, s: number) => {
+  const ang = ((pr.angle ?? (PROP_GRIP[pr.kind] === "both" ? 0 : -5 * s)) * Math.PI) / 180, L = HEAD_LIT * 0.55 * INKK, D = HEAD_SHADE * 0.55 * INKK;
   g.save(); g.translate(at[0], at[1]); g.rotate(ang);
-  const paint = (c0: string) => { const gr = g.createLinearGradient(-PH * 0.4, -PH, PH * 0.4, 0); gr.addColorStop(0, mix(c0, "#ffffff", 0.18)); gr.addColorStop(0.55, c0); gr.addColorStop(1, mul(c0, 0.72)); return gr; };
-  const box = (x0: number, y0: number, x1: number, y1: number, r: number, fill: Fill) => inkedVar(g, rrect(x0, y0, x1, y1, r), fill, L, D);
-  const line = (x0: number, y0: number, x1: number, y1: number, w: number, c0: string) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineWidth = w; g.strokeStyle = c0; g.lineCap = "round"; g.stroke(); };
-  const u = PH;
+  const paint = (c0: string, w = 0.5) => { const gr = g.createLinearGradient(-w * W, -w * W, w * W, w * W); gr.addColorStop(0, mix(c0, "#ffffff", 0.2)); gr.addColorStop(0.5, c0); gr.addColorStop(1, mul(c0, 0.74)); return gr; };
+  // a box in W units; for "front" grips x runs inward (toward the body centre) from the hand: ix(x) flips with the hand
+  const ix = (x: number) => -s * x * W;
+  const box = (x0: number, y0: number, x1: number, y1: number, r: number, fill: Fill, k = 1) =>
+    inkedVar(g, rrect(Math.min(ix(x0), ix(x1)), y0 * W, Math.max(ix(x0), ix(x1)), y1 * W, r * W), fill, L * k, D * k);
+  const line = (x0: number, y0: number, x1: number, y1: number, w: number, c0: string) => { g.beginPath(); g.moveTo(ix(x0), y0 * W); g.lineTo(ix(x1), y1 * W); g.lineWidth = w * W; g.strokeStyle = c0; g.lineCap = "round"; g.stroke(); };
+  const ell = (x: number, y: number, rx: number, ry: number, fill: Fill, k = 1) => inkedVar(g, ellPts(ix(x), y * W, rx * W, ry * W), fill, L * k, D * k);
   switch (pr.kind) {
-    case "ticket": {   // held at the lower corner, standing up
-      const c0 = pr.color ?? "#58a6e8"; box(-0.12 * u, -1.0 * u, 0.5 * u, 0.02 * u, 0.03 * u, paint(c0));
-      box(-0.05 * u, -0.92 * u, 0.43 * u, -0.7 * u, 0.02 * u, "#ffd84a");
-      for (let i = 0; i < 4; i++) line(-0.02 * u, (-0.55 + i * 0.12) * u, 0.4 * u, (-0.55 + i * 0.12) * u, 0.025 * u, "rgba(255,255,255,0.8)");
+    // ---- front grips: the hand is at (0,0), behind the lower outer corner
+    case "ticket": {   // 0.34 x 0.56
+      const c0 = pr.color ?? "#3f8fe0"; box(-0.06, -0.48, 0.28, 0.08, 0.02, paint(c0));
+      box(-0.02, -0.44, 0.24, -0.3, 0.015, "#ffd84a", 0.6);
+      for (let i = 0; i < 3; i++) line(0.0, -0.22 + i * 0.07, 0.22, -0.22 + i * 0.07, 0.016, "rgba(255,255,255,0.85)");
       break;
     }
-    case "clipboard": {
-      box(-0.4 * u, -0.95 * u, 0.32 * u, 0.05 * u, 0.04 * u, paint(pr.color ?? "#b07a45"));
-      box(-0.33 * u, -0.85 * u, 0.25 * u, -0.02 * u, 0.01 * u, "#f8f6f0");
-      box(-0.13 * u, -1.0 * u, 0.05 * u, -0.86 * u, 0.02 * u, paint("#b8bcc4"));
-      for (let i = 0; i < 5; i++) line(-0.27 * u, (-0.72 + i * 0.13) * u, 0.18 * u, (-0.72 + i * 0.13) * u, 0.018 * u, "#9aa2b0");
+    case "phone": {   // 0.24 x 0.44
+      box(-0.05, -0.38, 0.19, 0.06, 0.04, paint(pr.color ?? "#2c2c34"));
+      box(-0.015, -0.33, 0.155, 0.0, 0.015, "#9fd3f4", 0.5);
       break;
     }
-    case "phone": {
-      box(-0.22 * u, -0.95 * u, 0.24 * u, 0.05 * u, 0.07 * u, paint(pr.color ?? "#2c2c34"));
-      box(-0.16 * u, -0.86 * u, 0.18 * u, -0.06 * u, 0.03 * u, "#9fd3f4");
+    case "money": {   // a fan of three notes, 0.5 x 0.24
+      for (let i = 2; i >= 0; i--) { g.save(); g.rotate(-s * i * 0.12); box(-0.05, -0.2, 0.45, 0.04, 0.015, paint(pr.color ?? "#7cc37a"), 0.8); ell(0.2, -0.08, 0.055, 0.055, "#a8dca6", 0.5); g.restore(); }
       break;
     }
-    case "mug": {   // gripped by the handle on the side
-      const x0 = s > 0 ? 0.05 * u : -0.6 * u, gr = paint(pr.color ?? "#f2b33d");
-      const h: P[] = []; for (let i = 0; i <= 14; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 14; h.push([s * (0.08 * u + 0.12 * u * Math.cos(a)), -0.32 * u + 0.16 * u * Math.sin(a)]); }
-      for (let i = 14; i >= 0; i--) { const a = -Math.PI / 2 + (Math.PI * i) / 14; h.push([s * (0.08 * u + 0.05 * u * Math.cos(a)), -0.32 * u + 0.09 * u * Math.sin(a)]); }
-      inkedVar(g, h.map(([x, y]): P => [x - s * 0.08 * u, y]), "#e8e4dc", L, D);
-      box(x0, -0.62 * u, x0 + 0.55 * u, 0.0 * u, 0.06 * u, gr);
-      box(x0 - 0.02 * u, -0.72 * u, x0 + 0.57 * u, -0.55 * u, 0.08 * u, "#fbf4e2");   // foam
+    case "wallet": {   // 0.4 x 0.28, held by its outer end
+      box(-0.06, -0.22, 0.34, 0.06, 0.04, paint(pr.color ?? "#7a4a2a"));
+      line(0.14, -0.22, 0.14, 0.06, 0.016, INK);
       break;
     }
-    case "magnifier": {   // held by the handle, the ring up
-      box(-0.05 * u, -0.5 * u, 0.06 * u, 0.06 * u, 0.04 * u, paint(pr.color ?? "#8a5228"));
-      const ring = ellPts(0, -0.78 * u, 0.32 * u, 0.32 * u);
-      inkedVar(g, ring, paint("#e3b54a"), L, D);
-      inkedVar(g, ellPts(0, -0.78 * u, 0.25 * u, 0.25 * u), "rgba(215,238,250,0.8)", L * 0.5, D * 0.5);
-      line(-0.12 * u, -0.92 * u, -0.02 * u, -0.98 * u, 0.03 * u, "rgba(255,255,255,0.9)");
+    case "camera": {   // 0.48 x 0.32
+      box(-0.06, -0.26, 0.42, 0.06, 0.05, paint(pr.color ?? "#3a3a42"));
+      box(0.0, -0.32, 0.12, -0.25, 0.015, "#2a2a30", 0.6);
+      ell(0.2, -0.1, 0.11, 0.11, "#1c1c22"); ell(0.2, -0.1, 0.05, 0.05, "#6fa8d8", 0.5);
       break;
     }
-    case "wallet": {
-      box(-0.42 * u, -0.5 * u, 0.42 * u, 0.04 * u, 0.06 * u, paint(pr.color ?? "#7a4a2a"));
-      line(0, -0.5 * u, 0, 0.04 * u, 0.02 * u, INK);
-      g.setLineDash([0.04 * u, 0.03 * u]); line(-0.36 * u, -0.43 * u, 0.36 * u, -0.43 * u, 0.012 * u, "#e8c48a"); g.setLineDash([]);
+    // ---- fist grips: the handle passes through the hand at (0,0); drawn before the hand ball
+    case "mug": {   // body 0.34 x 0.4 beside the fist, the handle in the fist
+      const bx = 0.13;
+      inkedVar(g, ellPts(ix(0.07), -0.04 * W, 0.08 * W, 0.11 * W), "rgba(0,0,0,0)", L, D);   // handle ring between fist and mug
+      box(bx, -0.24, bx + 0.34, 0.16, 0.05, paint(pr.color ?? "#f2b33d"));
+      box(bx - 0.015, -0.3, bx + 0.355, -0.18, 0.06, "#fbf4e2", 0.7);   // foam
       break;
     }
-    case "camera": {
-      box(-0.36 * u, -0.48 * u, 0.36 * u, 0.0 * u, 0.06 * u, paint(pr.color ?? "#5a3a2e"));
-      box(-0.3 * u, -0.56 * u, -0.1 * u, -0.46 * u, 0.02 * u, "#2a2a30");
-      inkedVar(g, ellPts(0.04 * u, -0.24 * u, 0.15 * u, 0.15 * u), "#1c1c22", L, D);
-      inkedVar(g, ellPts(0.04 * u, -0.24 * u, 0.07 * u, 0.07 * u), "#6fa8d8", L * 0.5, D * 0.5);
+    case "magnifier": {   // handle 0.3 through the fist, ring r 0.19 above
+      line(0, 0.1, 0, -0.26, 0.075, INK); line(0, 0.08, 0, -0.24, 0.045, "#8a5228");
+      ell(0, -0.44, 0.19, 0.19, paint("#e3b54a", 0.25)); ell(0, -0.44, 0.145, 0.145, "rgba(215,238,250,0.85)", 0.5);
+      line(0.07, -0.52, 0.02, -0.56, 0.02, "rgba(255,255,255,0.9)");
       break;
     }
-    case "money": {
-      for (let i = 2; i >= 0; i--) box(-0.42 * u + i * 0.03 * u, -0.42 * u - i * 0.04 * u, 0.42 * u + i * 0.03 * u, -0.02 * u - i * 0.04 * u, 0.02 * u, paint(pr.color ?? "#7cc37a"));
-      inkedVar(g, ellPts(0.09 * u, -0.3 * u, 0.1 * u, 0.1 * u), "#a8dca6", L * 0.5, D * 0.5);
+    case "dynamite": {   // a red stick 0.57 x 0.12 across the fist, fuse at the far end
+      g.rotate(s * 0.35);
+      box(-0.2, -0.06, 0.37, 0.06, 0.03, paint("#c8322c", 0.3));
+      box(0.27, -0.065, 0.33, 0.065, 0.01, "#e9d7a8", 0.5);
+      line(0.37, 0, 0.46, -0.06, 0.02, "#ece6da");
+      break;
+    }
+    // ---- two hands: (0,0) is the midpoint of the hands; the thing is drawn over both
+    case "clipboard": {   // 0.6 x 0.8
+      box(-0.3, -0.72, 0.3, 0.1, 0.035, paint(pr.color ?? "#b07a45"));
+      box(-0.24, -0.62, 0.24, 0.04, 0.01, "#f8f6f0", 0.6);
+      box(-0.09, -0.77, 0.09, -0.64, 0.02, paint("#b8bcc4", 0.1), 0.6);
+      for (let i = 0; i < 5; i++) line(-0.18, -0.5 + i * 0.1, 0.18, -0.5 + i * 0.1, 0.014, "#9aa2b0");
+      break;
+    }
+    case "newspaper": {   // 1.3 x 1.5, held open
+      box(-0.66, -1.2, 0.66, 0.16, 0.01, paint("#efe8d6", 0.7));
+      for (let i = 0; i < 2; i++) box(-0.54, -1.08 + i * 0.13, 0.54, -0.99 + i * 0.13, 0.005, "#3a3330", 0.3);
+      box(-0.25, -0.74, 0.25, -0.29, 0.01, "#cfc6b0", 0.5);
+      for (let i = 0; i < 6; i++) { line(-0.54, -0.19 + i * 0.06, -0.08, -0.19 + i * 0.06, 0.012, "#9d958a"); line(0.08, -0.19 + i * 0.06, 0.54, -0.19 + i * 0.06, 0.012, "#9d958a"); }
+      break;
+    }
+    case "box": {   // a cardboard box 1.1 x 0.7 carried in front
+      box(-0.55, -0.62, 0.55, 0.1, 0.02, paint(pr.color ?? "#c99a5b", 0.6));
+      line(-0.55, -0.48, 0.55, -0.48, 0.02, INK);
       break;
     }
   }
   g.restore();
-};
-/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
+};/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
  *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */
 export const blink4 = (f: number, seed: number, extra: number[] = []) => {
   const period = 60 + ((seed * 37) % 90), k = (f + seed * 13) % period;

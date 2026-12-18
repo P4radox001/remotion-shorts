@@ -1,6 +1,6 @@
 // Local look check for bridge/rick2d.ts: a sheet of turns, faces, walk phases and gestures on a flat background
 // (http://127.0.0.1:5181 via serve.mjs), or ?close for three chest-up close-ups at the reference's close-up size.
-import { drawRick, FACES, GEST, walkPose, Look, Pose } from "../../src/videos/bridge/rick2d";
+import { drawRick, FACES, GEST, walkPose, Look, Pose , PROP_GRIP, propHands } from "../../src/videos/bridge/rick2d";
 
 const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short", seed: 3 };
 const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat", seed: 7 };
@@ -12,11 +12,12 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("props")) {   // ?props: each held prop, about one head tall
-  const kinds = ["ticket", "clipboard", "phone", "mug", "magnifier", "wallet", "camera", "money"] as const;
-  kinds.forEach((kind, i) => { const s = (i % 2 ? -1 : 1) as 1 | -1; g.save(); g.translate(130 + (i % 4) * 470, 1000 + Math.floor(i / 4) * 1050); g.scale(0.62, 0.62);
-    drawRick(g, MAN, { face: "smug", [s > 0 ? "handR" : "handL"]: [s * 0.62 * 316, -430], prop: { kind, hand: s } }); g.restore();
-    g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText(kind, 130 + (i % 4) * 470, 1040 + Math.floor(i / 4) * 1050); });
+if (location.search.includes("props")) {   // ?props: each held prop with its grip, sizes from the originals
+  const kinds = ["ticket", "phone", "money", "wallet", "camera", "mug", "magnifier", "dynamite", "clipboard", "newspaper", "box"] as const;
+  kinds.forEach((kind, i) => { const s = (i % 2 ? -1 : 1) as 1 | -1, both = PROP_GRIP[kind] === "both", x = 120 + (i % 4) * 470, y = 980 + Math.floor(i / 4) * 720;
+    g.save(); g.translate(x, y); g.scale(0.5, 0.5);
+    drawRick(g, MAN, { face: "smug", ...propHands(kind, s), prop: { kind, hand: both ? 0 : s } }); g.restore();
+    g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText(kind, x, y + 36); });
 } else if (location.search.includes("cast")) {   // ?cast: a lineup told apart by head marker + garment colour (P063)
   const cast: [Look, Pose, string][] = [
     [{ top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, hair: "#5a3422", seed: 21 }, { face: "smug" }, "guard"],
