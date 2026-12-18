@@ -62,11 +62,10 @@ const shelfUnit = (w: number, h: number, seed: number) => {
   return g;
 };
 
-export type StoreSet = { root: THREE.Group; marks: Record<string, THREE.Vector3> };
+
 /** a lottery / convenience store (after the "Why Cashiers Keep Winning" and "Winning Tickets" sets) */
-export const buildStore = (scene: THREE.Scene): StoreSet => {
+export const buildStore = (): SetKit => {
   const root = new THREE.Group();
-  scene.background = new THREE.Color("#dfe4ea"); scene.fog = new THREE.Fog("#e6e9ee", 9, 26);
   // floor: pale speckled vinyl tiles (the reference floor), a little gloss
   const floorTex = canvasTex(1024, 1024, (g) => {
     g.fillStyle = "#e9e7e2"; g.fillRect(0, 0, 1024, 1024);
@@ -163,5 +162,139 @@ export const buildStore = (scene: THREE.Scene): StoreSet => {
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6; root.add(key, key.target);
   // marks: where the figures stand
   const marks = { kyle: new THREE.Vector3(0.35, 0, -2.25), customer: new THREE.Vector3(-0.55, 0, -0.75), guard: new THREE.Vector3(-2.3, 0, -2.6) };
-  return { root, marks };
+  return { root, marks, fog: new THREE.Fog("#e6e9ee", 9, 26), bg: new THREE.Color("#dfe4ea") };
+};
+
+// ---------------- exterior: a sunlit fort in a grass field (after "How One Cart Stopped an Entire Army") ----------------
+// Sunlit exteriors are 40 % of shots (P175): saturated blue sky with white cumulus (P067), green hills fading into a
+// blue haze, tall grass tufts right up to the lens (deep staging, P049), stone and wood with soft sun shadows, and
+// the figures cast their shadows here (18 of 25 sunlit exteriors, P178).
+export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color };
+const skyTex = () => canvasTex(2048, 1024, (g) => {
+  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#1f5fcf"); gr.addColorStop(0.55, "#4f93e6"); gr.addColorStop(1, "#cfe6f7");
+  g.fillStyle = gr; g.fillRect(0, 0, 2048, 512); g.fillStyle = "#cfe6f7"; g.fillRect(0, 512, 2048, 512);
+  // cumulus: clustered puffs, white tops, blue-grey undersides, flat-ish bases
+  for (let c = 0; c < 26; c++) {
+    const cx = rnd(c * 3.1) * 2048, cy = 170 + rnd(c * 5.7) * 300, s = 0.5 + rnd(c * 2.3) * 1.1, n = 7 + Math.floor(rnd(c) * 8);
+    for (const pass of [0, 1]) for (let i = 0; i < n; i++) {
+      const px = cx + (rnd(c * 13 + i) - 0.5) * 220 * s, py = cy - rnd(c * 17 + i) * 60 * s, r = (30 + rnd(c * 19 + i) * 46) * s;
+      for (const dx of [-2048, 0, 2048]) {
+        const rg = g.createRadialGradient(px + dx, py - r * 0.35, r * 0.2, px + dx, py, r);
+        if (pass === 0) { rg.addColorStop(0, "rgba(170,190,225,0.95)"); rg.addColorStop(1, "rgba(170,190,225,0)"); g.fillStyle = rg; g.beginPath(); g.arc(px + dx, py + r * 0.25, r, 0, 7); g.fill(); }
+        else { rg.addColorStop(0, "rgba(255,255,255,1)"); rg.addColorStop(0.7, "rgba(250,252,255,0.95)"); rg.addColorStop(1, "rgba(250,252,255,0)"); g.fillStyle = rg; g.beginPath(); g.arc(px + dx, py, r * 0.92, 0, 7); g.fill(); }
+      }
+    }
+  }
+});
+const hillsTex = () => canvasTex(2048, 512, (g) => {
+  g.clearRect(0, 0, 2048, 512);
+  const layer = (base: number, amp: number, col: string, seed: number) => {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, 512);
+    for (let x = 0; x <= 2048; x += 8) { const t = x / 2048 * Math.PI * 2; g.lineTo(x, base - amp * (0.55 * Math.sin(t * 3 + seed) + 0.3 * Math.sin(t * 7 + seed * 2) + 0.15 * Math.sin(t * 17 + seed * 3))); }
+    g.lineTo(2048, 512); g.closePath(); g.fill();
+  };
+  layer(250, 120, "#9ec3d8", 1);   // far mountains in the haze
+  layer(330, 70, "#7fae7c", 2);    // mid hills, half in haze
+  layer(400, 40, "#5f9a4c", 3);    // near hills
+  for (let i = 0; i < 260; i++) { const x = rnd(i) * 2048, y = 360 + rnd(i + 3) * 120; g.fillStyle = "rgba(40,90,40,0.55)"; g.beginPath(); g.arc(x, y, 4 + 6 * rnd(i + 5), 0, 7); g.fill(); }   // tree dots
+  g.fillStyle = "#5f9a4c"; g.fillRect(0, 440, 2048, 72);
+});
+export const buildFort = (): SetKit => {
+  const root = new THREE.Group();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.MeshBasicMaterial({ map: skyTex(), side: THREE.BackSide, fog: false, toneMapped: false }));
+  sky.rotation.y = 1.2; root.add(sky);
+  const hills = new THREE.Mesh(new THREE.CylinderGeometry(75, 75, 26, 64, 1, true), new THREE.MeshBasicMaterial({ map: hillsTex(), side: THREE.BackSide, transparent: true, alphaTest: 0.02, fog: false }));
+  hills.position.y = 9; root.add(hills);
+  // ground: grass with a worn dirt path to the gate
+  const grassTex = canvasTex(1024, 1024, (g) => {
+    g.fillStyle = "#5ea83f"; g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 9000; i++) { const v = rnd(i); g.fillStyle = v > 0.66 ? "#7cc24e" : v > 0.33 ? "#4c8f34" : "#69b245"; g.fillRect(rnd(i + 1) * 1024, rnd(i + 2) * 1024, 2 + 3 * rnd(i + 3), 6 + 10 * rnd(i + 4)); }
+  }, [14, 14]);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground);
+  const dirt = canvasTex(256, 1024, (g) => {
+    g.clearRect(0, 0, 256, 1024);
+    for (let i = 0; i < 1400; i++) { const y = rnd(i) * 1024, half = 70 + 18 * Math.sin(y / 90); const x = 128 + (rnd(i + 1) - 0.5) * 2 * half; g.fillStyle = ["#b58a5a", "#a2784c", "#c79c6a", "#8d6a44"][i % 4]; g.beginPath(); g.arc(x, y, 6 + 10 * rnd(i + 2), 0, 7); g.fill(); }
+  });
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 18), new THREE.MeshStandardMaterial({ map: dirt, transparent: true, roughness: 0.95, depthWrite: false }));
+  path.rotation.x = -Math.PI / 2; path.position.set(1.2, 0.01, 2); path.receiveShadow = true; root.add(path);
+  // pebbles along the path
+  const peb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std("#a8a49c", 0.7), 160);
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  for (let i = 0; i < 160; i++) {
+    const s = 0.03 + 0.06 * rnd(i + 40), x = 1.2 + (rnd(i) - 0.5) * 3.6, z = -5 + rnd(i + 9) * 14;
+    q.setFromEuler(new THREE.Euler(rnd(i + 1) * 3, rnd(i + 2) * 3, 0)); mtx.compose(new THREE.Vector3(x, s * 0.4, z), q, new THREE.Vector3(s, s * 0.7, s)); peb.setMatrixAt(i, mtx);
+    peb.setColorAt(i, col.set(["#b6b1a6", "#9c968b", "#c9c2b4", "#8e8a82"][i % 4]));
+  }
+  peb.castShadow = peb.receiveShadow = true; root.add(peb);
+  // tall grass tufts everywhere off the path, thickest near the camera side
+  const N = 14000, blades = new THREE.InstancedMesh(new THREE.ConeGeometry(0.018, 1, 3).translate(0, 0.5, 0), std("#ffffff", 0.8), N);
+  let n = 0;
+  for (let i = 0; n < N && i < N * 3; i++) {
+    const x = (rnd(i * 1.7) - 0.5) * 22, z = -5.3 + rnd(i * 2.9) * 13;
+    if (Math.abs(x - 1.2 - 0.25 * Math.sin(z)) < 1.45) continue;
+    const h = 0.16 + 0.36 * rnd(i * 3.3) * (z > 2 ? 1.35 : 1);
+    q.setFromEuler(new THREE.Euler((rnd(i) - 0.5) * 0.6, rnd(i + 1) * 6, (rnd(i + 2) - 0.5) * 0.6));
+    mtx.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1, h, 1)); blades.setMatrixAt(n, mtx);
+    blades.setColorAt(n, col.set(["#6fbf45", "#4f9a35", "#86cf55", "#3f8a2e", "#9bd65e"][Math.floor(rnd(i * 5.1) * 5)])); n++;
+  }
+  blades.count = n; blades.receiveShadow = true; root.add(blades);
+  // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
+  const stone = canvasTex(1024, 512, (g) => {
+    g.fillStyle = "#8f9296"; g.fillRect(0, 0, 1024, 512);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
+      const x = c * 120 + (r % 2) * 60 - 30, y = r * 64, v = 0.85 + 0.25 * rnd(r * 11 + c);
+      g.fillStyle = `rgb(${(160 * v) | 0},${(162 * v) | 0},${(166 * v) | 0})`; g.fillRect(x + 3, y + 3, 114, 58);
+      g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(x + 3, y + 3, 114, 8);
+    }
+  }, [5, 1.4]);
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stone, roughness: 0.8 });
+  const wallW = 18, wallH = 3.4;
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, 1.1), stoneMat); wall.position.set(0, wallH / 2, -6); wall.castShadow = wall.receiveShadow = true; root.add(wall);
+  for (let x = -wallW / 2 + 0.35; x < wallW / 2; x += 0.95) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 1.1), stoneMat); m.position.set(x, wallH + 0.25, -6); m.castShadow = true; root.add(m); }
+  const gate = sign(2.2, 2.9, (g, W, H) => {
+    g.clearRect(0, 0, W, H); const r = W / 2 - 30;
+    g.fillStyle = "#6f7276"; g.beginPath(); g.moveTo(0, H); g.lineTo(0, r + 40); g.arc(W / 2, r + 40, W / 2, Math.PI, 0); g.lineTo(W, H); g.closePath(); g.fill();   // voussoir ring
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#1c1a1e"); gr.addColorStop(1, "#3a332c");
+    g.fillStyle = gr; g.beginPath(); g.moveTo(30, H); g.lineTo(30, r + 40); g.arc(W / 2, r + 40, r, Math.PI, 0); g.lineTo(W - 30, H); g.closePath(); g.fill();
+    g.fillStyle = "rgba(255,220,150,0.25)"; g.fillRect(W / 2 - 60, H - 160, 120, 160);   // light through the far side
+  });
+  (gate.material as THREE.MeshStandardMaterial).transparent = true; gate.position.set(1.2, 1.45, -5.44); root.add(gate);
+  for (const x of [-2.4, 4.6]) {
+    const b = sign(0.75, 1.6, (g, W, H) => {
+      g.fillStyle = "#1f3f9a"; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(W / 2, H - 50); g.lineTo(0, H); g.closePath(); g.fill();
+      g.fillStyle = "#f3c43a"; g.fillRect(0, 0, W, 18);
+      g.strokeStyle = "#ffffff"; g.lineWidth = 12; g.lineCap = "round"; g.beginPath(); g.moveTo(W * 0.3, H * 0.25); g.bezierCurveTo(W * 0.9, H * 0.3, W * 0.1, H * 0.55, W * 0.7, H * 0.65); g.stroke();   // a white dragon stroke
+      g.fillStyle = "#ffffff"; g.beginPath(); g.arc(W * 0.3, H * 0.25, 16, 0, 7); g.fill();
+    });
+    (b.material as THREE.MeshStandardMaterial).transparent = true; (b.material as THREE.MeshStandardMaterial).alphaTest = 0.1; b.position.set(x, 2.45, -5.43); b.castShadow = true; root.add(b);
+  }
+  for (const x of [-7.5, 7.5]) {
+    const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 5.2, 28), stoneMat); tw.position.set(x, 2.6, -6.2); tw.castShadow = tw.receiveShadow = true; root.add(tw);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.9, 28), std("#c8402e", 0.45)); roof.position.set(x, 6.15, -6.2); roof.castShadow = true; root.add(roof);
+  }
+  // a wooden hand cart by the path (life-size against the figures, P180)
+  const cart = new THREE.Group(); cart.position.set(-2.2, 0, -2.8); cart.rotation.y = 0.5;
+  const plank = std("#a8743f", 0.6);
+  const bed = rbox(1.5, 0.12, 0.9, plank, 0.02); bed.position.y = 0.62; cart.add(bed);
+  for (const s of [-1, 1]) { const side = rbox(1.5, 0.32, 0.06, plank, 0.015); side.position.set(0, 0.82, s * 0.45); cart.add(side); }
+  for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 10, 28), std("#6b4424", 0.6)); wh.position.set(0, 0.38, s * 0.53); wh.castShadow = true; cart.add(wh);
+    for (let k = 0; k < 6; k++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.7), std("#6b4424", 0.6)); sp.position.copy(wh.position); sp.rotation.z = (k * Math.PI) / 6; cart.add(sp); } }
+  for (const s of [-1, 1]) { const h = rbox(1.3, 0.06, 0.06, plank, 0.02); h.position.set(1.25, 0.62, s * 0.32); h.rotation.z = -0.2; cart.add(h); }
+  for (let i = 0; i < 5; i++) { const sack = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), std("#d9c08a", 0.85)); sack.scale.set(1.2, 0.8, 1); sack.position.set(-0.5 + i * 0.25, 0.82, (rnd(i) - 0.5) * 0.4); sack.castShadow = true; cart.add(sack); }
+  root.add(cart);
+  // a few round trees behind the wall line
+  for (let i = 0; i < 7; i++) {
+    const t = new THREE.Group(); t.position.set(-10 + i * 3.3 + rnd(i) * 1.5, 0, -9 - rnd(i + 2) * 4);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.6), std("#6b4a2e", 0.8)); tr.position.y = 0.8; t.add(tr);
+    for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.9 + 0.3 * rnd(i * 4 + k), 20, 14), std(["#3f8a2e", "#4f9a35", "#5ea83f"][k % 3], 0.7)); c.position.set((rnd(i * 7 + k) - 0.5) * 1.2, 2.1 + rnd(k + i) * 0.7, (rnd(i * 9 + k) - 0.5) * 0.8); c.castShadow = true; t.add(c); }
+    root.add(t);
+  }
+  // light: a warm sun from behind-left (shadows come toward the lens) + blue sky fill (shadows lean blue, P073)
+  root.add(new THREE.HemisphereLight("#a8cdf5", "#5a7a3a", 1.0));
+  const sun = new THREE.DirectionalLight("#fff0cf", 3.0); sun.position.set(-7, 10, -9); sun.target.position.set(0, 0, 0); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 40;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4; root.add(sun, sun.target);
+  const marks = { boss: new THREE.Vector3(-0.4, 0, -1.0), worker: new THREE.Vector3(0.9, 0, 0.2) };
+  return { root, marks, fog: new THREE.Fog("#cfe3f2", 18, 95), bg: new THREE.Color("#8fc0ef") };
 };

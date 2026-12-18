@@ -12,7 +12,12 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("shock")) {   // ?shock: the hat flying off at t = 0..40 f, with the tremble
+if (location.search.includes("hatturn")) {   // ?hatturn: hats on turned heads
+  const GU: Look = { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, mustache: "#3a2418", hair: "#5a3422", seed: 21 };
+  const CU: Look = { top: "#2f8a5a", topStyle: "zip", hat: { kind: "cap", color: "#f2b33d", accent: "#d9902a" }, hair: "#4a2e1e", seed: 31 };
+  [0, 0.2, 0.35, 0.55, 0.8].forEach((t, i) => { for (const [r, lk] of [[0, GU], [1, CU]] as [number, Look][]) { g.save(); g.translate(180 + i * 360, 1000 + r * 1050); g.scale(0.55, 0.55);
+    drawRick(g, lk, { face: "deadpan", turn: t }); g.restore(); g.fillStyle = "#222"; g.font = "28px sans-serif"; g.textAlign = "center"; g.fillText("turn " + t, 180 + i * 360, 1040 + r * 1050); } });
+} else if (location.search.includes("shock")) {   // ?shock: the hat flying off at t = 0..40 f, with the tremble
   const HM: Look = { ...MAN, hat: { kind: "bowler", color: "#2b2b30" } };
   [0, 3, 6, 10, 16, 24, 32, 44].forEach((t, i) => { const x = 140 + (i % 4) * 450, y = 1000 + Math.floor(i / 4) * 1050; g.save(); g.translate(x, y); g.scale(0.55, 0.55);
     drawRick(g, HM, { face: "shock", handL: GEST.raise(-1), handR: GEST.raise(1), hatOff: { t, dir: 1 }, jitter: shakeAt(t, 1), shakeLines: true }); g.restore();

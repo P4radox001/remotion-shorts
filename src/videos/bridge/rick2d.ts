@@ -386,7 +386,9 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
-  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.08 * W : -Infinity);   // just under the fringe line / the hat brim
+  // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
+  const hd = lk.hat ? 0.06 * W : 0;
+  const EY = -RY + 0.5 * HH + hd, MY = -RY + 0.72 * HH + hd * 0.6, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -647,7 +649,7 @@ export const talkMouth = (f: number, seed: number) => {
 // originals: beanie with a ribbed cuff, baseball cap front and backwards, bowler, striped flat cap, peaked cap with a
 // badge, top hat, cowboy hat, green visor.
 export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor";
-const BRIM_Y = RY - 0.64 * W;
+const BRIM_Y = RY - 0.67 * W;
 const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W): P[] => {
   const p: P[] = [];
   for (let i = 0; i <= 28; i++) { const th = Math.PI + (Math.PI * i) / 28; p.push([cx + rx * Math.cos(th), base + ry * Math.sin(th)]); }
