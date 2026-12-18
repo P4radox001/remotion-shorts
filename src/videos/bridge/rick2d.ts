@@ -122,7 +122,9 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
 // outline weights at a 450 px head (autoInk scales them with screen size). Read off the reference close-up of Kyle (head
 // 724 px: lit side ~2.5 %, shade side ~2.9 %, chin ~3.3 % of the head width), brought to 450 px with the ^-0.28 rule:
 // the outline is nearly even all round, only a little heavier on the shade side and under the chin (user: "too thick")
-const HEAD_LIT = 0.03 * W, HEAD_SHADE = 0.042 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.04 * W;
+// re-measured by eye on 4 reference close-ups (study/bun_v1, hair_lines_zoom): head and body outlines are both ~3.0-3.6 %
+// at a 450 px head and close to even all round; the body is outlined as heavily as the head (it was 1.8 % on its lit side)
+const HEAD_LIT = 0.036 * W, HEAD_SHADE = 0.044 * W, BODY_LIT = 0.032 * W, BODY_SHADE = 0.04 * W;
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
@@ -422,8 +424,9 @@ const hairCurls = (g: CanvasRenderingContext2D, col: string, x0: number, y0: num
   g.globalAlpha = 1;
 };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.hairStyle !== "bun") return;
-  const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), RY - 1.02 * W - 20 + 46 * Math.sin(a)]); }
-  const gr = g.createRadialGradient(-turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
+  // reference buns (4 women, study/women): round, 0.23-0.29 W across (median ~0.27), its centre on the top line of the head (the lower half sinks behind the hair); at a 3/4 turn 0.13-0.17 W toward the back
+  const col = lk.hair ?? "#7c4821", r = 0.135 * W, bx = -turn * 0.2 * W, by = RY - 0.99 * W,   /* centre on the top line of the head: half of it shows, sunk into the hair */ bun: P[] = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; bun.push([bx + r * Math.cos(a), by + r * 0.95 * Math.sin(a)]); }
+  const gr = g.createRadialGradient(bx - 0.3 * r, by - 0.35 * r, 3, bx, by, r * 1.15); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
   inkedVar(g, bun, gr, HEAD_LIT, HEAD_SHADE);
 };
 
