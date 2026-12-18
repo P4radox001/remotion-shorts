@@ -529,12 +529,19 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
   };
-};/** blink: half / shut / shut / half every few seconds; swaps can be hidden under extra blinks */
+};/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
+ *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */
 export const blink4 = (f: number, seed: number, extra: number[] = []) => {
-  const lids = [0.5, 1, 1, 0.5], period = 55 + (seed * 17) % 40, k = (f + seed * 13) % period;
-  let v = k < 4 ? lids[k] : 0;
-  for (const e of extra) { const j = f - (e - 2); if (j >= 0 && j < 4) v = Math.max(v, lids[j]); }
+  const period = 60 + ((seed * 37) % 90), k = (f + seed * 13) % period;
+  let v = k < 2 ? 1 : 0;
+  for (const e of extra) if (f === e) v = 1;
   return v;
+};
+/** idle hold (research P081): between actions the figure is near-static with a slight sway and a head tilt of a few
+ *  degrees, not frozen; a slow drift with a per-character phase, add it to a standing pose */
+export const idle = (f: number, seed: number) => {
+  const a = (f / 30) * Math.PI * 2;
+  return { headTilt: 1.6 * Math.sin(a / (2.6 + (seed % 5) * 0.2) + seed), lean: 0.7 * Math.sin(a / (3.4 + (seed % 3) * 0.3) + seed * 2), bob: 0.006 * W * Math.sin(a / 2.2 + seed) };
 };
 
 // ---------------- the card in the 3D set ----------------

@@ -7,7 +7,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, restHand, SU, WALK_STRIDE, shadowFor } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICK2D_FRAMES = 1020;
@@ -160,13 +160,17 @@ const Inner: React.FC = () => {
       const k = Math.min(G.length - 1, Math.floor(lf / 26)), gf = f0 + k * 26, [name, face] = G[k];
       for (let i = 1; i < G.length; i++) swaps.push(f0 + i * 26);
       const w = reach(f, gf), base: Pose = { turn: 0.2, face, blink: blink4(f, 17, swaps), headTilt: 5 };
-      if (name === "startle") {   // face snaps in 1 f, head back over 3 f, body recoils
-        const k3 = ease((f - gf) / 3), rec = ease((f - gf) / 8);
-        man = { ...base, blink: 0, headBack: k3, lean: -5 * rec, handL: lerpP(restHand(-1, 0.2), GEST.shrug(-1), rec), handR: lerpP(restHand(1, 0.2), GEST.shrug(1), rec) };
+      if (name === "startle") {   // research P090: ring eyes on one frame, sweat drop, arms up in ~2 f, the body stays in place
+        const up = ease((f - gf) / 2);
+        man = { ...base, blink: 0, headTilt: 0, handL: lerpP(restHand(-1, 0.2), GEST.raise(-1), up), handR: lerpP(restHand(1, 0.2), GEST.raise(1), up) };
       } else if (name === "shrug") man = { ...base, handL: lerpP(restHand(-1, 0.2), GEST.shrug(-1), w), handR: lerpP(restHand(1, 0.2), GEST.shrug(1), w), headTilt: 10 * w };
       else man = { ...base, handR: lerpP(restHand(1, 0.2), GEST[name](1), w), handL: name === "point" ? GEST.hip(-1) : null };
       camPos = lerp3([0.35, 1.15, 3.0], [0.3, 1.2, 2.6], ease(lf / 210)); look = [0, 1.0, 0]; break;
     }
+  }
+  if (sec !== 3 && sec !== 4) {   // standing sections: a near-static hold with a slight sway (research P081)
+    const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
+    man = add(man, 3); if (woman) woman = add(woman, 7);
   }
   cam.position.set(...camPos); cam.lookAt(...look);
   S.man.draw(MAN, man); S.man.place(manAt[0], manAt[1], cam.position);
