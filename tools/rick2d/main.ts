@@ -2,9 +2,9 @@
 // (http://127.0.0.1:5181 via serve.mjs), or ?close for three chest-up close-ups at the reference's close-up size.
 import { drawRick, FACES, GEST, walkPose, Look, Pose } from "../../src/videos/bridge/rick2d";
 
-const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short" };
-const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat" };
-const KYLE: Look = { top: "#d8302c", topStyle: "shirt", badge: "#f4f1ea", hair: "#8a5228", hairStyle: "side" };
+const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short", seed: 3 };
+const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat", seed: 7 };
+const KYLE: Look = { top: "#d8302c", topStyle: "shirt", badge: "#f4f1ea", hair: "#8a5228", hairStyle: "side", seed: 11 };
 
 const cv = document.getElementById("c") as HTMLCanvasElement, g = cv.getContext("2d")!;
 g.fillStyle = "#cfd8de"; g.fillRect(0, 0, cv.width, cv.height);

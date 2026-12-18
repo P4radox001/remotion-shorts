@@ -20,8 +20,8 @@ const lerpP = (a: P, b: P, k: number): P => [a[0] + (b[0] - a[0]) * k, a[1] + (b
 /** reach in 5 f with a small overshoot that settles over ~3 f (motion report) */
 const reach = (f: number, f0: number) => { const t = f - f0; if (t <= 0) return 0; if (t < 5) return ease(t / 5) * 1.06; return 1 + 0.06 * Math.exp(-(t - 5) / 2) * Math.cos((t - 5) * 0.9); };
 
-const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short" };
-const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat" };
+const MAN: Look = { top: "#c8282a", topStyle: "zip", hair: "#7c4821", hairStyle: "short", seed: 3 };
+const WOMAN: Look = { top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6e3f22", hairStyle: "bun", glasses: "cat", seed: 7 };
 
 // ---------------- the set: lit, glossy, no outlines ----------------
 const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1]) => {
