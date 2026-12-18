@@ -57,7 +57,7 @@ const SHOTS: Shot[] = [
     { t: 0, pos: [0.9, 2.35, 0.2], look: [0.2, 2.25, -4.4], fov: 50, roll: 0 },
     // the path keeps >= 3.5 m from the customer while he is in frame (head <= ~30 % width), else he stays out of frame
     { t: 1.2, pos: [0.6, 1.8, 1.4], look: [-0.4, 1.55, -3.8], fov: 50, roll: -2 },
-    { t: 2.2, pos: [0.0, 1.6, 2.9], look: [-2.1, 1.35, -2.8], fov: 50, roll: -2.5 },
+    { t: 2.2, pos: [0.1, 1.6, 3.6], look: [-2.1, 1.35, -2.8], fov: 50, roll: -2.5 },
     { t: 3.4, pos: [-0.75, 1.5, 1.8], look: [-2.3, 1.3, -2.6], fov: 50, roll: -1.5 },
     { t: 4.1, pos: [0.6, 1.95, 4.3], look: [-0.2, 1.15, -2.0], fov: 54, roll: 1.5 },
     { t: 5.5, pos: [0.5, 1.92, 4.05], look: [-0.2, 1.15, -2.0], fov: 54, roll: 1.8 } ] },
