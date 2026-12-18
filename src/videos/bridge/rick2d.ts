@@ -540,8 +540,25 @@ export const blink4 = (f: number, seed: number, extra: number[] = []) => {
 // ---------------- the card in the 3D set ----------------
 export const SU = 1.75 / 1010;         // metres per unit: the figure (to the head top) is ~1.75 m
 const CW = 1000, CH = 1260, SOLE = 1220;
+/** how a figure meets the ground (research P071/P178, 60 judged shots): none 62 %, soft cast shadow 25 %, contact pool
+ *  13 %, a hard silhouette now and then. Drawn in 72 % of sunlit exteriors, 23 % of bright interiors, 2 of 16 dark
+ *  interiors and no night exterior. Set objects keep their own shadows even when the figure has none. */
+export type ShadowMode = "none" | "pool" | "cast" | "hard";
+export type LightKind = "sun" | "interior" | "dark" | "night";
+/** the reference's usual treatment for a light state; pass your own per shot to vary it as the originals do */
+export const shadowFor = (light: LightKind): ShadowMode => (light === "sun" ? "cast" : "none");
 let blobTex: THREE.CanvasTexture | undefined;
 export class RickCard {
+  shadow: ShadowMode = "none";
+  /** none: floats on the set; pool: a soft blue-dark patch under the feet only; cast: the silhouette from the key light
+   *  (soft, plus a faint pool); hard: the silhouette only (the scene light's shadow edge decides how hard it reads) */
+  setShadow(mode: ShadowMode, pool = "#24294a") {
+    this.shadow = mode;
+    this.mesh.castShadow = mode === "cast" || mode === "hard";
+    const m = this.blob.material as THREE.MeshBasicMaterial; m.color.set(pool);
+    this.blob.visible = mode === "pool" || mode === "cast"; m.opacity = mode === "pool" ? 0.38 : 0.16;
+    return this;
+  }
   group = new THREE.Group(); mesh: THREE.Mesh; blob: THREE.Mesh; cv = document.createElement("canvas"); tex: THREE.CanvasTexture; res: number;
   constructor(res = 1) {
     this.res = res; this.cv.width = CW * res; this.cv.height = CH * res;
@@ -559,6 +576,7 @@ export class RickCard {
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.26), new THREE.MeshBasicMaterial({ color: "#2a1c30", alphaMap: blobTex, transparent: true, opacity: 0.4, depthWrite: false }));
     this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = 0.006;
     this.group.add(this.mesh, this.blob);
+    this.setShadow("none");
   }
   draw(lk: Look, po: Pose) {
     const g = this.cv.getContext("2d")!;

@@ -7,7 +7,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, restHand, SU, WALK_STRIDE } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, restHand, SU, WALK_STRIDE, shadowFor } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICK2D_FRAMES = 1020;
@@ -111,7 +111,8 @@ const Inner: React.FC = () => {
   const { camera, scene } = useThree();
   const S = useMemo(() => {
     const root = buildSet(scene);
-    const man = new RickCard(2), woman = new RickCard(1.4);
+    // a bright interior: the originals mostly draw no figure shadow here (3 of 13 shots); the set keeps its shadows
+    const man = new RickCard(2).setShadow(shadowFor("interior")), woman = new RickCard(1.4).setShadow(shadowFor("interior"));
     root.add(man.group, woman.group);
     return { root, man, woman };
   }, [scene]);
