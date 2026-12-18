@@ -12,7 +12,19 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("costume")) {   // ?costume: costume details + hats on turned heads
+if (location.search.includes("cast2")) {   // ?cast2: the story cast, big, for side-by-side with the originals
+  const L: [Look, Pose][] = [
+    [{ top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle", nameTag: "KYLE", patch: "#2f7fd0" }, { face: "talk", turn: 0.1, mouth: 2, prop: { kind: "ticket", hand: -1 }, handL: [-0.3 * 316, -1010 + 0.55 * 316] }],
+    [{ top: "#9a7fc4", topStyle: "vest", accent: "#f1e8d6", buttons: 4, hair: "#d9d4cf", hairStyle: "bun", glasses: "round", seed: 7 }, { face: "grin", turn: 0.3 }],
+    [{ top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1d2a52" }, mustache: "#3a2418", hair: "#5a3422", seed: 21, belt: "#2a2a30", nameTag: "SECURITY" }, { face: "angry", turn: -0.2 }],
+    [{ top: "#f1ede4", topStyle: "vest", accent: "#d8302c", buttons: 3, hat: { kind: "tophat", color: "#f4f1ea", accent: "#2b2a30" }, mustache: "#3a2418", seed: 24 }, { face: "closed", turn: 0.15 }],
+  ];
+  g.fillStyle = "#e9e4da"; g.fillRect(0, 0, 1800, 2200);
+  L.forEach(([lk, po], i) => { g.save(); g.translate(225 + i * 450, 2050); g.scale(1.05, 1.05); drawRick(g, lk, po); g.restore(); });
+  // the old lady small (as in the wide shots): she must still read as hair + glasses, not a helmet and a band
+  [0, 0.4, -0.45, 0.7].forEach((t, i) => { g.save(); g.translate(150 + i * 140, 330); g.scale(0.22, 0.22); drawRick(g, L[1][0], { face: i % 2 ? "deadpan" : "dots", turn: t }, 1.5); g.restore(); });
+  [0, 0.4].forEach((t, i) => { g.save(); g.translate(800 + i * 260, 520); g.scale(0.4, 0.4); drawRick(g, L[1][0], { face: "deadpan", turn: t }, 1.25); g.restore(); });
+} else if (location.search.includes("costume")) {   // ?costume: costume details + hats on turned heads
   const L: [Look, Pose][] = [
     [{ top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle", nameTag: "KYLE", patch: "#2f7fd0" }, { face: "smug", turn: 0.1 }],
     [{ top: "#e0a12a", topStyle: "shirt", hair: "#6a3a1e", hairStyle: "side", seed: 12, lanyard: "#d8302c", tie: "#2f4f8f" }, { face: "deadpan", turn: -0.2 }],

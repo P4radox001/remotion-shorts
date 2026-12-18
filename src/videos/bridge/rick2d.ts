@@ -359,14 +359,15 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * a0, Math.PI * a1); g.stroke();
   }
   g.globalAlpha = 1;
-  if (!back && at < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
+  hairCurls(g, col, -0.6 * W, CAP_TOP, 0.6 * W, napeY, sd);
+  if (!back && at < 0.6 && hexLum(col) < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
     const px = t.part * W * sq + off;
     g.strokeStyle = INK; g.lineWidth = 0.02 * W;
     g.beginPath(); g.moveTo(px - 6, CAP_TOP - 10); g.quadraticCurveTo(px + 2, CAP_TOP + 0.12 * W, px + 8, CAP_TOP + 0.26 * W); g.stroke();
   }
   g.restore();
   // the hairline: one ink line along the cap's lower edge
-  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.07 * W; g.stroke(edge); g.restore();
+  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.05 * W; g.stroke(edge); g.restore();
 };/** front view (|turn| < 0.3): the hair cap traced off Kyle's frame (tuft and all), then the traced face on top, its ink
  *  being the fringe line. This is the look the user picked (2026-12-18); turned and back views use drawHead below. */
 const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
@@ -389,14 +390,30 @@ const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
       g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.92, 0, Math.PI * a0, Math.PI * a1); g.stroke();
     }
     g.globalAlpha = 1;
-    const px = t.part * W + dx;
-    g.strokeStyle = INK; g.lineWidth = 0.02 * W;
-    g.beginPath(); g.moveTo(px - 6, top - 10); g.quadraticCurveTo(px + 2, top + 0.12 * W, px + 8, top + 0.24 * W); g.stroke();
+    hairCurls(g, col, -0.55 * W + dx, top, 0.55 * W + dx, RY - 0.5 * W, sd);
+    if (hexLum(col) < 0.6) {
+      const px = t.part * W + dx;
+      g.strokeStyle = INK; g.lineWidth = 0.02 * W;
+      g.beginPath(); g.moveTo(px - 6, top - 10); g.quadraticCurveTo(px + 2, top + 0.12 * W, px + 8, top + 0.24 * W); g.stroke();
+    }
     g.restore();
   }
   inkedVar(g, toLocal(t.head), headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
 };
-const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 + 3.1) * 43758.5453; return x - Math.floor(x); };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
+const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 + 3.1) * 43758.5453; return x - Math.floor(x); };
+/** light (grey / white / blond) hair reads as a smooth helmet with strokes alone: give it a permed texture of small
+ *  curl arcs, darker underneath and lighter on top, so it stays hair even when the head is small */
+const hexLum = (c: string) => { const n = parseInt(c.replace("#", "").slice(0, 6), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; };
+const hairCurls = (g: CanvasRenderingContext2D, col: string, x0: number, y0: number, x1: number, y1: number, sd: number) => {
+  if (hexLum(col) < 0.6) return;
+  g.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const x = x0 + (x1 - x0) * rnd(sd, 200 + i), y = y0 + (y1 - y0) * rnd(sd, 300 + i), r = 0.035 * W + 0.025 * W * rnd(sd, 400 + i), a = rnd(sd, 500 + i) * 6.28;
+    g.strokeStyle = mul(col, 0.66); g.globalAlpha = 0.75; g.lineWidth = 0.014 * W; g.beginPath(); g.arc(x, y, r, a, a + 3.6); g.stroke();
+    g.strokeStyle = "#ffffff"; g.globalAlpha = 0.35; g.lineWidth = 0.01 * W; g.beginPath(); g.arc(x - 2, y - 3, r * 0.7, a + 3.5, a + 5); g.stroke();
+  }
+  g.globalAlpha = 1;
+};const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.hairStyle !== "bun") return;
   const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), RY - 1.02 * W - 20 + 46 * Math.sin(a)]); }
   const gr = g.createRadialGradient(-turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
@@ -419,7 +436,11 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
   // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
   const hd = lk.hat ? 0.06 * W : 0;
-  const EY = -RY + 0.5 * HH + hd, MY = -RY + 0.72 * HH + hd * 0.6, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
+  const BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
+  // with glasses the lens top must clear the brows by a visible gap (else hairline, brows and frames merge into one dark
+  // band when the head is small): the eyes drop until it does, the mouth follows by half
+  const ey0 = -RY + 0.5 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
+  const EY = ey0 + gl, MY = -RY + 0.72 * HH + hd * 0.6 + gl * 0.5;
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -496,14 +517,14 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     for (const side of [-1, 1]) { const x = sx + side * dx, s = far(side); g.beginPath(); g.roundRect(x - 0.1 * W * s, EY - 0.07 * W, 0.2 * W * s, 0.12 * W, 0.04 * W); g.fillStyle = "#1c1a22"; g.fill(); g.lineWidth = 0.03 * W; g.strokeStyle = INK; g.stroke(); g.fillStyle = "rgba(255,255,255,0.55)"; g.beginPath(); g.ellipse(x - 0.045 * W * s, EY - 0.035 * W, 0.025 * W, 0.012 * W, -0.4, 0, 7); g.fill(); }
     g.beginPath(); g.moveTo(sx - dx + 0.1 * W, EY - 0.03 * W); g.lineTo(sx + dx - 0.1 * W, EY - 0.03 * W); g.lineWidth = 0.03 * W; g.stroke(); g.fillStyle = INK;
   } else if (lk.glasses) {
-    g.lineWidth = 0.034 * W;
+    g.lineWidth = 0.024 * W * Math.min(INKK, 1.15);   // thin frames: lighter than the brows
     for (const side of [-1, 1]) {
       const x = sx + side * dx, s = far(side); g.beginPath();
       if (lk.glasses === "round") g.ellipse(x, EY - 2, 0.09 * W * s, 0.085 * W, 0, 0, Math.PI * 2);
       else { const o = side; g.moveTo(x - o * 0.085 * W * s, EY - 0.05 * W); g.lineTo(x + o * 0.13 * W * s, EY - 0.1 * W); g.lineTo(x + o * 0.1 * W * s, EY + 0.03 * W); g.quadraticCurveTo(x, EY + 0.08 * W, x - o * 0.08 * W * s, EY + 0.04 * W); g.closePath(); }
       g.fillStyle = "rgba(255,255,255,0.15)"; g.fill(); g.stroke();
     }
-    g.beginPath(); g.moveTo(sx - dx + 0.08 * W, EY - 12); g.lineTo(sx + dx - 0.08 * W, EY - 12); g.lineWidth = 6; g.stroke(); g.fillStyle = INK;
+    g.beginPath(); g.moveTo(sx - dx + 0.09 * W, EY - 12); g.lineTo(sx + dx - 0.09 * W, EY - 12); g.lineWidth = 4; g.stroke(); g.fillStyle = INK;
   }
 };
 
