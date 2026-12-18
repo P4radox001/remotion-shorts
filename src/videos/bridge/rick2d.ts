@@ -198,7 +198,9 @@ const rayPoly = (poly: P[], c0: P, th: number) => {
   }
   return best;
 };
-const FACE_PTS = toLocal(TRACED.kyle.head);
+/** circular moving-average smoothing (removes the pixel steps the trace left in the hairline) */
+const smoothPts = (p: P[], passes: number): P[] => { let q = p; for (let k = 0; k < passes; k++) q = q.map((_, i) => { const a = q[(i - 1 + q.length) % q.length], b = q[i], c2 = q[(i + 1) % q.length]; return [(a[0] + 2 * b[0] + c2[0]) / 4, (a[1] + 2 * b[1] + c2[1]) / 4] as P; }); return q; };
+const FACE_PTS = smoothPts(toLocal(TRACED.kyle.head), 4);
 /** the skull: a full dome on top, Kyle's traced (lopsided) jaw below */
 const SKULL_PTS: P[] = (() => {
   const o: P[] = [], rx = 0.49 * W, ry = 0.5 * W;
@@ -213,24 +215,37 @@ const SKULL_PTS: P[] = (() => {
 })();
 const facePts = (turn: number): P[] => FACE_PTS.map(([x, y]): P => [x * (1 - 0.45 * Math.abs(turn)) + turn * 0.24 * W, y]);
 const CAP_TOP = RY - 0.97 * W;
+/** the top edge of the face (the hairline) as y(x), from the traced face; x in head-local units */
+const FACE_TOP = (() => {
+  const xs = FACE_PTS.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), n = 48, top: number[] = [];
+  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, near = FACE_PTS.filter((p) => Math.abs(p[0] - x) < ((x1 - x0) / n) * 1.5); top.push(Math.min(...near.map((p) => p[1]))); }
+  const sm = top.map((_, i) => (top[Math.max(0, i - 1)] + 2 * top[i] + top[Math.min(n, i + 1)]) / 4);
+  return { x0, x1, n, y: sm };
+})();
+const faceTopY = (x: number) => { const { x0, x1, n, y } = FACE_TOP, u = clamp((x - x0) / (x1 - x0), 0, 1) * n, i = Math.min(n - 1, Math.floor(u)); return y[i] + (y[i + 1] - y[i]) * (u - i); };
 const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
-  const back = !!po.back, sd = lk.seed ?? 1, col = lk.hair ?? "#7c4821", t = TMPL[tmplOf(lk)];
+  const back = !!po.back, sd = lk.seed ?? 1, col = lk.hair ?? "#7c4821", t = TMPL[tmplOf(lk)], at = Math.abs(turn);
   if (back) for (const s of [-1, 1]) {   // ears show only from behind
     const e: P[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.push([s * 0.47 * W + 0.06 * W * Math.cos(a), RY - 0.42 * W + 0.075 * W * Math.sin(a)]); }
     inkedVar(g, e, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   }
   const skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   if (lk.hairStyle === "bald") return;
-  const face = back ? null : smoothPath(facePts(turn));
-  // the hair's lower edge: front/side views keep a cap on top (reference side walks), rising a little toward the back
-  // of the head with a round corner; from behind the hair comes down to the nape
-  const napeY = RY - (back ? 0.16 : 0.48) * W, dx = turn * 0.06 * W, bk = -Math.sign(turn) * W, rise = 0.12 * W * Math.abs(turn);
-  const hair = new Path2D(); hair.rect(-W, -2 * W, 2 * W, 4 * W); if (face) hair.addPath(face);
-  const above = new Path2D(); above.moveTo(-W, -2 * W); above.lineTo(W, -2 * W);
-  if (back || !turn) { above.lineTo(W, napeY); above.lineTo(-W, napeY); }
-  else { above.lineTo(-bk, napeY); above.quadraticCurveTo(bk * 0.3, napeY, bk * 0.6, napeY - rise); above.lineTo(bk, napeY - rise); }
-  above.closePath();
-  g.save(); g.clip(skull); g.clip(above); g.clip(hair, "evenodd");
+  // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
+  // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
+  // no seam on the lower head, all one white). Back: down to the nape.
+  const napeY = RY - (back ? 0.16 : 0.5) * W, dx = turn * 0.06 * W, sq = 1 - 0.45 * at, off = turn * 0.24 * W;
+  const line: P[] = [];
+  for (let i = 0; i <= 80; i++) {
+    const x = -0.6 * W + (1.2 * W * i) / 80;
+    if (back) { line.push([x, napeY + 0.05 * W * (1 - (x / (0.5 * W)) ** 2)]); continue; }
+    const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.12 * W);
+    const yf = faceTopY(xc);
+    line.push([x, d > 0 ? yf + (napeY - yf) * clamp(d, 0, 1) : Math.min(yf, napeY + 0.02 * W)]);
+  }
+  const capArea = new Path2D(); capArea.moveTo(-W, -2 * W); capArea.lineTo(W, -2 * W); line.slice().reverse().forEach((p) => capArea.lineTo(...p)); capArea.closePath();
+  const edge = new Path2D(); line.forEach((p, i) => (i ? edge.lineTo(...p) : edge.moveTo(...p)));
+  g.save(); g.clip(skull); g.clip(capArea);
   const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
   gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
   g.fillStyle = gr; g.fillRect(-W, -2 * W, 2 * W, 4 * W);
@@ -247,20 +262,14 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * a0, Math.PI * a1); g.stroke();
   }
   g.globalAlpha = 1;
-  if (!back && Math.abs(turn) < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
-    const px = t.part * W * (1 - 0.45 * Math.abs(turn)) + turn * 0.24 * W;
+  if (!back && at < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
+    const px = t.part * W * sq + off;
     g.strokeStyle = INK; g.lineWidth = 0.02 * W;
     g.beginPath(); g.moveTo(px - 6, CAP_TOP - 10); g.quadraticCurveTo(px + 2, CAP_TOP + 0.12 * W, px + 8, CAP_TOP + 0.26 * W); g.stroke();
   }
   g.restore();
-  // ink where hair meets skin: the hairline round the face, and the nape edge
-  g.save(); g.clip(skull);
-  g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round";
-  if (face) { g.save(); const a2 = new Path2D(); a2.rect(-W, -2 * W, 2 * W, napeY + 2 * W + 0.03 * W); g.clip(a2); g.lineWidth = 0.07 * W; g.stroke(face); g.restore(); }
-  g.save(); if (face) g.clip(hair, "evenodd");
-  g.lineWidth = 0.05 * W; g.stroke(above);
-  g.restore();
-  g.restore();
+  // the hairline: one ink line along the cap's lower edge
+  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.07 * W; g.stroke(edge); g.restore();
   if (tmplOf(lk) === "kyle") {   // Kyle's tuft: a curl rising from the crown, ink then hair colour
     const tx = 0.03 * W - turn * 0.05 * W, tuft = () => { g.beginPath(); g.moveTo(tx, CAP_TOP + 0.05 * W); g.quadraticCurveTo(tx + 0.02 * W, CAP_TOP - 0.12 * W, tx + 0.14 * W, CAP_TOP - 0.14 * W); };
     g.lineCap = "round"; tuft(); g.strokeStyle = INK; g.lineWidth = 0.12 * W; g.stroke(); tuft(); g.strokeStyle = col; g.lineWidth = 0.055 * W; g.stroke();
@@ -286,7 +295,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
-  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + 0.085 * W);
+  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + 0.12 * W);   // clear of the 0.07 W hairline
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
