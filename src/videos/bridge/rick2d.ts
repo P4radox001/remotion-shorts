@@ -93,7 +93,10 @@ const inkW = (nx: number, ny: number, lit: number, shade: number) => {
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
 type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path2D) => void);
+/** line-weight multiplier for this drawing (set by drawRick from the figure's size on screen, see RickCard.autoInk) */
+let INKK = 1;
 const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number, shade: number, only?: "ink" | "fill") => {
+  lit *= INKK; shade *= INKK;
   const d = dense(pts), n = d.length; let area = 0;
   for (let i = 0; i < n; i++) { const [x0, y0] = d[i], [x1, y1] = d[(i + 1) % n]; area += x0 * y1 - x1 * y0; }
   const sgn = area > 0 ? 1 : -1, outer = new Path2D(), shape = new Path2D();
@@ -343,7 +346,7 @@ const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 +
 };
 
 // face marks: brows 3.1 %, eye marks 3.2 %, mouth 3.6 % of head width (ink_report.md); FL is the line weight
-const FL = 0.03 * W;
+let FL = 0.03 * W;   // set per drawing (x INKK) in drawRick
 const eyeBlink = (g: CanvasRenderingContext2D, x: number, y: number, s: number) => { g.beginPath(); g.moveTo(x - 26 * s, y); g.lineTo(x + 26 * s, y); g.lineWidth = FL; g.stroke(); };
 /** brow: a thick slanted bar with blunt ends, inner end thicker (0.056 W -> 0.036 W), 0.19 W long, a slight arch;
  *  a > 0 drops the inner end (angry), a < 0 lifts it */
@@ -462,8 +465,10 @@ export const GEST = {
 export const H_HEIGHT = HH;
 
 /** draw one figure with the sole centre at (0,0) */
-export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
-  if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }); g.restore(); return; }
+/** inkK: line weight multiplier (1 = the weights measured on ~450 px heads); RickCard.autoInk sets it from screen size */
+export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
+  INKK = inkK; FL = 0.03 * W * inkK;
+  if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }, inkK); g.restore(); return; }
   const turn = clamp(po.turn ?? 0, -1, 1), bob = po.bob ?? 0, lean = (po.lean ?? 0) * DEG;
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
   const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
@@ -477,8 +482,8 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
     const E = joint(H, F, LEG / 2, LEG / 2 + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
     const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = 0.15 * W, tilt = clamp(f[1] / 60, 0, 1) * 55 * DEG;
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
-    limb(g, [H, E, F], LW);
-    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
+    limb(g, [H, E, F], LW * INKK);
+    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
   }
   // body group: lean about the hips
   g.save(); g.translate(0, bob); g.translate(0, HIP_Y); g.rotate(lean); g.translate(0, -HIP_Y);
@@ -486,7 +491,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
     const S = shoulder(s, turn); let Hd: P = t ?? restHand(s, turn);
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const E = joint(S, Hd, ARM / 2, ARM / 2, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
-    limb(g, [S, E, Hd], AW);
+    limb(g, [S, E, Hd], AW * INKK);
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
     
   };
@@ -739,11 +744,20 @@ export class RickCard {
     this.group.add(this.mesh, this.blob);
     this.setShadow("none");
   }
+  inkK = 1;
+  /** line weight from the figure's size on screen (research P070, and 57 reference heads: ink px ~ head px ^ 0.72):
+   *  a small, distant figure keeps relatively thicker lines, a close-up relatively thinner ones; 1 at a 450 px head */
+  autoInk(cam: THREE.PerspectiveCamera, viewH: number) {
+    const head = new THREE.Vector3(); this.mesh.getWorldPosition(head); head.y += (-HEAD_CY) * SU;
+    const d = Math.max(0.1, head.distanceTo(cam.position)), px = (W * SU * viewH) / (2 * d * Math.tan(((cam.fov / 2) * Math.PI) / 180));
+    this.inkK = clamp((px / 450) ** (0.72 - 1), 0.75, 1.8);
+    return px;
+  }
   draw(lk: Look, po: Pose) {
     const g = this.cv.getContext("2d")!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.res, 0, 0, this.res, (CW / 2) * this.res, SOLE * this.res);
-    drawRick(g, lk, po);
+    drawRick(g, lk, po, this.inkK);
     this.tex.needsUpdate = true;
   }
   /** stand at (x, z) turned to the camera */
