@@ -183,7 +183,7 @@ class World {
     yard.rotation.x = -Math.PI / 2; yard.position.set(0, -0.01, -42 + 20); yard.receiveShadow = true; G.add(yard);
     const pave = prop("#a9a093", 0.1);
     box(G, pave, -120, 120, 0, 0.18, 7.5, 10.5); box(G, pave, -120, 120, 0, 0.18, -10.5, -7.5);
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(700, 400), lam({ color: "#3c6f8f" }, { gloss: 0.6 })); this.water.rotation.x = -Math.PI / 2; this.water.position.set(0, -0.6, -42 - 200); G.add(this.water);
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(700, 400), lam({ color: "#ffffff", map: canvasTex(256, 256, (g) => { g.fillStyle = "#b8b8b8"; g.fillRect(0, 0, 256, 256); g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 3; for (let i = 0; i < 40; i++) { const x = rnd(i) * 256, y = rnd(i + 9) * 256; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 5, x + 22, y); g.stroke(); } }, [60, 34]) }, { gloss: 0.8 })); this.water.rotation.x = -Math.PI / 2; this.water.position.set(0, -0.6, -42 - 200); G.add(this.water);
     box(G, prop("#8a7a66", 0.1), -120, 120, -1.5, 0, -44, -42);   // harbor wall
     // brick rows across the street (fronts face the tank) and beside the yard
     const rows: [number, number, number, number, number, string][] = [];
@@ -286,12 +286,12 @@ class World {
     box(K, prop("#e6e9ee", 0.6), 1.6, 2.6, 0, 1.9, -2.9, -2.1); box(K, prop("#9aa2ab", 0.8), 1.7, 1.78, 0.9, 1.3, -2.1, -2.05);
     const jar = (honey: string, frost: boolean) => {
       const j = new THREE.Group();
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.26, 24), lam({ color: frost ? "#d8eaf8" : "#fff4dc", transparent: true, opacity: 0.35 }, { gloss: 0.9 })); glass.position.y = 0.13; j.add(glass);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.26, 24), lam({ color: frost ? "#d8eaf8" : "#fff4dc", transparent: true, opacity: frost ? 0.45 : 0.15 }, { gloss: 0.9 })); glass.position.y = 0.13; j.add(glass);
       const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.2, 24), lam({ color: honey }, { gloss: 0.8 })); fill.position.y = 0.1; j.add(fill);
       return j;
     };
-    this.jarWarm = jar("#e09a28", false); this.jarWarm.position.set(-0.45, 0.86, -1.7); K.add(this.jarWarm);
-    this.jarCold = jar("#a8661c", true); this.jarCold.position.set(0.45, 0.86, -1.7); K.add(this.jarCold);
+    this.jarWarm = jar("#d9820f", false); this.jarWarm.position.set(-0.45, 0.86, -1.7); K.add(this.jarWarm);
+    this.jarCold = jar("#7a3e0c", true); this.jarCold.position.set(0.45, 0.86, -1.7); K.add(this.jarCold);
     this.ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 1, 10), lam({ color: "#e8a030" }, { gloss: 0.8 })); K.add(this.ribbon);
     this.spoonCold = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 8), prop("#c8ccd2", 0.9)); this.spoonCold.position.set(0.45, 0.86 + 0.3, -1.7); K.add(this.spoonCold);
     const warmSpoon = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 8), prop("#c8ccd2", 0.9)); warmSpoon.position.set(-0.45, 0.86 + 0.52, -1.7); warmSpoon.rotation.z = 0.5; warmSpoon.name = "warmSpoon"; K.add(warmSpoon);
@@ -438,7 +438,7 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       if (false) C.man1.place(TX - 4, TZ + TR + 6, cam); if (false) draw(C.man1, MAN1, 9, { hit: T_BURST, expr: t > w(99) ? "shock" : "neutral", opts: { facing: -0.4, look: -0.5 } });
       if (false) C.man2.place(TX + 3.5, TZ + TR + 7.5, cam); if (false) draw(C.man2, MAN2, 5, { hit: T_BURST + 0.1, expr: t > w(99) ? "scared" : "smile", opts: { facing: 0.3 } });
       const kick = t > T_BURST ? 0.35 * Math.exp(-(t - T_BURST) * 6) * (Math.floor((t - T_BURST) * FPS) % 2 ? 1 : -1) : 0;
-      return { st: { cam: lerp3([TX + 13, 7.6, 8.8], [TX + 10, 8.6, 6.8], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 9, TZ], cInf: 2, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
+      return { st: { cam: lerp3([TX + 34, 11, 7.5], [TX + 29, 10, 6.5], g).map((v, k) => v + (k === 0 ? kick : k === 1 ? kick * 0.6 : 0)) as V3, look: [TX, 8, TZ], cInf: 1, roll: 0.06 * ease(ramp(t, T_BURST, T_BURST + 0.5)) }, mood: "lonely", light: "winter" };
     }
     case "wave": {   // side-on down the street: the crest is as tall as the house beside it; a man runs for it
       const fr = FR(tau), fx = TX - Math.sqrt(Math.max(0, fr * fr - (1 - TZ) ** 2));
@@ -466,7 +466,7 @@ const animate = (W3: World, t: number, f: number, cam: THREE.Vector3): Out => {
       W3.ribbon.visible = warm && k > 0; W3.ribbon.position.set(-0.45 + 0.05, 0.86 + 0.24 + 0.2 * (1 - k), -1.7); W3.ribbon.scale.y = Math.max(0.05, 0.4 * k);
       W3.spoonCold.rotation.z = !warm ? 0.03 * Math.sin((t - w(164)) * 30) * Math.exp(-(t - w(164)) * 3) : 0;
       W3.roomLamp.intensity = 120; W3.roomLamp.position.set(X - 1.5, 3.4, 0.6); W3.roomLamp.target.position.set(X, 0.9, -1.7);
-      const side = warm ? -0.15 : 0.15, from = warm ? lerp3([X - 0.35, 1.55, 1.6], [X - 0.25, 1.4, 1.0], glide(ramp(t, t0, w(162)))) : lerp3([X + 0.1, 1.4, 1.0], [X + 0.3, 1.3, 0.5], glide(ramp(t, w(162), END)));
+      const side = warm ? -0.1 : 0.1, from = warm ? lerp3([X - 0.35, 1.55, 1.6], [X - 0.25, 1.4, 1.0], glide(ramp(t, t0, w(162)))) : lerp3([X + 0.1, 1.4, 1.0], [X + 0.3, 1.3, 0.5], glide(ramp(t, w(162), END)));
       return { st: { cam: from, look: [X + side, 1.0, -1.7], cInf: 11 }, mood: "normal", light: "inside" };
     }
     case "stuck": {   // dusk, cold: people caught in the setting sheet, sinking as they pull (the one dark shot)
