@@ -86,7 +86,7 @@ ev(push_thump(rng(15)), w(218), -10)                                            
 ev(bird_chirps(3.5, rng(16), density=0.5), w(219), -20); ev(breeze(3.5, rng(17), level=0.6), w(219), -24)   # summer street
 
 mix = voice + music + sfx
-mix = norm_to(mix, -14.0, "integrated")
+mix = norm_to(mix, -14.0 + 6.4, "integrated")   # dsp.integrated reads ~6.2 dB hotter than ffmpeg ebur128: -14 LUFS real
 thr, ceil = 0.62, 0.8   # soft limiter: keep the true peak near -2 dBTP at -14 LUFS
 a = np.abs(mix); over = a > thr
 mix[over] = np.sign(mix[over]) * (thr + (ceil - thr) * np.tanh((a[over] - thr) / (ceil - thr)))
