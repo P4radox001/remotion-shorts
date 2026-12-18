@@ -274,10 +274,39 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     const tx = 0.03 * W - turn * 0.05 * W, tuft = () => { g.beginPath(); g.moveTo(tx, CAP_TOP + 0.05 * W); g.quadraticCurveTo(tx + 0.02 * W, CAP_TOP - 0.12 * W, tx + 0.14 * W, CAP_TOP - 0.14 * W); };
     g.lineCap = "round"; tuft(); g.strokeStyle = INK; g.lineWidth = 0.12 * W; g.stroke(); tuft(); g.strokeStyle = col; g.lineWidth = 0.055 * W; g.stroke();
   }
-};const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 + 3.1) * 43758.5453; return x - Math.floor(x); };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
+};/** front view (|turn| < 0.3): the hair cap traced off Kyle's frame (tuft and all), then the traced face on top, its ink
+ *  being the fringe line. This is the look the user picked (2026-12-18); turned and back views use drawHead below. */
+const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
+  const t = TMPL[tmplOf(lk)], dx = turn * 0.06 * W, sd = lk.seed ?? 1, top = RY - 1.06 * W;
+  if (lk.hairStyle !== "bald") {
+    const col = lk.hair ?? "#7c4821", capPts = toLocal(t.cap, dx);
+    const gr = g.createLinearGradient(-RX * 0.6, top, RX * 0.7, 0);
+    gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
+    const path = inkedVar(g, capPts, gr, HEAD_LIT, HEAD_SHADE);
+    g.save(); g.clip(path);
+    const cx = dx, cy = RY - 0.5 * W, R = 0.56 * W;
+    g.lineCap = "round";
+    for (let k = 0; k < 7; k++) {
+      const r = 0.72 + 0.27 * (k / 6), a0 = Math.PI * (1.08 + 0.08 * rnd(sd, 20 + k)), a1 = Math.PI * (1.55 + 0.3 * rnd(sd, 30 + k));
+      g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.45 + 0.3 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
+      g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.92, 0, a0, a1); g.stroke();
+    }
+    g.strokeStyle = mix(col, "#fff2e0", 0.5);
+    for (const [a0, a1, r, w, al] of [[1.12, 1.32, 0.9, 14, 0.45], [1.34, 1.5, 0.95, 10, 0.38], [1.18, 1.27, 0.78, 8, 0.3]]) {
+      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.92, 0, Math.PI * a0, Math.PI * a1); g.stroke();
+    }
+    g.globalAlpha = 1;
+    const px = t.part * W + dx;
+    g.strokeStyle = INK; g.lineWidth = 0.02 * W;
+    g.beginPath(); g.moveTo(px - 6, top - 10); g.quadraticCurveTo(px + 2, top + 0.12 * W, px + 8, top + 0.24 * W); g.stroke();
+    g.restore();
+  }
+  inkedVar(g, toLocal(t.head), headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
+};
+const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 + 3.1) * 43758.5453; return x - Math.floor(x); };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.hairStyle !== "bun") return;
-  const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), CAP_TOP - 20 + 46 * Math.sin(a)]); }
-  const gr = g.createRadialGradient(-turn * 0.18 * W - 15, CAP_TOP - 36, 4, -turn * 0.18 * W, CAP_TOP - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
+  const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), RY - 1.02 * W - 20 + 46 * Math.sin(a)]); }
+  const gr = g.createRadialGradient(-turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
   inkedVar(g, bun, gr, HEAD_LIT, HEAD_SHADE);
 };
 
@@ -295,7 +324,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
-  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + 0.12 * W);   // clear of the 0.07 W hairline
+  const EY = -RY + 0.5 * HH, MY = -RY + 0.72 * HH, BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W);   // just under the fringe line
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -427,7 +456,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   // head: tilt about the chin, startle throws it back
   g.save(); g.translate(0, HEAD_CY); g.translate(0, RY); g.rotate(((po.headTilt ?? 0) - (po.headBack ?? 0) * 15 * Math.sign(turn || 1)) * DEG); g.translate(0, -RY - (po.headBack ?? 0) * 10);
   drawBun(g, lk, turn);
-  drawHead(g, lk, po, turn);
+  if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
   if (!po.back) drawFace(g, lk, po);
   g.restore();
   for (const s of [-1, 1]) if (overFace(s)) arm(s, hands[s]);
