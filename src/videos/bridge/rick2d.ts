@@ -26,6 +26,7 @@ export type Pose = {
   footL?: P; footR?: P; // foot positions [x, lift]
   sweat?: boolean;
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
+  shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
 
 // ---- measured proportions (units: HH = head height = 300) ----
@@ -185,7 +186,7 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
-  g.filter = `blur(${(0.022 * W * px).toFixed(1)}px)`; g.translate(-0.05 * W, -0.085 * W); g.fillStyle = lit; g.fill(shape);
+  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.06 * W);   // band measured -10 with 0.05/0.085 (ref -6) g.fillStyle = lit; g.fill(shape);
   g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
@@ -444,6 +445,7 @@ export const H_HEIGHT = HH;
 
 /** draw one figure with the sole centre at (0,0) */
 export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
+  if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }); g.restore(); return; }
   const turn = clamp(po.turn ?? 0, -1, 1), bob = po.bob ?? 0, lean = (po.lean ?? 0) * DEG;
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
   const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
@@ -504,7 +506,11 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
   };
   const a = foot(ph), b = foot((ph + 0.5) % 1);
   const fx = (s: number) => (side ? 0 : s * 0.15 * W);
-  const bob = 0.18 * W * (1 - Math.abs(Math.cos(ph * Math.PI * 2))) - 0.04 * W;
+  // measured with study/scripts/track_head.py: side walk (cowboy, Second Draw 21.6 s) bob 0.177 W p-p, smooth sine,
+  // 11 f per step, body surging 0.22 W p-p along the walk; front walk (guard, Prisoner Who Tunneled 45.7 s) bob only
+  // 0.054 W, side-to-side sway 0.096 W p-p, 12 f per step
+  const bob = (side ? 0.175 : 0.054) * W * Math.sin(ph * Math.PI * 2) ** 2 - (side ? 0.04 : 0.012) * W;
+  const shift = side ? Math.sign(turn) * 0.11 * W * Math.sin(ph * Math.PI * 4) : 0.048 * W * Math.sin(ph * Math.PI * 2);
   const d = Math.sign(turn) || 1;
   const hand = (s: number, ang: number): P => {   // body-local shoulder + a swung arm, then into the bobbing frame
     const S = shoulder(s, turn), r = ARM * (ang > 0 ? 0.86 : 0.96), a2 = (ang * Math.PI) / 180;
@@ -512,8 +518,8 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
   };
   const swing = 38 * Math.cos(ph * Math.PI * 2);   // + = forward; the left arm goes back while the left foot is forward
   return {
-    turn, bob, lean: side ? d * 7 : 0,
-    footL: [a[0] + fx(-1), a[1]], footR: [b[0] + fx(1), b[1]],
+    turn, bob, lean: side ? d * 7 : 3 * Math.sin(ph * Math.PI * 2), shiftX: shift,
+    footL: [a[0] + fx(-1) - (a[1] > 0 ? shift * 0.5 : shift), a[1]], footR: [b[0] + fx(1) - (b[1] > 0 ? shift * 0.5 : shift), b[1]],
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
   };

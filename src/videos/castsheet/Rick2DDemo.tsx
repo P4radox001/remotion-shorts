@@ -150,7 +150,7 @@ const Inner: React.FC = () => {
       camPos = [x * 0.8, 1.1, 3.8]; look = [x, 0.9, 0.2]; break;
     }
     case 4: {   // front walk toward the lens, 12 f per step
-      const steps = lf / 10.5, z = -2.4 + steps * 0.3;
+      const steps = lf / 12, z = -2.4 + steps * 0.3;   // 12 f per step (reference front walk)
       man = { ...walkPose(steps / 2, 0), face: "dots", blink: blink4(f, 13) }; manAt = [0, z];
       camPos = [0.35, 1.2, z + 3.6 + 0.4 * ease(lf / 150)]; look = [0, 1.0, z]; break;
     }
