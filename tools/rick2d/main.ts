@@ -12,7 +12,9 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("turn")) {   // ?turn: the two-shot poses (3/4 views) big, to inspect the head outline
+if (location.search.includes("talk")) {   // ?talk: the six talking mouth shapes on a close-up, plus the startle
+  for (let m = 0; m < 6; m++) { g.save(); g.translate(150 + (m % 3) * 600, 1000 + Math.floor(m / 3) * 900); g.scale(1.2, 1.2); g.translate(0, 300); drawRick(g, MAN, { face: "angry", mouth: m }); g.restore(); }
+} else if (location.search.includes("turn")) {   // ?turn: the two-shot poses (3/4 views) big, to inspect the head outline
   ([[WOMAN, { face: "talk", turn: 0.45, handR: GEST.raise(1) }], [MAN, { face: "smug", turn: -0.45, handL: GEST.hip(-1) }], [MAN, { face: "deadpan", turn: 0.45 }]] as [Look, Pose][]).forEach(([lk, po], i) => {
     g.save(); g.translate(300 + i * 600, 1900); g.scale(1.55, 1.55); g.translate(0, 300); drawRick(g, lk, po); g.restore();
   });

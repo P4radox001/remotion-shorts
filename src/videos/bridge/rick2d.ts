@@ -25,6 +25,7 @@ export type Pose = {
   handL?: P | null; handR?: P | null;   // hand targets in units from the sole centre (y up is negative); null = rest
   footL?: P; footR?: P; // foot positions [x, lift]
   sweat?: boolean;
+  mouth?: number;       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
@@ -387,7 +388,8 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   // mouth
   const mx = sx * 1.05, mw = (k: number) => k * W;
   g.lineWidth = FL;
-  switch (face) {
+  if (po.mouth !== undefined) { drawTalkMouth(g, mx, MY, po.mouth); g.fillStyle = INK; g.strokeStyle = INK; }
+  else switch (face) {
     case "deadpan": case "dots": case "closed": g.beginPath(); g.moveTo(mx - mw(0.06), MY); g.lineTo(mx + mw(0.06), MY); g.stroke(); break;
     case "smug": g.beginPath(); g.moveTo(mx - mw(0.04), MY + 2); g.quadraticCurveTo(mx + mw(0.04), MY + 12, mx + mw(0.1), MY - 6); g.stroke(); break;
     case "happy": g.beginPath(); g.moveTo(mx - mw(0.09), MY - 6); g.quadraticCurveTo(mx, MY + 20, mx + mw(0.09), MY - 6); g.stroke(); break;
@@ -529,7 +531,43 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
   };
-};/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
+};// ---- talking mouths (research P151/P164; shapes read frame by frame off a speaking character in Why Astronauts
+// Can't Flush in Space, 27-29 s): only quoted character lines move the mouth, and the shape changes every 1-3 frames.
+// Dark maroon inside, ink outline as heavy as the face marks, teeth as separate white blocks with gaps (top row; both
+// rows when wide open), a pink tongue in the widest shapes. 0 slot, 1 small o, 2 narrow lens + top teeth, 3 wide lens +
+// both rows + tongue, 4 tall O + top teeth, 5 wide open D + top teeth + tongue.
+const MOUTH_IN = "#4a1424", TONGUE = "#e58a98";
+const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: number) => {
+  const w = (k: number) => k * W, out = new Path2D();
+  // lens: upper edge peaks hh above the corners, lower edge bottoms out lo below them (quadratic control at twice that)
+  let lo = 0;
+  const lens = (hw: number, hh: number) => { out.moveTo(x - hw, y); out.quadraticCurveTo(x, y - 2 * hh, x + hw, y); out.quadraticCurveTo(x, y + 2 * lo, x - hw, y); out.closePath(); };
+  let top = 0, bot = 0, tongue = false, hw = 0, hh = 0;
+  switch (m) {
+    case 0: g.beginPath(); g.moveTo(x - w(0.06), y); g.lineTo(x + w(0.06), y); g.lineWidth = FL; g.strokeStyle = INK; g.stroke(); return;
+    case 1: hw = w(0.04); hh = w(0.05); out.ellipse(x, y + hh * 0.3, hw, hh, 0, 0, Math.PI * 2); break;
+    case 2: hw = w(0.12); hh = w(0.035); lo = w(0.05); lens(hw, hh); top = 5; break;
+    case 3: hw = w(0.16); hh = w(0.05); lo = w(0.075); lens(hw, hh); top = 6; bot = 5; tongue = true; break;
+    case 4: hw = w(0.07); hh = w(0.09); out.ellipse(x, y + hh * 0.35, hw, hh, 0, 0, Math.PI * 2); top = 3; break;
+    default: { hw = w(0.15); hh = w(0.13); out.moveTo(x - hw, y - hh * 0.25); out.lineTo(x + hw, y - hh * 0.25); out.quadraticCurveTo(x + hw * 0.95, y + hh, x, y + hh); out.quadraticCurveTo(x - hw * 0.95, y + hh, x - hw, y - hh * 0.25); out.closePath(); top = 6; tongue = true; }
+  }
+  g.fillStyle = MOUTH_IN; g.fill(out);
+  g.save(); g.clip(out);
+  const box = out, teeth = (n: number, yy: number, th: number) => { const span = hw * 1.6, tw = span / n; for (let i = 0; i < n; i++) { g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(x - span / 2 + i * tw + tw * 0.12, yy, tw * 0.76, th, th * 0.25); g.fill(); } };
+  const isLens = m === 2 || m === 3;
+  if (tongue) { g.fillStyle = TONGUE; g.beginPath(); g.ellipse(x, isLens ? y + lo * 0.95 : y + hh, hw * 0.55, (isLens ? lo : hh) * 0.5, 0, 0, Math.PI * 2); g.fill(); }
+  if (top) teeth(top, isLens ? y - hh * 1.05 : y - hh * (m === 5 ? 0.25 : 0.62), isLens ? w(0.035) : hh * (m === 4 ? 0.35 : 0.5));
+  if (bot) teeth(bot, y + lo - w(0.03), w(0.03));
+  g.restore();
+  g.lineWidth = 0.022 * W; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(box);
+};
+/** the shape sequence for a quoted line: a new shape every 2 frames (1-3 in the reference), never the same twice in a row */
+export const talkMouth = (f: number, seed: number) => {
+  const k = Math.floor(f / 2), h = (n: number) => { const s = Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const a = Math.floor(h(k) * 6), b = Math.floor(h(k - 1) * 6);
+  return a === b ? (a + 1 + Math.floor(h(k + 99) * 5)) % 6 : a;
+};
+/** blink (research P080): the eyes shut for 1-3 frames (here 2), sparsely: every 2-5 s depending on the character;
  *  long blink-free holds are normal. Face swaps are single-frame cuts (P077); an extra frame index can still be blinked. */
 export const blink4 = (f: number, seed: number, extra: number[] = []) => {
   const period = 60 + ((seed * 37) % 90), k = (f + seed * 13) % period;

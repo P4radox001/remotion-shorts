@@ -7,7 +7,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICK2D_FRAMES = 1020;
@@ -132,7 +132,7 @@ const Inner: React.FC = () => {
     }
     case 1: {   // expressions, a new face every 15 f, swaps under a blink, small head beats
       const k = Math.min(FACES.length - 1, Math.floor(lf / 15)); for (let i = 1; i < FACES.length; i++) swaps.push(f0 + i * 15);
-      man = { face: FACES[k], blink: blink4(f, 7, swaps), headTilt: 7 * Math.sin(k * 1.7), turn: 0.15 * Math.sin(k * 2.3), handR: k % 3 === 0 ? GEST.raise(1) : null };
+      man = { face: FACES[k], mouth: FACES[k] === "talk" ? talkMouth(f, 7) : undefined, blink: blink4(f, 7, swaps), headTilt: 7 * Math.sin(k * 1.7), turn: 0.15 * Math.sin(k * 2.3), handR: k % 3 === 0 ? GEST.raise(1) : null };
       camPos = lerp3([0.08, 1.42, 1.75], [0.05, 1.42, 1.55], ease(lf / 180)); look = [0, 1.36, 0]; break;
     }
     case 2: {   // two-shot: frozen holds, head snaps to a new tilt on each beat, one hand busy
@@ -142,7 +142,9 @@ const Inner: React.FC = () => {
       man = { turn: -0.45, face: b >= 2 ? "smug" : "deadpan", blink: blink4(f, 5, beats), headTilt: tPrev + (tNow - tPrev) * kb, handL: b >= 1 ? GEST.hip(-1) : null, lean: -3 };
       const rk = Math.min(1.06, reach(f, beats[0]));
       woman = { turn: 0.45, face: b >= 1 ? (b === 2 ? "angry" : "talk") : "deadpan", blink: blink4(f, 11, beats), headTilt: -(tPrev + (tNow - tPrev) * kb) * 0.8, lean: 3,
-        handR: b >= 1 ? lerpP(restHand(1, 0.45), GEST.raise(1), rk) : null };
+        handR: b >= 1 ? lerpP(restHand(1, 0.45), GEST.raise(1), rk) : null,
+        // her quoted line (~1.4 s): only a speaking character's mouth moves, a new shape every 2 frames (P151/P164)
+        mouth: f >= beats[0] && f < beats[0] + 42 ? talkMouth(f, 11) : undefined };
       camPos = lerp3([0, 1.15, 3.2], [0, 1.15, 2.8], ease(lf / 150)); look = [0, 1.0, 0]; break;
     }
     case 3: {   // side walk, 12 f per step, planted feet: the body moves 2 strides per step
