@@ -848,7 +848,11 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
     }
   }
   g.restore();
-};/** research P093: a shocked, angry or straining figure vibrates in place by a few pixels per frame (2-4 px on a ~450 px
+};/** a prop drawn on its own (dropped, thrown, lying on a table): origin at its grip / hands point, units as the figure */
+export const drawLooseProp = (g: CanvasRenderingContext2D, pr: { kind: PropKind; color?: string; angle?: number }) => { INKK = 1; drawProp(g, { hand: 0, ...pr }, [0, 0], 1); };
+/** figure dimensions in drawing units (1 unit = SU metres): head width, chin and head-centre heights (y up is negative) */
+export const RICK_DIMS = { W, HH, CHIN, HEAD_CY };
+/** research P093: a shocked, angry or straining figure vibrates in place by a few pixels per frame (2-4 px on a ~450 px
  *  head, V09) while the pose holds. k 0..1 scales it; a new random offset every frame. */
 export const shakeAt = (f: number, k = 1): P => {
   const h = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) - 0.5; };

@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
+export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color; parts?: Record<string, THREE.Object3D> };
 export const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1]) => {
   const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")!);
@@ -128,11 +129,15 @@ export const buildStore = (): SetKit => {
   const ready = sign(0.36, 0.2, (g, W, H) => { g.fillStyle = "#0f3b34"; g.fillRect(0, 0, W, H); word(g, "READY", W / 2, H / 2 + 2, 30, "#4ff2b0"); }, 0.9);
   ready.position.set(0, 0.36, 0.035); ready.rotation.x = -0.25; reg.add(ready);
   counter.add(reg);
-  const term = new THREE.Group(); term.position.set(1.0, 0.99, -0.05);
+  const term = new THREE.Group(); term.position.set(0.8, 0.99, -0.05);
   const tb = rbox(0.55, 0.7, 0.42, std("#1f2228", 0.35), 0.03); tb.position.y = 0.35; term.add(tb);
   const tsign = sign(0.6, 0.18, (g, W, H) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H); word(g, "LOTTERY", W / 2, H / 2 + 2, 34, "#d8302c"); }, 0.2); tsign.position.set(0, 0.8, 0.0); term.add(tsign);
   const tscr = sign(0.4, 0.28, (g, W, H) => { g.fillStyle = "#102a7a"; g.fillRect(0, 0, W, H); word(g, "$0.00", W / 2, H * 0.42, 26, "#7ff0a0"); word(g, "ACCEPTED", W / 2, H * 0.75, 12, "#ffffff"); }, 0.9);
   tscr.position.set(0, 0.42, 0.215); term.add(tscr);
+  // the story light (P107): the screen flips to WINNER! in one frame and its glow grows
+  const tscrWin = sign(0.4, 0.28, (g, W, H) => { g.fillStyle = "#ffd23a"; g.fillRect(0, 0, W, H); word(g, "WINNER!", W / 2, H * 0.45, 26, "#d8302c"); word(g, "$500,000", W / 2, H * 0.78, 16, "#1d2c6e"); }, 1.0);
+  tscrWin.position.set(0, 0.42, 0.217); tscrWin.visible = false; term.add(tscrWin);
+  const tGlow = halo(1.1, "#ffd76a", 0.9); tGlow.position.set(0, 0.42, 0.3); tGlow.visible = false; term.add(tGlow);
   counter.add(term);
   const mat = rbox(0.5, 0.01, 0.32, std("#2754a8", 0.6), 0.005); mat.position.set(0.1, 1.025, 0.1); counter.add(mat);
   root.add(counter);
@@ -162,14 +167,14 @@ export const buildStore = (): SetKit => {
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6; root.add(key, key.target);
   // marks: where the figures stand
   const marks = { kyle: new THREE.Vector3(0.35, 0, -2.25), customer: new THREE.Vector3(-0.55, 0, -0.75), guard: new THREE.Vector3(-2.3, 0, -2.6) };
-  return { root, marks, fog: new THREE.Fog("#e6e9ee", 9, 26), bg: new THREE.Color("#dfe4ea") };
+  return { root, marks, fog: new THREE.Fog("#e6e9ee", 9, 26), bg: new THREE.Color("#dfe4ea"), parts: { tscr, tscrWin, tGlow } };
 };
 
 // ---------------- exterior: a sunlit fort in a grass field (after "How One Cart Stopped an Entire Army") ----------------
 // Sunlit exteriors are 40 % of shots (P175): saturated blue sky with white cumulus (P067), green hills fading into a
 // blue haze, tall grass tufts right up to the lens (deep staging, P049), stone and wood with soft sun shadows, and
 // the figures cast their shadows here (18 of 25 sunlit exteriors, P178).
-export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color };
+
 const skyTex = () => canvasTex(2048, 1024, (g) => {
   const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#1f5fcf"); gr.addColorStop(0.55, "#4f93e6"); gr.addColorStop(1, "#cfe6f7");
   g.fillStyle = gr; g.fillRect(0, 0, 2048, 512); g.fillStyle = "#cfe6f7"; g.fillRect(0, 512, 2048, 512);

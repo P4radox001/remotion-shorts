@@ -13,6 +13,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RickCard, Look, Pose, blink4, idle, propHands, shakeAt, GEST, restHand, walkPose, WALK_STRIDE, SU, shadowFor } from "../bridge/rick2d";
 import { buildStore, buildFort } from "../bridge/rickset";
+import { Fx, glint, dust, debris, sparks, burst, ring, flash, PropCard, cardPoint, RICK_DIMS } from "../bridge/rickfx";
 
 const W = 1080, H = 1920;
 type V3 = [number, number, number];
@@ -24,6 +25,8 @@ const FPS = 30;
 
 // --- shot list (frames at 30 fps); each shot runs MIX/2 frames into its neighbours so the dissolve mixes two moving pictures
 const X = 225;   // the store shots start after the two exterior shots
+const DROP = 182;   // the worker drops the box (exterior)
+const HIT = X + 415;   // the terminal shows WINNER! and the cashier startles
 const SHOTS: Shot[] = [
   // E1. sunlit exterior, low in the grass: crane up + push toward the fort while the worker crosses the path
   { set: "fort", start: 0, len: 120, keys: [
@@ -60,9 +63,9 @@ const SHOTS: Shot[] = [
     { t: 5.5, pos: [0.5, 1.92, 4.05], look: [-0.2, 1.15, -2.0], fov: 54, roll: 1.8 } ] },
   // 4. crash-in on the cashier as he startles (fast push-in, P034), then a creep; ends near 35 % head width
   { set: "store", start: X + 405, len: 105, keys: [
-    { t: 0, pos: [0.85, 1.46, 2.3], look: [0.25, 1.28, -2.2], fov: 50, roll: 0.6 },
-    { t: 0.55, pos: [0.55, 1.5, 0.95], look: [0.33, 1.33, -2.25], fov: 50, roll: -1.8 },
-    { t: 3.5, pos: [0.5, 1.5, 0.78], look: [0.34, 1.34, -2.25], fov: 50, roll: -2.2 } ] },
+    { t: 0, pos: [1.0, 1.46, 2.3], look: [0.45, 1.28, -2.2], fov: 50, roll: 0.6 },
+    { t: 0.55, pos: [0.75, 1.5, 0.95], look: [0.55, 1.33, -2.25], fov: 50, roll: -1.8 },
+    { t: 3.5, pos: [0.7, 1.5, 0.78], look: [0.56, 1.34, -2.25], fov: 50, roll: -2.2 } ] },
 ];export const RICKSCENE_FRAMES = X + 510;
 
 // S-curve with a little residual speed at the joints, so chained phases flow (P032 + P035)
@@ -95,7 +98,7 @@ const GUARD: Look = { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", 
 
 const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   const f = useCurrentFrame();
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
   const S = useMemo(() => {
     const set = buildStore(), fort = buildFort();
     const kyle = new RickCard(1.6), cust = new RickCard(1.6), guard = new RickCard(1);
@@ -104,7 +107,18 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
     const boss = new RickCard(1.6).setShadow(shadowFor("sun")), worker = new RickCard(1.6).setShadow(shadowFor("sun"));
     fort.root.add(boss.group, worker.group);
     const root = new THREE.Group(); root.add(set.root, fort.root);
-    return { root, set, fort, kyle, cust, guard, boss, worker };
+    // effects (research D5), every one tied to a story moment
+    const box = new PropCard(); fort.root.add(box.mesh);
+    const { W: UW, CHIN } = RICK_DIMS, boxHand = CHIN + 0.72 * UW;
+    const boxAt = (): [number, number, number] => cardPoint(worker, [0, boxHand], 0.02);
+    const landAt = (): [number, number, number] => { const p = boxAt(); return [p[0], 0.1 * UW * SU, p[2]]; };
+    const fxOut: Fx[] = [burst(() => { const p = landAt(); return [p[0], 0.25, p[2] + 0.05]; }, DROP + 4, 0.75), dust([0.23, 0.02, 0.25], DROP + 6, { size: 0.55 }), debris([0.23, 0.05, 0.3], DROP + 6, { n: 8, color: "#d4b07a" })];
+    const tk = (dx: number, dy: number) => () => cardPoint(cust, [0.19 * UW + dx * UW, CHIN + 0.32 * UW + dy * UW], 0.06);
+    const termScreen = (): [number, number, number] => [1.1, 1.41, -1.3];
+    const fxIn: Fx[] = [glint(tk(0.1, -0.12), X + 150, 0.16), glint(tk(-0.08, 0.1), X + 172, 0.12), glint(tk(0.12, 0.14), X + 200, 0.14),
+      burst(termScreen, HIT, 0.85), ring(termScreen, HIT + 1, 1.4, 15, "#fff1b0"), sparks([1.1, 1.41, -1.25], HIT + 2, { n: 18 })];
+    fxOut.forEach((e) => fort.root.add(e.obj)); fxIn.forEach((e) => set.root.add(e.obj));
+    return { root, set, fort, kyle, cust, guard, boss, worker, box, boxAt, landAt, fx: [...fxOut, ...fxIn] };
   }, [scene]);
   const act = activeShot(f, parity);
   const cam = camera as THREE.PerspectiveCamera;
@@ -115,12 +129,17 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   }
   const shot = act?.i ?? 0, lf = act ? f - act.s.start : 0, out = act?.s.set === "fort";
   S.fort.root.visible = out; S.set.root.visible = !out;
+  S.fx.forEach((e) => e.update(f, cam));
+  gl.toneMappingExposure = flash(f, HIT) * flash(f, DROP + 4, 0.12);   // brightness steps at the impacts (P159)
+  // the terminal flips to WINNER! in one frame at the hit, its glow grows over ~13 f (P107)
+  const P = S.set.parts!; P.tscrWin.visible = f >= HIT; P.tscr.visible = f < HIT; P.tGlow.visible = f >= HIT;
+  if (f >= HIT) { const k = Math.min(1, (f - HIT) / 13); P.tGlow.scale.setScalar(0.4 + 0.9 * k); }
   const kit = out ? S.fort : S.set; scene.fog = kit.fog; scene.background = kit.bg;
   // poses: near-static holds with a slight sway between actions (P081)
   const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
   let kp: Pose = { face: "deadpan", turn: -0.2, blink: blink4(f, 11) };
   if (shot === 5) {   // the startle: ring eyes and arms up in 2 f on the hit, trembling with shake lines (P090, P093)
-    const hit = 10, after = lf - hit;
+    const hit = HIT - (X + 405), after = lf - hit;
     if (after >= 0) {
       const up = Math.min(1, after / 2), k = after < 45 ? 1 : Math.max(0, 1 - (after - 45) / 30);
       kp = { face: "shock", turn: -0.1, blink: 0, sweat: true, handL: lerpP(restHand(-1, 0.2), GEST.raise(-1), up), handR: lerpP(restHand(1, 0.2), GEST.raise(1), up), jitter: k > 0 ? shakeAt(f, k) : undefined, shakeLines: after > 2 && after < 50 };
@@ -135,9 +154,15 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   S.guard.place(m.guard.x, m.guard.z, cam.position); S.guard.autoInk(cam, H); S.guard.draw(GUARD, add(gp, 9));
   // exterior: the worker walks across the path (10.5 f per step, planted feet) and stops by the boss holding a box
   const steps = Math.min(f / 10.5, 7), wx = -3.6 + steps * 2 * WALK_STRIDE * SU, walking = f / 10.5 < 7;
-  const wk: Pose = walking ? { ...walkPose(steps / 2, 1), face: "deadpan", blink: blink4(f, 41) } : add({ face: f > 160 ? "frown" : "deadpan", turn: -0.45, blink: blink4(f, 41), prop: { kind: "box", hand: 0 }, ...propHands("box") }, 13);
-  if (walking) Object.assign(wk, { prop: { kind: "box", hand: 0 }, ...propHands("box") });
-  const bp: Pose = add({ face: f > 130 ? "smug" : "deadpan", turn: 0.4, blink: blink4(f, 43), handR: f > 128 ? GEST.point(1) : null, handL: GEST.hip(-1) }, 17);
+  const dropped = f >= DROP, wk: Pose = walking ? { ...walkPose(steps / 2, 1), face: "deadpan", blink: blink4(f, 41) }
+    : dropped ? { face: "shock", turn: -0.45, blink: 0, sweat: true, handL: lerpP(propHands("box").handL!, GEST.raise(-1), Math.min(1, (f - DROP) / 3)), handR: lerpP(propHands("box").handR!, GEST.raise(1), Math.min(1, (f - DROP) / 3)) }
+    : add({ face: f > 160 ? "frown" : "deadpan", turn: -0.45, blink: blink4(f, 41) }, 13);
+  if (!dropped) Object.assign(wk, { prop: { kind: "box", hand: 0 }, ...propHands("box") });
+  // the boss: points, then after the crash his face fills purple from the chin up (P155) and he trembles (P093)
+  const mad = f - (DROP + 8), bp0: Pose = { face: mad >= 0 ? "angry" : f > 130 ? "smug" : "deadpan", turn: 0.4, blink: blink4(f, 43), handR: f > 128 && mad < 0 ? GEST.point(1) : null, handL: GEST.hip(-1) };
+  const bp: Pose = mad >= 0 ? { ...bp0, tint: { kind: "anger", k: Math.min(1, mad / 6) }, jitter: mad > 6 ? shakeAt(f, 0.8) : undefined, handR: GEST.hip(1) } : add(bp0, 17);
+  // the dropped box: falls in 4 frames (P082), lands tilted and stays
+  if (out && dropped) { const k = Math.min(1, (f - DROP) / 4) ** 2, a = S.boxAt(), b = S.landAt(); S.box.draw("box", f - DROP >= 4 ? 7 : 0); S.box.place([a[0], a[1] + (b[1] - a[1]) * k, a[2]], cam.position); } else S.box.mesh.visible = false;
   S.boss.place(S.fort.marks.boss.x, S.fort.marks.boss.z, cam.position); S.boss.autoInk(cam, H); S.boss.draw(BOSS, bp);
   S.worker.place(walking ? wx : wx, S.fort.marks.worker.z, cam.position); S.worker.autoInk(cam, H); S.worker.draw(WORKER, wk);
   return <primitive object={S.root} dispose={null} />;
