@@ -12,7 +12,16 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("hatturn")) {   // ?hatturn: hats on turned heads
+if (location.search.includes("costume")) {   // ?costume: costume details + hats on turned heads
+  const L: [Look, Pose][] = [
+    [{ top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle", nameTag: "KYLE", patch: "#2f7fd0" }, { face: "smug", turn: 0.1 }],
+    [{ top: "#e0a12a", topStyle: "shirt", hair: "#6a3a1e", hairStyle: "side", seed: 12, lanyard: "#d8302c", tie: "#2f4f8f" }, { face: "deadpan", turn: -0.2 }],
+    [{ top: "#b8323e", topStyle: "plain", quilt: true, belt: "#5a3422", hat: { kind: "peaked", color: "#273a6e", accent: "#1d2a52" }, mustache: "#3a2418", seed: 21 }, { face: "angry", turn: 0.35 }],
+    [{ top: "#2f8a5a", topStyle: "zip", hat: { kind: "cap", color: "#f2b33d", accent: "#d9902a" }, hair: "#4a2e1e", seed: 31 }, { face: "grin", turn: 0.55 }],
+    [{ top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1d2a52" }, mustache: "#3a2418", hair: "#5a3422", seed: 21, belt: "#2a2a30" }, { face: "deadpan", turn: -0.45 }],
+  ];
+  L.forEach(([lk, po], i) => { g.save(); g.translate(180 + i * 360, 1500); g.scale(0.8, 0.8); drawRick(g, lk, po); g.restore(); });
+} else if (location.search.includes("hatturn")) {   // ?hatturn: hats on turned heads
   const GU: Look = { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, mustache: "#3a2418", hair: "#5a3422", seed: 21 };
   const CU: Look = location.search.includes("bowler") ? { top: "#8c3b4a", topStyle: "vest", accent: "#efe6d4", buttons: 3, hat: { kind: "bowler", color: "#2b2a30" }, mustache: "#3a2418", seed: 24 } : { top: "#d9a441", topStyle: "zip", hat: { kind: "flatcap", color: "#6a5a4a", accent: "#4a3e34" }, hair: "#3a2a22", seed: 22 };
   [0, 0.2, 0.35, 0.55, 0.8].forEach((t, i) => { for (const [r, lk] of [[0, GU], [1, CU]] as [number, Look][]) { g.save(); g.translate(180 + i * 360, 1000 + r * 1050); g.scale(0.55, 0.55);

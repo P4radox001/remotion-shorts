@@ -16,6 +16,9 @@ export type Look = {
   // the secondary markers; the leads differ by headwear plus the colour of the one torso garment)
   hat?: { kind: HatKind; color: string; accent?: string };
   mustache?: string;
+  // costume details (reference: Kyle's KYLE tag + fish patch, the lottery man's ID card on a red lanyard and tie, quilted
+  // armour, belts): one or two per character, drawn in the light line family
+  nameTag?: string; patch?: string; lanyard?: string; tie?: string; quilt?: boolean; belt?: string;
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
@@ -169,6 +172,33 @@ const torsoPath = () => smoothPath(TORSO_PTS);const drawTorso = (g: CanvasRender
   const nb = lk.buttons ?? 0;
   for (let i = 0; i < nb; i++) { const y = CHIN + 60 + i * 46, x = wrapX(y, lk.topStyle === "vest" ? 0.42 : 0.06); g.beginPath(); g.arc(x, y, 0.022 * W, 0, 7); g.fillStyle = "#f4f1ea"; g.fill(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke(); }
   if (lk.badge) { const y = CHIN + 70, x = wrapX(y, 0.5); g.fillStyle = lk.badge; g.fillRect(x - 26, y - 13, 52, 26); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(x - 26, y - 13, 52, 26); }
+  if (lk.quilt) {   // quilted armour: a diamond grid of stitched lines
+    g.strokeStyle = mul(top, 0.62); g.lineWidth = SW * 0.8;
+    for (let k = -8; k <= 8; k++) { g.beginPath(); g.moveTo(-T_MAX + k * 44, T_TOP); g.lineTo(-T_MAX + k * 44 + 2 * T_MAX, T_BOT); g.stroke(); g.beginPath(); g.moveTo(T_MAX + k * 44, T_TOP); g.lineTo(T_MAX + k * 44 - 2 * T_MAX, T_BOT); g.stroke(); }
+  }
+  if (lk.belt) { const y = T_BOT - 0.2 * W; g.fillStyle = lk.belt; g.fillRect(-T_MAX, y, 2 * T_MAX, 0.075 * W); g.lineWidth = SW; g.strokeStyle = INK; g.beginPath(); g.moveTo(-T_MAX, y); g.lineTo(T_MAX, y); g.moveTo(-T_MAX, y + 0.075 * W); g.lineTo(T_MAX, y + 0.075 * W); g.stroke();
+    const bx = wrapX(y, 0); g.fillStyle = "#e8c45a"; g.fillRect(bx - 0.05 * W, y - 0.01 * W, 0.1 * W, 0.095 * W); g.strokeRect(bx - 0.05 * W, y - 0.01 * W, 0.1 * W, 0.095 * W); }
+  if (lk.tie && !back) {   // a tie from under the collar point
+    const x0 = wrapX(CHIN + 30, 0), y0 = CHIN + 30, kn = 0.05 * W, len = 0.62 * W;
+    const tp: P[] = [[x0 - kn, y0], [x0 + kn, y0], [x0 + 0.035 * W, y0 + 0.08 * W], [x0 + 0.075 * W, y0 + len - 0.06 * W], [x0, y0 + len], [x0 - 0.075 * W, y0 + len - 0.06 * W], [x0 - 0.035 * W, y0 + 0.08 * W]];
+    g.beginPath(); tp.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = lk.tie; g.fill(); g.lineWidth = SW; g.lineJoin = "round"; g.strokeStyle = INK; g.stroke();
+    g.strokeStyle = mul(lk.tie, 0.7); g.lineWidth = SW * 0.7; for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x0 - 0.06 * W, y0 + k * 0.12 * W); g.lineTo(x0 + 0.06 * W, y0 + k * 0.12 * W - 0.04 * W); g.stroke(); }
+  }
+  if (lk.lanyard && !back) {   // an ID card on a lanyard: two straps from the neck to a white card with a photo
+    const cy = CHIN + 0.5 * W, cx = wrapX(cy, -0.1);
+    g.strokeStyle = lk.lanyard; g.lineWidth = 0.03 * W; g.lineCap = "round";
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(wrapX(CHIN + 4, s * 0.55), CHIN + 4); g.quadraticCurveTo(wrapX(CHIN + 0.25 * W, s * 0.35), CHIN + 0.25 * W, cx + s * 0.03 * W, cy - 0.11 * W); g.stroke(); }
+    const cw = 0.17 * W, ch = 0.22 * W; g.fillStyle = "#ffffff"; g.fillRect(cx - cw / 2, cy - ch / 2, cw, ch); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
+    g.fillStyle = lk.lanyard; g.fillRect(cx - cw / 2, cy - ch / 2, cw, 0.035 * W);
+    g.fillStyle = "#cfe3f4"; g.fillRect(cx - cw * 0.3, cy - ch * 0.22, cw * 0.6, ch * 0.4); g.fillStyle = "#f2b33d"; g.beginPath(); g.arc(cx, cy - ch * 0.05, 0.03 * W, 0, 7); g.fill();
+    g.fillStyle = INK; for (let k = 0; k < 5; k++) g.fillRect(cx - cw * 0.32 + k * cw * 0.15, cy + ch * 0.27, cw * 0.07, ch * 0.13);   // barcode
+  }
+  if (lk.patch && !back) { const y = CHIN + 0.32 * W, x = wrapX(y, -0.55); g.beginPath(); g.arc(x, y, 0.07 * W, 0, 7); g.fillStyle = "#f6f2ea"; g.fill(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.ellipse(x - 0.005 * W, y, 0.04 * W, 0.022 * W, 0, 0, 7); g.fillStyle = lk.patch; g.fill(); g.beginPath(); g.moveTo(x + 0.03 * W, y); g.lineTo(x + 0.055 * W, y - 0.02 * W); g.lineTo(x + 0.055 * W, y + 0.02 * W); g.closePath(); g.fill(); }
+  if (lk.nameTag && !back) { const y = CHIN + 0.36 * W, x = wrapX(y, 0.45), h = 0.1 * W;
+    g.font = `900 ${Math.round(0.066 * W)}px "Arial Black", sans-serif`; const w = g.measureText(lk.nameTag).width + 0.07 * W;
+    g.fillStyle = "#f8f6f0"; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 0.02 * W); g.fill(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke();
+    g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lk.nameTag, x, y + 1); }
   // head shadow under the chin, glossy streak on the lit flank, rim on the shade edge
   // no shadow under the chin: the reference torso has no vertical gradient (slope -1.5 L*/W)
   const sp = g.createLinearGradient(-T_MAX * 0.85, 0, -T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
@@ -292,7 +322,8 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     if (back) { line.push([x, napeY + 0.05 * W * (1 - (x / (0.5 * W)) ** 2)]); continue; }
     const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.12 * W);
     const yf = faceTopY(xc);
-    line.push([x, d > 0 ? yf + (napeY - yf) * clamp(d, 0, 1) : Math.min(yf, napeY + 0.02 * W)]);
+    const y = d > 0 ? yf + (napeY - yf) * clamp(d, 0, 1) : Math.min(yf, napeY + 0.02 * W);
+    line.push([x, lk.hat ? Math.min(y, BRIM_Y + 0.05 * W) : y]);
   }
   const capArea = new Path2D(); capArea.moveTo(-W, -2 * W); capArea.lineTo(W, -2 * W); line.slice().reverse().forEach((p) => capArea.lineTo(...p)); capArea.closePath();
   const edge = new Path2D(); line.forEach((p, i) => (i ? edge.lineTo(...p) : edge.moveTo(...p)));

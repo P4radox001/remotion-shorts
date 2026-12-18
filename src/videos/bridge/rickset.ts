@@ -4,6 +4,35 @@
 // highlights warmer than shadows (P073); small lights carry a halo (~55 px beyond the core at 1080 wide, P182).
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+/** image-based light for glossy highlights and soft bounce on the set (P072: props are glossy and volumetric) */
+let envTex: THREE.Texture | undefined;
+export const envMap = (gl: THREE.WebGLRenderer) => (envTex ??= new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture);
+/** a normal map from a height painter (white = high): gives wood grain, grout, mortar and bevels a little relief */
+export const normalTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, rep: [number, number] = [1, 1], k = 2.5) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d")!; paint(g);
+  const src = g.getImageData(0, 0, w, h).data, out = g.createImageData(w, h), H = (x: number, y: number) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * k, dy = (H(x, y + 1) - H(x, y - 1)) * k, l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    out.data[i] = (-dx / l * 0.5 + 0.5) * 255; out.data[i + 1] = (dy / l * 0.5 + 0.5) * 255; out.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; out.data[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); return t;
+};
+/** baked contact darkening (an ambient-occlusion strip): black fading to clear, laid where surfaces meet */
+let aoT: THREE.CanvasTexture | undefined;
+export const aoStrip = (w: number, h: number, strength = 0.4) => {
+  aoT ??= (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const g = c.getContext("2d")!; const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(0.35, "rgba(0,0,0,0.45)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c); })();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: aoT, transparent: true, opacity: strength, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  return m;
+};
+/** a soft round contact shadow under an object */
+let blobT: THREE.CanvasTexture | undefined;
+export const contactBlob = (w: number, d: number, strength = 0.35) => {
+  blobT ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!; const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(0,0,0,1)"); r.addColorStop(0.6, "rgba(0,0,0,0.5)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: strength, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.004; return m;
+};
 
 export type SetKit = { root: THREE.Group; marks: Record<string, THREE.Vector3>; fog: THREE.Fog; bg: THREE.Color; parts?: Record<string, THREE.Object3D> };
 export const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -52,7 +81,7 @@ const shelfUnit = (w: number, h: number, seed: number) => {
       const bw = 0.1 + 0.08 * rnd(k), bh = 0.22 + 0.12 * rnd(k + 9), col = PRODUCT[Math.floor(rnd(k + 3) * PRODUCT.length)];
       const run = 2 + Math.floor(rnd(k + 4) * 3);   // facings: the same product repeated side by side
       for (let i = 0; i < run && x < w / 2 - 0.12; i++) {
-        const b = rbox(bw, bh, 0.26, std(col, 0.25), 0.012); b.position.set(x + bw / 2, y + 0.02 + bh / 2, 0.02); g.add(b);
+        const b = rbox(bw, bh, 0.26, new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.18 }), 0.012); b.position.set(x + bw / 2, y + 0.02 + bh / 2, 0.02); g.add(b);
         const lab = new THREE.Mesh(new THREE.PlaneGeometry(bw * 0.8, bh * 0.28), std(rnd(k) > 0.5 ? "#ffffff" : "#1d1d24", 0.4)); lab.position.set(x + bw / 2, y + 0.02 + bh * 0.55, 0.152); g.add(lab);
         x += bw + 0.012;
       }
@@ -73,7 +102,8 @@ export const buildStore = (): SetKit => {
     for (let i = 0; i < 2600; i++) { const c = ["#c9433b", "#3b7fc4", "#f2b33d", "#9aa0a8", "#5aa86a"][i % 5]; g.fillStyle = c; g.globalAlpha = 0.55; g.fillRect(rnd(i) * 1024, rnd(i + 7) * 1024, 3 + 3 * rnd(i + 3), 3 + 3 * rnd(i + 5)); }
     g.globalAlpha = 1; g.fillStyle = "rgba(120,110,100,0.35)"; for (let k = 0; k <= 4; k++) { g.fillRect(k * 256 - 2, 0, 4, 1024); g.fillRect(0, k * 256 - 2, 1024, 4); }
   }, [6, 6]);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.32 }));
+  const floorN = normalTex(256, 256, (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#000"; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 3, 256); g.filter = "blur(1px)"; g.drawImage(g.canvas, 0, 0); }, [24, 24], 3);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.28, normalMap: floorN, normalScale: new THREE.Vector2(0.6, 0.6) }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
   // walls: pale blue-grey store walls; the left wall is the yellow "OUR WINNERS" wall
   const wall = std("#cfd8e3", 0.85);
@@ -121,15 +151,17 @@ export const buildStore = (): SetKit => {
   // the counter (foreground layer) with a register showing READY and a lottery terminal
   const counter = new THREE.Group(); counter.position.set(0.3, 0, -1.6);
   const front = canvasTex(512, 256, (g) => { g.fillStyle = "#a8743f"; g.fillRect(0, 0, 512, 256); for (let x = 0; x < 512; x += 32) { g.fillStyle = "rgba(70,40,20,0.35)"; g.fillRect(x, 0, 3, 256); g.fillStyle = "rgba(255,230,190,0.08)"; g.fillRect(x + 6, 0, 10, 256); } });
-  const body = rbox(3.0, 0.95, 0.7, new THREE.MeshStandardMaterial({ map: front, roughness: 0.55 }), 0.03); body.position.y = 0.475; counter.add(body);
-  const top = rbox(3.15, 0.07, 0.85, std("#8e949c", 0.22, { metalness: 0.1 }), 0.02); top.position.y = 0.985; counter.add(top);
-  const reg = new THREE.Group(); reg.position.set(-0.75, 1.02, 0.05);
+  const CT = 0.74;   // counter top: waist height on the figures (their torso shows above it, as in the reference)
+  const frontN = normalTex(512, 256, (g) => { g.fillStyle = "#888"; g.fillRect(0, 0, 512, 256); for (let x = 0; x < 512; x += 32) { g.fillStyle = "#000"; g.fillRect(x, 0, 4, 256); g.fillStyle = "#fff"; g.fillRect(x + 5, 0, 3, 256); } for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${rnd(i) > 0.5 ? 255 : 0},0,0,0.25)`; g.fillRect(rnd(i + 1) * 512, rnd(i + 2) * 256, 2, 30 + 40 * rnd(i + 3)); } }, [1, 1], 3);
+  const body = rbox(3.0, CT - 0.04, 0.7, new THREE.MeshStandardMaterial({ map: front, roughness: 0.45, normalMap: frontN }), 0.03); body.position.y = (CT - 0.04) / 2; counter.add(body);
+  const top = rbox(3.15, 0.07, 0.85, std("#8e949c", 0.22, { metalness: 0.1 }), 0.02); top.position.y = CT; counter.add(top);
+  const reg = new THREE.Group(); reg.position.set(-0.75, CT + 0.035, 0.05);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 16), std("#3a3f4a", 0.3, { metalness: 0.4 })); pole.position.y = 0.14; reg.add(pole);
   const scr = rbox(0.42, 0.28, 0.06, std("#2b303a", 0.3), 0.02); scr.position.y = 0.36; scr.rotation.x = -0.25; reg.add(scr);
   const ready = sign(0.36, 0.2, (g, W, H) => { g.fillStyle = "#0f3b34"; g.fillRect(0, 0, W, H); word(g, "READY", W / 2, H / 2 + 2, 30, "#4ff2b0"); }, 0.9);
   ready.position.set(0, 0.36, 0.035); ready.rotation.x = -0.25; reg.add(ready);
   counter.add(reg);
-  const term = new THREE.Group(); term.position.set(0.8, 0.99, -0.05);
+  const term = new THREE.Group(); term.position.set(0.8, CT, -0.05);
   const tb = rbox(0.55, 0.7, 0.42, std("#1f2228", 0.35), 0.03); tb.position.y = 0.35; term.add(tb);
   const tsign = sign(0.6, 0.18, (g, W, H) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H); word(g, "LOTTERY", W / 2, H / 2 + 2, 34, "#d8302c"); }, 0.2); tsign.position.set(0, 0.8, 0.0); term.add(tsign);
   const tscr = sign(0.4, 0.28, (g, W, H) => { g.fillStyle = "#102a7a"; g.fillRect(0, 0, W, H); word(g, "$0.00", W / 2, H * 0.42, 26, "#7ff0a0"); word(g, "ACCEPTED", W / 2, H * 0.75, 12, "#ffffff"); }, 0.9);
@@ -139,7 +171,7 @@ export const buildStore = (): SetKit => {
   tscrWin.position.set(0, 0.42, 0.217); tscrWin.visible = false; term.add(tscrWin);
   const tGlow = halo(1.1, "#ffd76a", 0.9); tGlow.position.set(0, 0.42, 0.3); tGlow.visible = false; term.add(tGlow);
   counter.add(term);
-  const mat = rbox(0.5, 0.01, 0.32, std("#2754a8", 0.6), 0.005); mat.position.set(0.1, 1.025, 0.1); counter.add(mat);
+  const mat = rbox(0.5, 0.01, 0.32, std("#2754a8", 0.6), 0.005); mat.position.set(0.1, CT + 0.04, 0.1); counter.add(mat);
   root.add(counter);
   // pendant lamp over the counter with a halo (P182)
   const lamp = new THREE.Group(); lamp.position.set(-0.4, 2.55, -1.9);
@@ -160,8 +192,55 @@ export const buildStore = (): SetKit => {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), new THREE.MeshBasicMaterial({ color: "#f6fbff", toneMapped: false })); glass.position.set(0, 1.12, 0.04); door.add(glass);
   const exit = sign(0.5, 0.16, (g, W, H) => { g.fillStyle = "#c8282a"; g.fillRect(0, 0, W, H); word(g, "EXIT", W / 2, H / 2 + 2, 34, "#ffffff"); }, 0.8); exit.position.set(0, 2.45, 0.04); door.add(exit);
   root.add(door);
-  // lights: cool sky-ish ambient (shadows lean blue, P073) + one warm dominant key from the ceiling front (soft shadows)
-  root.add(new THREE.HemisphereLight("#dfe9ff", "#b7a894", 1.05));
+  // ---- set dressing (reference stores are full: scanner, register, ticket rack, cups, posters, a clock, foreground racks)
+  const metal = std("#3a3f4a", 0.3, { metalness: 0.5 }), dark = std("#24262c", 0.35);
+  // wood wainscot along the back and right walls (the reference store: plaster over wood)
+  const wains = canvasTex(512, 128, (g) => { g.fillStyle = "#9a6a3e"; g.fillRect(0, 0, 512, 128); for (let x = 0; x < 512; x += 40) { g.fillStyle = "rgba(60,30,10,0.35)"; g.fillRect(x, 0, 3, 128); g.fillStyle = "rgba(255,220,170,0.1)"; g.fillRect(x + 6, 0, 12, 128); } g.fillStyle = "#6e4426"; g.fillRect(0, 0, 512, 10); }, [6, 1]);
+  for (const [w, x, z, ry] of [[9, 0, -4.585, 0], [10, 3.585, 0.4, -Math.PI / 2]] as const) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshStandardMaterial({ map: wains, roughness: 0.5 })); p.position.set(x, 0.45, z); p.rotation.y = ry; p.receiveShadow = true; root.add(p); }
+  // a clock above the shelves and two posters on the right wall
+  const clock = new THREE.Group(); clock.position.set(-1.6, 2.55, -4.55);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 40), std("#c33a32", 0.3)); rim.rotation.x = Math.PI / 2; clock.add(rim);
+  const face = sign(0.38, 0.38, (g, W, H) => { g.fillStyle = "#fffdf6"; g.beginPath(); g.arc(W / 2, H / 2, W / 2, 0, 7); g.fill(); g.strokeStyle = "#271c22"; g.lineCap = "round";
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.lineWidth = 5; g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * W * 0.38, H / 2 + Math.sin(a) * H * 0.38); g.lineTo(W / 2 + Math.cos(a) * W * 0.44, H / 2 + Math.sin(a) * H * 0.44); g.stroke(); }
+    g.lineWidth = 7; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + W * 0.2, H / 2 - H * 0.12); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 - W * 0.05, H / 2 - H * 0.34); g.stroke(); });
+  (face.material as THREE.MeshStandardMaterial).transparent = true; face.position.z = 0.032; clock.add(face); root.add(clock);
+  const posters: [string, string, string, number][] = [["WIN", "BIG!", "#d8302c", -0.9], ["PLAY", "HERE", "#2f7fd0", 0.2]];
+  posters.forEach(([a, b, col, z]) => { const p = sign(0.7, 0.95, (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); g.fillStyle = "#ffffff"; g.fillRect(10, 10, W - 20, H - 20); g.fillStyle = col; g.fillRect(18, 18, W - 36, H * 0.55);
+    word(g, a, W / 2, H * 0.22, 54, "#ffffff"); word(g, b, W / 2, H * 0.43, 54, "#ffd23a", "#271c22", 6); word(g, "$1,000,000", W / 2, H * 0.78, 26, col); });
+    p.position.set(3.57, 1.75, z); p.rotation.y = -Math.PI / 2; root.add(p); });
+  // on the counter: a barcode scanner in its stand, a pen cup, a bell, a ticket dispenser with coloured rolls, papers
+  const scan = new THREE.Group(); scan.position.set(-1.25, CT + 0.035, -0.1); scan.rotation.y = 0.5;
+  const sh1 = rbox(0.09, 0.22, 0.09, dark, 0.03); sh1.position.y = 0.11; sh1.rotation.z = 0.25; scan.add(sh1);
+  const sh2 = rbox(0.12, 0.11, 0.2, dark, 0.03); sh2.position.set(0.04, 0.25, 0.04); scan.add(sh2);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.06), new THREE.MeshBasicMaterial({ color: "#ff4a3a", toneMapped: false })); win.position.set(0.04, 0.25, 0.141); scan.add(win);
+  counter.add(scan);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.12, 24), std("#2f7fd0", 0.3)); cup.position.set(-0.2, CT + 0.095, 0.2); cup.castShadow = true; counter.add(cup);
+  for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std(["#d8302c", "#22305e", "#f2b33d"][i], 0.4)); pen.position.set(-0.2 + (i - 1) * 0.015, CT + 0.17, 0.2); pen.rotation.z = (i - 1) * 0.2; counter.add(pen); }
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std("#d8b24a", 0.15, { metalness: 0.9 })); bell.position.set(0.35, CT + 0.035, 0.28); bell.castShadow = true; counter.add(bell);
+  const disp = new THREE.Group(); disp.position.set(-0.15, CT + 0.035, -0.2);
+  const box = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.34, 0.26, 3, 0.02), new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.25, clearcoat: 1 })); box.position.y = 0.17; disp.add(box);
+  for (let i = 0; i < 6; i++) { const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 20), std(["#3f8fe0", "#f2b33d", "#e2453c", "#5aa86a", "#f07aa0", "#8a5ac8"][i], 0.35)); roll.rotation.x = Math.PI / 2; roll.position.set(-0.28 + i * 0.112, 0.17, 0); roll.castShadow = true; disp.add(roll); }
+  counter.add(disp);
+  for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.29), std("#f8f6f0", 0.8)); p.position.set(0.5, CT + 0.04 + i * 0.004, 0.2); p.rotation.y = 0.2 + i * 0.12; p.castShadow = p.receiveShadow = true; counter.add(p); }
+  // a snack rack in the near foreground (the reference frames keep a foreground layer, P049)
+  const rack = new THREE.Group(); rack.position.set(-1.9, 0, 1.25); rack.rotation.y = 0.35;
+  for (let r = 0; r < 4; r++) { const sh = rbox(0.7, 0.03, 0.35, metal, 0.01); sh.position.y = 0.25 + r * 0.32; rack.add(sh);
+    for (let i = 0; i < 4; i++) { const bag = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), new THREE.MeshPhysicalMaterial({ color: PRODUCT[(r * 3 + i) % PRODUCT.length], roughness: 0.25, clearcoat: 0.8 })); bag.scale.set(0.8, 1.1, 0.45); bag.position.set(-0.25 + i * 0.165, 0.37 + r * 0.32, 0); bag.castShadow = true; rack.add(bag); } }
+  for (const s of [-1, 1]) { const p = rbox(0.03, 1.4, 0.03, metal, 0.01); p.position.set(s * 0.35, 0.7, -0.15); rack.add(p); }
+  root.add(rack);
+  // baked contact darkening where surfaces meet, and soft contact shadows under the big things
+  for (const [w, x, z, ry] of [[9, 0, -4.6, 0], [10, 3.6, 0.4, -Math.PI / 2], [10, -3.6, 0.4, Math.PI / 2]] as const) {
+    const fl = aoStrip(w, 0.55, 0.38); fl.rotation.set(-Math.PI / 2, ry, 0, "YXZ"); fl.position.set(x + Math.sin(ry) * 0.275, 0.003, z + Math.cos(ry) * 0.275); root.add(fl);
+    const wl = aoStrip(w, 0.45, 0.32); wl.rotation.set(0, ry, Math.PI); wl.position.set(x + Math.sin(ry) * 0.004, 0.225, z + Math.cos(ry) * 0.004); root.add(wl);
+    const cl = aoStrip(w, 0.5, 0.28); cl.rotation.set(0, ry, 0); cl.position.set(x + Math.sin(ry) * 0.004, 3.2 - 0.25, z + Math.cos(ry) * 0.004); root.add(cl);
+  }
+  const cb = contactBlob(3.6, 1.3, 0.42); cb.position.set(0.3, 0.004, -1.6); root.add(cb);
+  for (const x of [-1.6, 1.6]) { const b = contactBlob(2.9, 0.9, 0.35); b.position.set(x, 0.004, -4.25); root.add(b); }
+  const rb = contactBlob(0.9, 0.6, 0.35); rb.position.set(-1.9, 0.004, 1.2); root.add(rb);
+  // lights: cool sky-ish ambient (shadows lean blue, P073) + one warm dominant key from the ceiling front (soft shadows),
+  // and a warm pool over the counter so the edges of the frame fall off (dark corners follow the lit scene, P122)
+  root.add(new THREE.HemisphereLight("#dfe9ff", "#b7a894", 0.7));
+  const pool = new THREE.SpotLight("#ffd9a8", 14, 9, 0.7, 0.9, 1.4); pool.position.set(0.2, 3.1, -0.6); pool.target.position.set(0.2, 0.6, -1.9); root.add(pool, pool.target);
   const key = new THREE.DirectionalLight("#fff1dc", 2.0); key.position.set(-2.5, 6, 4.5); key.target.position.set(0, 0.8, -1.8); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -6; sc.right = 6; sc.top = 6; sc.bottom = -6; sc.near = 0.5; sc.far = 25;
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6; root.add(key, key.target);
@@ -232,19 +311,29 @@ export const buildFort = (): SetKit => {
     peb.setColorAt(i, col.set(["#b6b1a6", "#9c968b", "#c9c2b4", "#8e8a82"][i % 4]));
   }
   peb.castShadow = peb.receiveShadow = true; root.add(peb);
-  // tall grass tufts everywhere off the path, thickest near the camera side
-  const N = 14000, blades = new THREE.InstancedMesh(new THREE.ConeGeometry(0.018, 1, 3).translate(0, 0.5, 0), std("#ffffff", 0.8), N);
+  // lush grass (reference: dense varied blades right up to the lens): curved tapered blades, dark at the root and
+  // light at the tip, many shades, thickest near the camera; plus a few small flowers
+  const bladeGeo = (() => {
+    const geo = new THREE.PlaneGeometry(0.035, 1, 1, 5); geo.translate(0, 0.5, 0);
+    const p = geo.attributes.position, cols: number[] = [];
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y * 0.92)); p.setZ(i, 0.22 * y * y); const v = 0.45 + 0.55 * y; cols.push(v, v, v); }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals(); return geo;
+  })();
+  const N = 42000, blades = new THREE.InstancedMesh(bladeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), N);
   let n = 0;
   for (let i = 0; n < N && i < N * 3; i++) {
-    const x = (rnd(i * 1.7) - 0.5) * 22, z = -5.3 + rnd(i * 2.9) * 13;
-    if (Math.abs(x - 1.2 - 0.25 * Math.sin(z)) < 1.45) continue;
-    const h = 0.16 + 0.36 * rnd(i * 3.3) * (z > 2 ? 1.35 : 1);
-    q.setFromEuler(new THREE.Euler((rnd(i) - 0.5) * 0.6, rnd(i + 1) * 6, (rnd(i + 2) - 0.5) * 0.6));
-    mtx.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1, h, 1)); blades.setMatrixAt(n, mtx);
-    blades.setColorAt(n, col.set(["#6fbf45", "#4f9a35", "#86cf55", "#3f8a2e", "#9bd65e"][Math.floor(rnd(i * 5.1) * 5)])); n++;
+    const near = rnd(i * 7.7) < 0.45, x = (rnd(i * 1.7) - 0.5) * (near ? 9 : 24), z = near ? 1 + rnd(i * 2.9) * 7.5 : -5.3 + rnd(i * 2.9) * 13;
+    if (Math.abs(x - 1.2 - 0.25 * Math.sin(z)) < 1.35 + 0.15 * rnd(i)) continue;
+    const h = (0.14 + 0.3 * rnd(i * 3.3)) * (z > 2 ? 1.3 : 1);
+    q.setFromEuler(new THREE.Euler((rnd(i) - 0.5) * 0.5, rnd(i + 1) * 6.28, (rnd(i + 2) - 0.5) * 0.5));
+    mtx.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(0.8 + 0.6 * rnd(i + 5), h, 1)); blades.setMatrixAt(n, mtx);
+    blades.setColorAt(n, col.set(["#7fd04e", "#5cb23b", "#9be05e", "#4a9a33", "#b2e66a", "#6cc046"][Math.floor(rnd(i * 5.1) * 6)])); n++;
   }
   blades.count = n; blades.receiveShadow = true; root.add(blades);
-  // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
+  const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 8, 6), std("#ffffff", 0.5), 500);
+  for (let i = 0; i < 500; i++) { let x = (rnd(i * 9.1) - 0.5) * 20, z = -5 + rnd(i * 4.3) * 13; if (Math.abs(x - 1.2) < 1.6) x += 3.2 * Math.sign(x - 1.2 || 1);
+    mtx.compose(new THREE.Vector3(x, 0.12 + 0.15 * rnd(i), z), q.identity(), new THREE.Vector3(1, 0.7, 1)); flowers.setMatrixAt(i, mtx); flowers.setColorAt(i, col.set(["#ffffff", "#ffe066", "#ffb3c7", "#ffffff"][i % 4])); }
+  root.add(flowers);  // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
   const stone = canvasTex(1024, 512, (g) => {
     g.fillStyle = "#9a9790"; g.fillRect(0, 0, 1024, 512);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
@@ -253,7 +342,8 @@ export const buildFort = (): SetKit => {
       g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(x + 3, y + 3, 114, 8);
     }
   }, [5, 1.4]);
-  const stoneMat = new THREE.MeshStandardMaterial({ map: stone, roughness: 0.8 });
+  const stoneN = normalTex(512, 256, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, 512, 256); for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) { const x = (c * 120 + (r % 2) * 60 - 30) / 2, y = r * 32; const gr = g.createLinearGradient(0, y, 0, y + 30); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#bbb"); g.fillStyle = gr; g.fillRect(x + 2, y + 2, 56, 28); } g.filter = "blur(1.5px)"; g.drawImage(g.canvas, 0, 0); }, [5, 1.4], 4);
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stone, roughness: 0.85, normalMap: stoneN, normalScale: new THREE.Vector2(1.2, 1.2) });
   const wallW = 18, wallH = 3.4;
   const wall = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, 1.1), stoneMat); wall.position.set(0, wallH / 2, -6); wall.castShadow = wall.receiveShadow = true; root.add(wall);
   for (let x = -wallW / 2 + 0.35; x < wallW / 2; x += 0.95) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 1.1), stoneMat); m.position.set(x, wallH + 0.25, -6); m.castShadow = true; root.add(m); }

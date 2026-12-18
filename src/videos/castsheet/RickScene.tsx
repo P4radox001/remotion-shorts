@@ -12,7 +12,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, staticFile, useCurren
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RickCard, Look, Pose, blink4, idle, propHands, shakeAt, GEST, restHand, walkPose, WALK_STRIDE, SU, shadowFor } from "../bridge/rick2d";
-import { buildStore, buildFort } from "../bridge/rickset";
+import { buildStore, buildFort, envMap } from "../bridge/rickset";
 import { WORDS as VW, VOICE_END } from "./rickscene_words";
 import { Fx, glint, dust, debris, sparks, burst, ring, flash, PropCard, cardPoint, RICK_DIMS } from "../bridge/rickfx";
 
@@ -103,11 +103,11 @@ const activeShot = (f: number, parity: number) => {
 };
 
 // cast: told apart by headwear/hair + one garment colour (P063)
-const KYLE: Look = { top: "#d8302c", topStyle: "shirt", badge: "#f4f1ea", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle" };
+const KYLE: Look = { top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle", nameTag: "KYLE", patch: "#2f7fd0" };
 const CUSTOMER: Look = { top: "#2f8a5a", topStyle: "zip", hat: { kind: "cap", color: "#f2b33d", accent: "#d9902a" }, hair: "#4a2e1e", seed: 31 };
-const BOSS: Look = { top: "#8c3b4a", topStyle: "vest", accent: "#efe6d4", buttons: 3, hat: { kind: "bowler", color: "#2b2a30" }, mustache: "#3a2418", seed: 24 };
-const WORKER: Look = { top: "#d9a441", topStyle: "zip", hat: { kind: "flatcap", color: "#6a5a4a", accent: "#4a3e34" }, hair: "#3a2a22", seed: 22 };
-const GUARD: Look = { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, mustache: "#3a2418", hair: "#5a3422", seed: 21 };
+const BOSS: Look = { top: "#8c3b4a", topStyle: "vest", accent: "#efe6d4", buttons: 3, tie: "#2b2a30", hat: { kind: "bowler", color: "#2b2a30" }, mustache: "#3a2418", seed: 24 };
+const WORKER: Look = { top: "#d9a441", topStyle: "zip", hat: { kind: "flatcap", color: "#6a5a4a", accent: "#4a3e34" }, hair: "#3a2a22", seed: 22, belt: "#5a3422" };
+const GUARD: Look = { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1d2a52" }, mustache: "#3a2418", hair: "#5a3422", seed: 21, belt: "#2a2a30", nameTag: "SECURITY" };
 
 const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   const f = useCurrentFrame();
@@ -127,9 +127,9 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
     const landAt = (): [number, number, number] => { const p = boxAt(); return [p[0], 0.1 * UW * SU, p[2]]; };
     const fxOut: Fx[] = [burst(() => { const p = landAt(); return [p[0], 0.25, p[2] + 0.05]; }, DROP + 4, 0.75), dust([0.23, 0.02, 0.25], DROP + 6, { size: 0.85, color: "#d2b07c" }), debris([0.23, 0.05, 0.3], DROP + 6, { n: 8, color: "#d4b07a" })];
     const tk = (dx: number, dy: number) => () => cardPoint(cust, [0.19 * UW + dx * UW, CHIN + 0.32 * UW + dy * UW], 0.06);
-    const termScreen = (): [number, number, number] => [1.1, 1.41, -1.3];
+    const termScreen = (): [number, number, number] => [1.1, 1.16, -1.3];
     const fxIn: Fx[] = [glint(tk(0.1, -0.12), SHOTS[3].start + 15, 0.16), glint(tk(-0.08, 0.1), SHOTS[3].start + 37, 0.12), glint(tk(0.12, 0.14), SHOTS[3].start + 62, 0.14),
-      burst(termScreen, HIT, 0.85), ring(termScreen, HIT + 1, 1.4, 15, "#fff1b0"), sparks([1.1, 1.41, -1.25], HIT + 2, { n: 18 })];
+      burst(termScreen, HIT, 0.85), ring(termScreen, HIT + 1, 1.4, 15, "#fff1b0"), sparks([1.1, 1.16, -1.25], HIT + 2, { n: 18 })];
     fxOut.forEach((e) => fort.root.add(e.obj)); fxIn.forEach((e) => set.root.add(e.obj));
     return { root, set, fort, kyle, cust, guard, boss, worker, box, boxAt, landAt, fx: [...fxOut, ...fxIn] };
   }, [scene]);
@@ -147,6 +147,7 @@ const Layer: React.FC<{ parity: number }> = ({ parity }) => {
   const P = S.set.parts!; P.tscrWin.visible = f >= HIT; P.tscr.visible = f < HIT; P.tGlow.visible = f >= HIT;
   if (f >= HIT) { const k = Math.min(1, (f - HIT) / 13); P.tGlow.scale.setScalar(0.4 + 0.9 * k); }
   const kit = out ? S.fort : S.set; scene.fog = kit.fog; scene.background = kit.bg;
+  scene.environment = envMap(gl); scene.environmentIntensity = out ? 0.3 : 0.55;   // glossy highlights and soft bounce (P072)
   // poses: near-static holds with a slight sway between actions (P081)
   const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
   let kp: Pose = { face: "deadpan", turn: -0.2, blink: blink4(f, 11) };
