@@ -217,9 +217,9 @@ export const buildStore = (): SetKit => {
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.12, 24), std("#2f7fd0", 0.3)); cup.position.set(-0.2, CT + 0.095, 0.2); cup.castShadow = true; counter.add(cup);
   for (let i = 0; i < 3; i++) { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std(["#d8302c", "#22305e", "#f2b33d"][i], 0.4)); pen.position.set(-0.2 + (i - 1) * 0.015, CT + 0.17, 0.2); pen.rotation.z = (i - 1) * 0.2; counter.add(pen); }
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std("#d8b24a", 0.15, { metalness: 0.9 })); bell.position.set(0.35, CT + 0.035, 0.28); bell.castShadow = true; counter.add(bell);
-  const disp = new THREE.Group(); disp.position.set(-0.15, CT + 0.035, -0.2);
-  const box = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.34, 0.26, 3, 0.02), new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.25, clearcoat: 1 })); box.position.y = 0.17; disp.add(box);
-  for (let i = 0; i < 6; i++) { const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 20), std(["#3f8fe0", "#f2b33d", "#e2453c", "#5aa86a", "#f07aa0", "#8a5ac8"][i], 0.35)); roll.rotation.x = Math.PI / 2; roll.position.set(-0.28 + i * 0.112, 0.17, 0); roll.castShadow = true; disp.add(roll); }
+  const disp = new THREE.Group(); disp.position.set(-1.05, CT + 0.035, 0.12); disp.rotation.y = 0.3;   // at the counter end, clear of the cashier
+  const box = rbox(0.74, 0.38, 0.28, std("#d8302c", 0.35), 0.02); box.position.set(0, 0.19, -0.05); disp.add(box); const glassF = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.3), new THREE.MeshPhysicalMaterial({ color: "#eaf6ff", roughness: 0.05, transparent: true, opacity: 0.35, clearcoat: 1 })); glassF.position.set(0, 0.19, 0.095); disp.add(glassF);
+  for (let i = 0; i < 6; i++) { const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 20), std(["#3f8fe0", "#f2b33d", "#e2453c", "#5aa86a", "#f07aa0", "#8a5ac8"][i], 0.35)); roll.rotation.x = Math.PI / 2; roll.position.set(-0.28 + i * 0.112, 0.19, 0.0); roll.castShadow = true; disp.add(roll); }
   counter.add(disp);
   for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.29), std("#f8f6f0", 0.8)); p.position.set(0.5, CT + 0.04 + i * 0.004, 0.2); p.rotation.y = 0.2 + i * 0.12; p.castShadow = p.receiveShadow = true; counter.add(p); }
   // a snack rack in the near foreground (the reference frames keep a foreground layer, P049)
