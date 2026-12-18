@@ -10,8 +10,10 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, idle, restHand, SU, WALK_STRIDE, shadowFor, talkMouth } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
-export const RICK2D_FRAMES = 1110;
-const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"], [1020, "CAST"]];
+export const RICK2D_FRAMES = 1290;
+const SEC: [number, string][] = [[0, "TURNS"], [150, "EXPRESSIONS"], [330, "TWO-SHOT"], [480, "SIDE WALK"], [660, "FRONT WALK"], [810, "GESTURES"], [1020, "CAST"], [1110, "STATES"]];
+// state recolours (research P146/P155), 30 f each: anger rises from the chin in 6 f; dimming light in steps
+const STATES: [Pose["tint"], Pose["face"], string][] = [[undefined, "deadpan", "normal"], [{ kind: "anger", k: 1 }, "angry", "anger"], [{ kind: "drained", k: 1 }, "shock", "drained"], [{ kind: "dim", k: 1 }, "deadpan", "dim light"], [{ kind: "lamp", k: 1 }, "smug", "lamp light"], [{ kind: "grey", k: 1 }, "dots", "grey"]];
 // a lineup told apart by headwear + the colour of the one torso garment (research P063)
 const CAST: Look[] = [
   { top: "#2f4f8f", topStyle: "shirt", hat: { kind: "peaked", color: "#273a6e", accent: "#1c1c22" }, hair: "#5a3422", seed: 21 },
@@ -167,6 +169,12 @@ const Inner: React.FC = () => {
       man = { ...walkPose(steps / 2, 0), face: "dots", blink: blink4(f, 13) }; manAt = [0, z];
       camPos = [0.35, 1.2, z + 3.6 + 0.4 * ease(lf / 150)]; look = [0, 1.0, z]; break;
     }
+    case 7: {   // state recolours, one every 30 f; anger fills from the chin up over 6 f, dim light steps down in 3 steps
+      const k = Math.min(STATES.length - 1, Math.floor(lf / 30)), t0 = lf - k * 30, [tint, face] = STATES[k];
+      const prog = tint?.kind === "anger" ? Math.min(1, t0 / 6) : tint?.kind === "dim" ? Math.min(1, t0 / 18) : 1;
+      man = { face, tint: tint ? { ...tint, k: prog } : undefined, blink: blink4(f, 19) };
+      camPos = [0.1, 1.3, 2.2]; look = [0, 1.2, 0]; break;
+    }
     case 5: {   // gestures: reach in 5 f, hold; ends on a startle
       const G: [keyof typeof GEST | "startle", Pose["face"]][] = [["hip", "smug"], ["point", "talk"], ["raise", "deadpan"], ["chin", "deadpan"], ["shrug", "frown"], ["present", "happy"], ["holdUp", "grin"], ["startle", "shock"]];
       const k = Math.min(G.length - 1, Math.floor(lf / 26)), gf = f0 + k * 26, [name, face] = G[k];
@@ -186,7 +194,7 @@ const Inner: React.FC = () => {
     k.place(x, i % 2 ? -0.35 : 0.15, cam.position); k.autoInk(cam, H); k.draw(CAST[i], p);   // a staggered row, all five in the vertical frame
   });
   if (sec === 6) { camPos = lerp3([0, 1.15, 7.4], [0, 1.15, 6.9], ease((f - 1020) / 90)); look = [0, 0.95, 0]; S.man.place(0, 0, cam.position, false); }
-  if (sec !== 3 && sec !== 4 && sec !== 6) {   // standing sections: a near-static hold with a slight sway (research P081)
+  if (sec !== 3 && sec !== 4 && sec !== 6) {   // (also the STATES section)   // standing sections: a near-static hold with a slight sway (research P081)
     const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
     man = add(man, 3); if (woman) woman = add(woman, 7);
   }
@@ -202,6 +210,7 @@ const Labels: React.FC = () => {
     const g = ref.current!.getContext("2d")!; g.clearRect(0, 0, W, H);
     g.font = "900 60px sans-serif"; g.textAlign = "center"; g.lineWidth = 12; g.strokeStyle = "#241726"; g.fillStyle = "#fff"; g.lineJoin = "round";
     const s = SEC[secAt(f)][1]; g.strokeText(s, W / 2, 140); g.fillText(s, W / 2, 140);
+    if (secAt(f) === 7) { const k = Math.min(STATES.length - 1, Math.floor((f - 1110) / 30)); g.font = "800 52px sans-serif"; g.strokeText(STATES[k][2], W / 2, 1760); g.fillText(STATES[k][2], W / 2, 1760); }
     if (secAt(f) === 1) { const k = Math.min(FACES.length - 1, Math.floor((f - 150) / 15)); g.font = "800 52px sans-serif"; g.strokeText(FACES[k], W / 2, 1760); g.fillText(FACES[k], W / 2, 1760); }
   }, [f]);
   return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0 }} />;

@@ -29,7 +29,8 @@ export type Pose = {
   handL?: P | null; handR?: P | null;   // hand targets in units from the sole centre (y up is negative); null = rest
   footL?: P; footR?: P; // foot positions [x, lift]
   sweat?: boolean;
-  mouth?: number;       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
+  mouth?: number;
+  tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
 };
@@ -186,6 +187,21 @@ const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hat ? "wrong" : lk.hairStyle =
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
 /** the hairline (top of the face fill) near the middle of the face, head-local y */
 const hairlineY = (lk: Look) => { const h = toLocal(TMPL[tmplOf(lk)].head); return Math.min(...h.filter(([x]) => Math.abs(x) < 0.22 * W).map(([, y]) => y)); };
+// ---- tint states (research P146, P155, P179): a whole face or figure recolours to show a state. Anger: purple fills
+// the face from the chin up in ~6 frames and holds (V08, rgb 157,81,199). Dimming light: cream -> lavender -> periwinkle
+// in visible steps (V10). Fear/shock: drains to pale blue-white (V07). Lamp light: cream (V02). Fire: a warm cast over
+// the figure (V08). Grey: the whole figure greys out (V01). Daylight heads never change (0 of 27 shots).
+export type Tint = { kind: "anger" | "dim" | "drained" | "lamp" | "fire" | "grey"; k: number };   // k 0..1 progress
+let ANGER = 0;
+const tintSkin = (skin: string, t?: Tint) => {
+  if (!t || t.k <= 0) return skin;
+  switch (t.kind) {
+    case "dim": { const steps = ["#fcf6f1", "#d9cfe9", "#aab3e3"], i = Math.min(2, Math.floor(t.k * 2.999)); return steps[i]; }   // visible steps, not a fade
+    case "drained": return mix(skin, "#dde8f6", Math.min(1, t.k));
+    case "lamp": return mix(skin, "#f3dfb2", Math.min(1, t.k));
+    default: return skin;
+  }
+};
 /** head paint (shading_walk_report.md, 58 heads): the face is FLAT warm cream (#fcf6f1); the shade is only a lavender
  *  crescent (#e1d4de) along the bottom and the right edge. Painted as the shade colour, then the lit colour shifted
  *  toward the upper-left light with a soft edge, so the crescent is left showing on the shade side */
@@ -194,7 +210,13 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
-  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = lit; g.fill(shape);   // bottom band: -10 at 0.085, -8.1 at 0.06 (ref -6.3); right edge -6.0 at 0.035 (ref -6.0)
+  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = lit; g.fill(shape);
+  if (ANGER > 0) {   // purple rising from the chin (the same lit/shade split, in purple)
+    g.restore(); g.save(); g.clip(shape); const top = RY + 0.05 * W - ANGER * 1.15 * W;
+    g.beginPath(); g.rect(-W, top, 2 * W, 3 * W); g.clip();
+    g.filter = "none"; g.fillStyle = "#7c3aa6"; g.fill(shape);
+    g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = "#9d51c7"; g.fill(shape);
+  }   // bottom band: -10 at 0.085, -8.1 at 0.06 (ref -6.3); right edge -6.0 at 0.035 (ref -6.0)
   g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
@@ -468,6 +490,8 @@ export const H_HEIGHT = HH;
 /** inkK: line weight multiplier (1 = the weights measured on ~450 px heads); RickCard.autoInk sets it from screen size */
 export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
   INKK = inkK; FL = 0.03 * W * inkK;
+  ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
+  if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
   if (po.shiftX) { g.save(); g.translate(po.shiftX, 0); drawRick(g, lk, { ...po, shiftX: 0 }, inkK); g.restore(); return; }
   const turn = clamp(po.turn ?? 0, -1, 1), bob = po.bob ?? 0, lean = (po.lean ?? 0) * DEG;
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
@@ -758,6 +782,14 @@ export class RickCard {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.res, 0, 0, this.res, (CW / 2) * this.res, SOLE * this.res);
     drawRick(g, lk, po, this.inkK);
+    const t = po.tint;
+    if (t && t.k > 0 && (t.kind === "fire" || t.kind === "grey")) {   // whole-figure states: tint every drawn pixel
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if (t.kind === "grey") {   // redraw the figure through a greyscale filter (keeps its own alpha)
+        const tmp = document.createElement("canvas"); tmp.width = this.cv.width; tmp.height = this.cv.height; tmp.getContext("2d")!.drawImage(this.cv, 0, 0);
+        g.clearRect(0, 0, this.cv.width, this.cv.height); g.filter = `grayscale(${Math.min(1, t.k)})`; g.drawImage(tmp, 0, 0); g.filter = "none";
+      } else { g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(255,140,60,${0.3 * Math.min(1, t.k)})`; g.fillRect(0, 0, this.cv.width, this.cv.height); g.globalCompositeOperation = "source-over"; }
+    }
     this.tex.needsUpdate = true;
   }
   /** stand at (x, z) turned to the camera */
