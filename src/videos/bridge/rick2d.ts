@@ -86,7 +86,7 @@ const inkW = (nx: number, ny: number, lit: number, shade: number) => {
   return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
-const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGradient, lit: number, shade: number) => {
+const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGradient, lit: number, shade: number, only?: "ink" | "fill") => {
   const d = dense(pts), n = d.length; let area = 0;
   for (let i = 0; i < n; i++) { const [x0, y0] = d[i], [x1, y1] = d[(i + 1) % n]; area += x0 * y1 - x1 * y0; }
   const sgn = area > 0 ? 1 : -1, outer = new Path2D(), shape = new Path2D();
@@ -96,8 +96,8 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGr
     i ? outer.lineTo(...q) : outer.moveTo(...q); i ? shape.lineTo(...d[i]) : shape.moveTo(...d[i]);
   }
   outer.closePath(); shape.closePath();
-  g.fillStyle = INK; g.fill(outer); g.lineWidth = lit * 1.2; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(shape);   // the stroke fills any gap where the offset folds
-  g.fillStyle = fill; g.fill(shape);
+  if (only !== "fill") { g.fillStyle = INK; g.fill(outer); g.lineWidth = lit * 1.2; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(shape); }   // the stroke fills any gap where the offset folds
+  if (only !== "ink") { g.fillStyle = fill; g.fill(shape); }
   return shape;
 };
 const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.066 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.062 * W;   // render measured 10 % on the right with 0.08 (ref 7)
@@ -213,6 +213,18 @@ const SKULL_PTS: P[] = (() => {
   }
   return o;
 })();
+/** the head silhouette of a template: the union of its traced hair cap and face (Kyle's tuft included), sampled
+ *  round the skull centre; turned and back views use it as the head, so the hair keeps the traced shape the user picked */
+const SIL_CACHE: Partial<Record<Tmpl, P[]>> = {};
+const silOf = (tm: Tmpl): P[] => {
+  if (SIL_CACHE[tm]) return SIL_CACHE[tm]!;
+  const cap = toLocal(TMPL[tm].cap), head = toLocal(TMPL[tm].head), o: P[] = []; let last = 0.5 * W;
+  for (let i = 0; i < 160; i++) {
+    const th = (i / 160) * Math.PI * 2, r = Math.max(rayPoly(cap, SK_C, th), rayPoly(head, SK_C, th));
+    if (r > 0) last = r; o.push([SK_C[0] + last * Math.cos(th), SK_C[1] + last * Math.sin(th)]);
+  }
+  return (SIL_CACHE[tm] = o);
+};
 const facePts = (turn: number): P[] => FACE_PTS.map(([x, y]): P => [x * (1 - 0.45 * Math.abs(turn)) + turn * 0.24 * W, y]);
 const CAP_TOP = RY - 0.97 * W;
 /** the top edge of the face (the hairline) as y(x), from the traced face; x in head-local units */
@@ -229,7 +241,18 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     const e: P[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.push([s * 0.47 * W + 0.06 * W * Math.cos(a), RY - 0.42 * W + 0.075 * W * Math.sin(a)]); }
     inkedVar(g, e, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   }
-  const skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
+  // the head: the traced hair cap and face as one shape (both inks first, then both fills, so no line inside), which
+  // keeps the traced hair silhouette and Kyle's curl in every view
+  let skull: Path2D;
+  if (lk.hairStyle === "bald") skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
+  else {
+    // same winding for both, so the union path (nonzero) has no hole where they overlap
+    const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
+    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
+    inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
+    const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"), b = inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "fill");
+    skull = new Path2D(); skull.addPath(a); skull.addPath(b);
+  }
   if (lk.hairStyle === "bald") return;
   // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
   // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
@@ -270,10 +293,6 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   g.restore();
   // the hairline: one ink line along the cap's lower edge
   g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.07 * W; g.stroke(edge); g.restore();
-  if (tmplOf(lk) === "kyle") {   // Kyle's tuft: a curl rising from the crown, ink then hair colour
-    const tx = 0.03 * W - turn * 0.05 * W, tuft = () => { g.beginPath(); g.moveTo(tx, CAP_TOP + 0.05 * W); g.quadraticCurveTo(tx + 0.02 * W, CAP_TOP - 0.12 * W, tx + 0.14 * W, CAP_TOP - 0.14 * W); };
-    g.lineCap = "round"; tuft(); g.strokeStyle = INK; g.lineWidth = 0.12 * W; g.stroke(); tuft(); g.strokeStyle = col; g.lineWidth = 0.055 * W; g.stroke();
-  }
 };/** front view (|turn| < 0.3): the hair cap traced off Kyle's frame (tuft and all), then the traced face on top, its ink
  *  being the fringe line. This is the look the user picked (2026-12-18); turned and back views use drawHead below. */
 const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
