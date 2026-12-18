@@ -158,7 +158,7 @@ class FacePainter {
     if (this.lk.moustache) this.ellipse(0, my - 0.06, 0.1, 0.03, INK3);
     if (this.lk.glasses) for (const s of [-1, 1]) {
       if (this.lk.glasses === "round") this.ellipse(s * EYE_DX, EYE_Y, 0.09, 0.08, undefined, INK3, 0.018);
-      else this.poly([[s * EYE_DX - s * 0.1, EYE_Y - 0.06], [s * EYE_DX + s * 0.11, EYE_Y - 0.09], [s * EYE_DX + s * 0.09, EYE_Y + 0.06], [s * EYE_DX - s * 0.08, EYE_Y + 0.06]], undefined, INK3, 0.026);
+      else this.poly([[s * EYE_DX - s * 0.09, EYE_Y - 0.055], [s * EYE_DX + s * 0.13, EYE_Y - 0.11], [s * EYE_DX + s * 0.1, EYE_Y + 0.03], [s * EYE_DX + s * 0.02, EYE_Y + 0.07], [s * EYE_DX - s * 0.08, EYE_Y + 0.05]], undefined, INK3, 0.028);
     }
     this.tex.needsUpdate = true;
   }
@@ -190,8 +190,8 @@ const hairTex = (col: string) => {
   const c = document.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d")!;
   g.fillStyle = col; g.fillRect(0, 0, 512, 256);
   const dark = new THREE.Color(col).multiplyScalar(0.6).getStyle(), light = new THREE.Color(col).lerp(new THREE.Color("#ffffff"), 0.35).getStyle();
-  g.strokeStyle = dark; g.lineWidth = 3; for (let i = 0; i < 70; i++) { const x = (i * 7.3) % 512; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 6, 120, x + 2, 256); g.stroke(); }
-  g.fillStyle = light; g.globalAlpha = 0.35; g.fillRect(0, 60, 512, 26); g.globalAlpha = 1;   // highlight band
+  g.strokeStyle = dark; g.lineWidth = 5; for (let i = 0; i < 46; i++) { const x = (i * 7.3) % 512; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 6, 120, x + 2, 256); g.stroke(); }
+  g.strokeStyle = light; g.globalAlpha = 0.5; g.lineWidth = 3; for (let i = 0; i < 30; i++) { const x = (i * 17.1 + 5) % 512; g.beginPath(); g.moveTo(x, 20); g.quadraticCurveTo(x + 5, 90, x + 1, 150); g.stroke(); } g.globalAlpha = 1;   // highlight band
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 /** bean torso profile (lathe), height Ht, max radius Rm at 42 % from the bottom, round bottom, narrower top hidden in the head */
@@ -272,7 +272,7 @@ export class Rick3D {
       for (const k of ["arm", "leg"]) { const m = new THREE.Mesh(new THREE.BufferGeometry(), limbM); m.frustumCulled = false; this.root.add(m); this.limbs[k + s] = m; }
       for (const k of ["shoulder", "hip"]) { const m = new THREE.Mesh(ball, limbM); m.scale.setScalar(this.r); this.root.add(m); this.balls[k + s] = m; }
       const hand = new THREE.Mesh(ball, limbM); hand.scale.setScalar(0.06 * W); this.root.add(hand); this.balls["hand" + s] = hand;
-      const foot = new THREE.Mesh(new THREE.CapsuleGeometry(this.r * 1.15, 0.12 * W, 4, 10), limbM); foot.rotation.order = "YXZ"; this.root.add(foot); this.feet[s] = foot;
+      const foot = new THREE.Mesh(new THREE.CapsuleGeometry(this.r * 1.3, 0.15 * W, 4, 10), limbM); foot.rotation.order = "YXZ"; this.root.add(foot); this.feet[s] = foot;
     }
     // soft contact shadow
     const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;

@@ -1,4 +1,4 @@
-// Rick3D demo: the new 3D Rick-style character (bridge/rick3d.ts) on a studio floor, as a reference reel:
+﻿// Rick3D demo: the new 3D Rick-style character (bridge/rick3d.ts) on a studio floor, as a reference reel:
 // turnaround, expressions, frozen-hold acting (two characters), side walk, front walk, gestures + a startle.
 // Numbers come from D:\Ricks Clips\study\anatomy_report.md and motion_report.md.
 import React, { useLayoutEffect, useMemo, useRef } from "react";
@@ -26,8 +26,8 @@ const Inner: React.FC = () => {
   const { camera } = useThree();
   const S = useMemo(() => {
     const root = new THREE.Group();
-    const man = new Rick3D({ top: "#c8282a", topStyle: "zip", hair: "#2a1a1c", hairStyle: "short" });
-    const woman = new Rick3D({ top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#6a3f2a", hairStyle: "bun", glasses: "cat" });
+    const man = new Rick3D({ top: "#c8282a", topStyle: "zip", hair: "#3e2a22", hairStyle: "short" });
+    const woman = new Rick3D({ top: "#2f8a84", topStyle: "vest", accent: "#dfe8e4", buttons: 4, hair: "#7a4a2e", hairStyle: "bun", glasses: "cat" });
     root.add(man.root, woman.root);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: "#d9cdb8" })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
     const tiles = new THREE.GridHelper(60, 40, "#b9ab94", "#b9ab94"); tiles.position.y = 0.002; tiles.layers.set(NOINK); root.add(tiles);
