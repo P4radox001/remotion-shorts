@@ -31,16 +31,16 @@ const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) =>
 const rnd = (k: number) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const buildSet = (scene: THREE.Scene) => {
   const root = new THREE.Group();
-  scene.background = new THREE.Color("#d9cdb9"); scene.fog = new THREE.Fog("#d9cdb9", 7, 20);
+  scene.background = new THREE.Color("#d9cdb9"); scene.fog = new THREE.Fog("#e2d6c2", 5, 16);
   // floor: warm planks with painted seams and grain, a little gloss
   const planks = canvasTex(1024, 1024, (g) => {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 3; c++) {
       const off = (r % 2) * 170, x = c * 341 + off, y = r * 128, v = 0.88 + 0.16 * rnd(r * 7 + c);
       g.fillStyle = `rgb(${196 * v | 0},${140 * v | 0},${92 * v | 0})`; g.fillRect(x % 1024, y, 341, 128); if (x + 341 > 1024) g.fillRect(0, y, (x + 341) % 1024, 128);
       g.strokeStyle = "rgba(90,50,25,0.18)"; g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x % 1024, y + 20 + k * 22 + 6 * rnd(r + k)); g.bezierCurveTo((x + 120) % 1024, y + 14 + k * 22, (x + 220) % 1024, y + 30 + k * 22, (x + 341) % 1024, y + 22 + k * 22); g.stroke(); }
-      g.fillStyle = "rgba(70,38,20,0.55)"; g.fillRect(x % 1024, y, 4, 128);
+      g.fillStyle = "rgba(90,50,25,0.22)"; g.fillRect(x % 1024, y, 3, 128);
     }
-    g.fillStyle = "rgba(70,38,20,0.6)"; for (let r = 0; r <= 8; r++) g.fillRect(0, r * 128 - 2, 1024, 4);
+    g.fillStyle = "rgba(90,50,25,0.25)"; for (let r = 0; r <= 8; r++) g.fillRect(0, r * 128 - 1, 1024, 3);
   }, [6, 6]);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: planks, roughness: 0.5, metalness: 0 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
@@ -53,10 +53,10 @@ const buildSet = (scene: THREE.Scene) => {
     g.fillStyle = "#6e4226"; g.fillRect(0, 330, 1024, 16);
   }, [3, 1]);
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat); back.position.set(0, 2.3, -2.8); back.receiveShadow = true; root.add(back);
-  const left = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.6), wallMat); left.position.set(-4.2, 2.3, 1.5); left.rotation.y = Math.PI / 2; left.receiveShadow = true; root.add(left);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat); back.position.set(0, 2.3, -5); back.receiveShadow = true; root.add(back);
+  const left = new THREE.Mesh(new THREE.PlaneGeometry(10, 4.6), wallMat); left.position.set(-4.6, 2.3, 0); left.rotation.y = Math.PI / 2; left.receiveShadow = true; root.add(left);
   // window: bright sky panel in a white frame, light falls in from it
-  const win = new THREE.Group(); win.position.set(-1.9, 1.75, -2.78);
+  const win = new THREE.Group(); win.position.set(-2.2, 1.85, -4.98); win.scale.set(1.35, 1.3, 1);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.1), new THREE.MeshBasicMaterial({ color: "#fff4dc", toneMapped: false, fog: false }));
   win.add(glass);
   const fm = new THREE.MeshStandardMaterial({ color: "#f3efe6", roughness: 0.4 });
@@ -65,7 +65,7 @@ const buildSet = (scene: THREE.Scene) => {
   }
   root.add(win);
   // shelf unit with glossy product boxes
-  const shelf = new THREE.Group(); shelf.position.set(2.1, 0, -2.45);
+  const shelf = new THREE.Group(); shelf.position.set(2.3, 0, -4.65);
   const wood = new THREE.MeshStandardMaterial({ color: "#a0683c", roughness: 0.55 });
   for (const y of [0.05, 0.6, 1.15, 1.7, 2.25]) { const b = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.06, 0.5, 2, 0.015), wood); b.position.y = y; b.castShadow = b.receiveShadow = true; shelf.add(b); }
   for (const x of [-0.95, 0.95]) { const b = new THREE.Mesh(new RoundedBoxGeometry(0.06, 2.3, 0.5, 2, 0.015), wood); b.position.set(x, 1.15, 0); b.castShadow = true; shelf.add(b); }
@@ -77,27 +77,30 @@ const buildSet = (scene: THREE.Scene) => {
   }
   root.add(shelf);
   // counter: red front, pale glossy top
-  const counter = new THREE.Group(); counter.position.set(2.3, 0, -0.9); counter.rotation.y = -0.25;
+  const counter = new THREE.Group(); counter.position.set(2.6, 0, -2.3); counter.rotation.y = -0.25;
   const body = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.95, 0.65, 3, 0.04), new THREE.MeshStandardMaterial({ color: "#c8352e", roughness: 0.45 })); body.position.y = 0.475; body.castShadow = body.receiveShadow = true;
   const top = new THREE.Mesh(new RoundedBoxGeometry(1.7, 0.06, 0.75, 3, 0.02), new THREE.MeshStandardMaterial({ color: "#eeeae2", roughness: 0.2 })); top.position.y = 0.98; top.castShadow = top.receiveShadow = true;
   const reg = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.28, 0.32, 3, 0.04), new THREE.MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.35, metalness: 0.2 })); reg.position.set(0.35, 1.15, 0); reg.castShadow = true;
   counter.add(body, top, reg); root.add(counter);
   // plant in a terracotta pot
-  const plant = new THREE.Group(); plant.position.set(-3.2, 0, -1.9);
+  const plant = new THREE.Group(); plant.position.set(-3.3, 0, -3.6);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.5, 32), new THREE.MeshStandardMaterial({ color: "#c46a3e", roughness: 0.6 })); pot.position.y = 0.25; pot.castShadow = true; plant.add(pot);
   const leaf = new THREE.MeshStandardMaterial({ color: "#4f9a4a", roughness: 0.45 });
   for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.2 + 0.08 * rnd(i), 24, 16), leaf); s.position.set(0.3 * (rnd(i + 1) - 0.5), 0.75 + 0.45 * rnd(i + 2), 0.3 * (rnd(i + 3) - 0.5)); s.castShadow = true; plant.add(s); }
   root.add(plant);
   // pendant lamp with a glow
-  const lamp = new THREE.Group(); lamp.position.set(0.4, 3.1, -1.2);
+  const lamp = new THREE.Group(); lamp.position.set(0.4, 3.1, -2.6);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.24, 32, 1, true), new THREE.MeshStandardMaterial({ color: "#2f5d58", roughness: 0.35, side: THREE.DoubleSide })); lamp.add(shade);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshBasicMaterial({ color: "#fff1c8", toneMapped: false })); bulb.position.y = -0.1; lamp.add(bulb);
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.5), new THREE.MeshBasicMaterial({ color: "#2a2228" })); cord.position.y = 0.85; lamp.add(cord);
   const pl = new THREE.PointLight("#ffd9a0", 4, 7, 1.6); pl.position.y = -0.15; lamp.add(pl);
   root.add(lamp);
   // lights: sky fill + warm key through the window side (soft shadows) + the lamp
-  root.add(new THREE.HemisphereLight("#e6eeff", "#9a7656", 1.1));
-  const key = new THREE.DirectionalLight("#fff0da", 2.6); key.position.set(-4, 6, 4); key.castShadow = true;
+  root.add(new THREE.HemisphereLight("#e6eeff", "#8a6a50", 0.75));
+  // sun through the window: a warm pool on the floor with the frame's shadow in it
+  const sun = new THREE.SpotLight("#ffe2b0", 60, 14, 0.42, 0.75, 1.2); sun.position.set(-3.4, 3.6, -7.5); sun.target.position.set(-0.8, 0, -1.2);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; root.add(sun, sun.target);
+  const key = new THREE.DirectionalLight("#fff0da", 2.2); key.position.set(-4, 6, 4); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -6; sc.right = 6; sc.top = 6; sc.bottom = -6; sc.near = 0.5; sc.far = 25; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
   root.add(key, key.target);
   return root;
@@ -136,7 +139,7 @@ const Inner: React.FC = () => {
       man = { turn: -0.45, face: b >= 2 ? "smug" : "deadpan", blink: blink4(f, 5, beats), headTilt: tPrev + (tNow - tPrev) * kb, handL: b >= 1 ? GEST.hip(-1) : null, lean: -3 };
       const rk = Math.min(1.06, reach(f, beats[0]));
       woman = { turn: 0.45, face: b >= 1 ? (b === 2 ? "angry" : "talk") : "deadpan", blink: blink4(f, 11, beats), headTilt: -(tPrev + (tNow - tPrev) * kb) * 0.8, lean: 3,
-        handR: b >= 1 ? lerpP(restHand(1, 0.45), GEST.present(1), rk) : null };
+        handR: b >= 1 ? lerpP(restHand(1, 0.45), GEST.raise(1), rk) : null };
       camPos = lerp3([0, 1.15, 3.2], [0, 1.15, 2.8], ease(lf / 150)); look = [0, 1.0, 0]; break;
     }
     case 3: {   // side walk, 12 f per step, planted feet: the body moves 2 strides per step

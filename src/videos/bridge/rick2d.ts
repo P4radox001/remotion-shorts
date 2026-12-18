@@ -206,7 +206,7 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   }
   // brows
   const bAng: Partial<Record<Face, [number, number]>> = { shock: [-14, -14], worried: [-18, -18], angry: [22, 22], gritted: [20, 20], frown: [12, 12], smug: [0, -10], talk: [6, -4], deadpan: [0, 0] };
-  const bRaise: Partial<Record<Face, [number, number]>> = { shock: [-18, -18], worried: [-6, -6], smug: [6, -10], dots: [-4, -4], happy: [-6, -6], grin: [-8, -8] };
+  const bRaise: Partial<Record<Face, [number, number]>> = { shock: [-10, -10], worried: [-6, -6], smug: [6, -10], dots: [-4, -4], happy: [-6, -6], grin: [-8, -8] };
   for (const side of [-1, 1]) {
     const i = side < 0 ? 0 : 1, s = far(side), a = (bAng[face] ?? [0, 0])[i], r = (bRaise[face] ?? [0, 0])[i];
     brow(g, sx + side * dx * 1.02, BY + r, s, side, a);
