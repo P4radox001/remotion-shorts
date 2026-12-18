@@ -93,6 +93,7 @@ const Inner: React.FC = () => {
       camPos = lerp3([0.4, 1.05, 3.0], [0.3, 1.1, 2.5], ease(lf / 210)); look = [0, 0.95, 0]; break;
     }
   }
+  cam.layers.enable(NOINK);   // the character lives on NOINK (own outline); no InkPass here to draw that layer
   cam.position.set(...camPos); cam.lookAt(...look);
   return (<><primitive object={S.root} dispose={null} />{post}</>);
 };
