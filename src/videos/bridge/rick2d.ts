@@ -119,7 +119,10 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
   if (only !== "ink") { if (typeof fill === "function") fill(g, shape); else { g.fillStyle = fill; g.fill(shape); } }
   return shape;
 };
-const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.066 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.062 * W;   // render measured 10 % on the right with 0.08 (ref 7)
+// outline weights at a 450 px head (autoInk scales them with screen size). Read off the reference close-up of Kyle (head
+// 724 px: lit side ~2.5 %, shade side ~2.9 %, chin ~3.3 % of the head width), brought to 450 px with the ^-0.28 rule:
+// the outline is nearly even all round, only a little heavier on the shade side and under the chin (user: "too thick")
+const HEAD_LIT = 0.03 * W, HEAD_SHADE = 0.042 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.04 * W;
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
@@ -220,7 +223,7 @@ const TMPL: Record<Tmpl, { head: number[]; cap: number[]; part: number }> = {
 const toLocal = (a: number[], dx = 0): P[] => { const o: P[] = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] * W + dx, RY + a[i + 1] * W]); return o; };
 /** hair volume (reference close-ups: the hair is a puffy mass wider than the face, overhanging the head outline at
  *  the sides and the top): the traced cap is blown up around a point low in the head, wider than it is taller */
-const HAIR_VOL: [number, number] = [1.09, 1.05];
+const HAIR_VOL: [number, number] = [1, 1];   // no blow-up: the hair stays inside the head (user, reference)
 const volume = (p: P[], cx: number): P[] => { const cy = -0.05 * W; return p.map(([x, y]) => [cx + (x - cx) * HAIR_VOL[0], cy + (y - cy) * HAIR_VOL[1]]); };
 const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hat ? "wrong" : lk.hairStyle === "side" ? "wrong" : lk.hairStyle === "bun" ? "gone" : "kyle");   // under a hat: the thin cap (no tuft)
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
@@ -337,18 +340,14 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   const edge = new Path2D(); line.forEach((p, i) => (i ? edge.lineTo(...p) : edge.moveTo(...p)));
   // the head: the traced hair cap (only ABOVE the hairline: below it the cap would poke out beside the cheeks and the
   // chin as white lumps) joined to the traced face; both inks first, then both fills, so there is no line inside
-  let skull: Path2D;
-  if (lk.hairStyle === "bald") skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
-  else {
-    // same winding for both, so the union path (nonzero) has no hole where they overlap
-    const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
-    const cap = ccw(volume(toLocal(t.cap), 0)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
-    g.save(); g.clip(capArea); inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); g.restore();
-    inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
-    g.save(); g.clip(capArea); const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"); g.restore();
-    const b = inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "fill");
-    skull = new Path2D(); skull.addPath(a); skull.addPath(b);
+  // the hair never goes outside the head (reference: every character's hair sits inside one round head outline; only a
+  // bun or Kyle's tuft sticks out). The head is the round skull; the hair is painted inside it, above the hairline.
+  if (lk.hairStyle !== "bald" && tmplOf(lk) === "kyle" && !lk.hat) {   // Kyle's tuft: the traced cap, kept only where it rises above the dome
+    const tuft = toLocal(t.cap).map(([x, y]): P => [x, y - 0.07 * W]); g.save();   // raised: the round dome sits higher than the traced cap g.beginPath(); g.rect(-0.12 * W, -2 * W, 0.5 * W, 2 * W + SK_C[1] - 0.36 * W); g.clip();
+    const tg = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, 0); tg.addColorStop(0, mix(col, "#ffffff", 0.12)); tg.addColorStop(0.5, col); tg.addColorStop(1, mul(col, 0.62));
+    inkedVar(g, tuft, tg, HEAD_LIT, HEAD_SHADE); g.restore();
   }
+  const skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   if (lk.hairStyle === "bald") return;
   g.save(); g.clip(skull); g.clip(capArea);
   const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
@@ -611,7 +610,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   // head: tilt about the chin, startle throws it back
   g.save(); g.translate(0, HEAD_CY); g.translate(0, RY); g.rotate(((po.headTilt ?? 0) - (po.headBack ?? 0) * 15 * Math.sign(turn || 1)) * DEG); g.translate(0, -RY - (po.headBack ?? 0) * 10);
   drawBun(g, lk, turn);
-  if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
+  drawHead(g, lk, po, turn);   // one path for every view: round head, hair inside it
   if (!po.back) drawFace(g, lk, po);
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
