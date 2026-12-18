@@ -7,7 +7,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, restHand, SU } from "../bridge/rick2d";
+import { RickCard, Look, Pose, P, FACES, GEST, walkPose, blink4, restHand, SU, WALK_STRIDE } from "../bridge/rick2d";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICK2D_FRAMES = 1020;
@@ -145,12 +145,12 @@ const Inner: React.FC = () => {
       camPos = lerp3([0, 1.15, 3.2], [0, 1.15, 2.8], ease(lf / 150)); look = [0, 1.0, 0]; break;
     }
     case 3: {   // side walk, 12 f per step, planted feet: the body moves 2 strides per step
-      const steps = lf / 12, x = -2.6 + steps * 2 * 0.34 * (300 / 0.95) * SU;
+      const steps = lf / 10.5, x = -2.6 + steps * 2 * WALK_STRIDE * SU;   // 10.5 f per step (reference relaxed walk)
       man = { ...walkPose(steps / 2, 1), face: "deadpan", blink: blink4(f, 9) }; manAt = [x, 0.2];
       camPos = [x * 0.8, 1.1, 3.8]; look = [x, 0.9, 0.2]; break;
     }
     case 4: {   // front walk toward the lens, 12 f per step
-      const steps = lf / 12, z = -2.4 + steps * 0.3;
+      const steps = lf / 10.5, z = -2.4 + steps * 0.3;
       man = { ...walkPose(steps / 2, 0), face: "dots", blink: blink4(f, 13) }; manAt = [0, z];
       camPos = [0.35, 1.2, z + 3.6 + 0.4 * ease(lf / 150)]; look = [0, 1.0, z]; break;
     }

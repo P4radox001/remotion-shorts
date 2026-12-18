@@ -86,7 +86,8 @@ const inkW = (nx: number, ny: number, lit: number, shade: number) => {
   return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
-const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGradient, lit: number, shade: number, only?: "ink" | "fill") => {
+type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path2D) => void);
+const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number, shade: number, only?: "ink" | "fill") => {
   const d = dense(pts), n = d.length; let area = 0;
   for (let i = 0; i < n; i++) { const [x0, y0] = d[i], [x1, y1] = d[(i + 1) % n]; area += x0 * y1 - x1 * y0; }
   const sgn = area > 0 ? 1 : -1, outer = new Path2D(), shape = new Path2D();
@@ -97,7 +98,7 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: string | CanvasGr
   }
   outer.closePath(); shape.closePath();
   if (only !== "fill") { g.fillStyle = INK; g.fill(outer); g.lineWidth = lit * 1.2; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(shape); }   // the stroke fills any gap where the offset folds
-  if (only !== "ink") { g.fillStyle = fill; g.fill(shape); }
+  if (only !== "ink") { if (typeof fill === "function") fill(g, shape); else { g.fillStyle = fill; g.fill(shape); } }
   return shape;
 };
 const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.066 * W, BODY_LIT = 0.018 * W, BODY_SHADE = 0.062 * W;   // render measured 10 % on the right with 0.08 (ref 7)
@@ -134,7 +135,7 @@ const torsoPath = () => smoothPath(TORSO_PTS);const drawTorso = (g: CanvasRender
   const path = torsoPath(), top = lk.top;
   // two tones: lit left, shade right (lit/shade ~ 1.6), soft terminator a little right of centre
   const gr = g.createLinearGradient(-T_MAX, 0, T_MAX, 0);
-  gr.addColorStop(0, mix(top, "#ffffff", 0.1)); gr.addColorStop(0.45, top); gr.addColorStop(0.72, mul(top, 0.78)); gr.addColorStop(1, mul(top, 0.6));
+  gr.addColorStop(0, mix(top, "#ffffff", 0.08)); gr.addColorStop(0.45, top); gr.addColorStop(0.75, mul(top, 0.84)); gr.addColorStop(1, mul(top, 0.7));   // ref slope -27 L*/W (ours was -37)
   inkedVar(g, TORSO_PTS, gr, BODY_LIT, BODY_SHADE);
   g.save(); g.clip(path);
   const wrapX = (y: number, u: number) => { const [lo, hi] = torsoSpan(clamp(y, T_TOP + 1, T_BOT - 1)); return (lo + hi) / 2 + ((hi - lo) / 2) * Math.sin(clamp(u + turn * 0.9, -1.4, 1.4)); };
@@ -154,8 +155,7 @@ const torsoPath = () => smoothPath(TORSO_PTS);const drawTorso = (g: CanvasRender
   for (let i = 0; i < nb; i++) { const y = CHIN + 60 + i * 46, x = wrapX(y, lk.topStyle === "vest" ? 0.42 : 0.06); g.beginPath(); g.arc(x, y, 0.022 * W, 0, 7); g.fillStyle = "#f4f1ea"; g.fill(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke(); }
   if (lk.badge) { const y = CHIN + 70, x = wrapX(y, 0.5); g.fillStyle = lk.badge; g.fillRect(x - 26, y - 13, 52, 26); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(x - 26, y - 13, 52, 26); }
   // head shadow under the chin, glossy streak on the lit flank, rim on the shade edge
-  const hs = g.createRadialGradient(0, CHIN - 30, 10, 0, CHIN - 30, RX * 0.9); hs.addColorStop(0, "rgba(30,15,35,0.1)");   // light: the reference torso stays bright under the chin hs.addColorStop(1, "rgba(30,15,35,0)");
-  g.fillStyle = hs; g.fillRect(-T_MAX, T_TOP, 2 * T_MAX, RX + 20);
+  // no shadow under the chin: the reference torso has no vertical gradient (slope -1.5 L*/W)
   const sp = g.createLinearGradient(-T_MAX * 0.85, 0, -T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
   g.filter = "blur(7px)"; g.fillStyle = sp; g.beginPath(); g.ellipse(-0.62 * T_MAX, (CHIN + T_BOT) / 2 + 10, 0.3 * T_MAX, (T_BOT - CHIN) * 0.36, 0, 0, Math.PI * 2); g.fill(); g.filter = "none";
   g.restore();
@@ -177,11 +177,16 @@ const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hairStyle === "side" ? "wrong"
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
 /** the hairline (top of the face fill) near the middle of the face, head-local y */
 const hairlineY = (lk: Look) => { const h = toLocal(TMPL[tmplOf(lk)].head); return Math.min(...h.filter(([x]) => Math.abs(x) < 0.22 * W).map(([, y]) => y)); };
-const headFill = (g: CanvasRenderingContext2D, skin?: string) => {
-  const gr = g.createRadialGradient(-0.32 * RX, -0.38 * RY, 0, -0.1 * RX, -0.1 * RY, 1.32 * RX);
-  const s = skin ?? "#fffefa";
-  gr.addColorStop(0, s); gr.addColorStop(0.55, mix(s, "#ede0e7", 0.2)); gr.addColorStop(0.8, mix(s, "#ede0e7", 0.85)); gr.addColorStop(1, mix(s, "#c9bfcd", 1));
-  return gr;
+/** head paint (shading_walk_report.md, 58 heads): the face is FLAT warm cream (#fcf6f1); the shade is only a lavender
+ *  crescent (#e1d4de) along the bottom and the right edge. Painted as the shade colour, then the lit colour shifted
+ *  toward the upper-left light with a soft edge, so the crescent is left showing on the shade side */
+const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRenderingContext2D, shape: Path2D) => {
+  const lit = skin ?? "#fcf6f1", sh = skin ? mix(skin, "#b9a6bf", 0.35) : "#e1d4de";
+  g.fillStyle = sh; g.fill(shape);
+  g.save(); g.clip(shape);
+  const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
+  g.filter = `blur(${(0.022 * W * px).toFixed(1)}px)`; g.translate(-0.05 * W, -0.085 * W); g.fillStyle = lit; g.fill(shape);
+  g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
 // front: the face is Kyle's traced face fill (its top edge is the hairline); turned: the face narrows and slides toward
@@ -423,7 +428,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 // ---------------- the whole figure ----------------
 export const restHand = (side: number, turn = 0): P => [side * (0.5 * W) * (1 - 0.25 * Math.abs(turn)) + turn * 14, T_BOT - 0.04 * W];
 /** shoulder: on the torso edge just under the chin, so the arm leaves the side of the bean (never crosses it) */
-export const shoulder = (side: number, turn = 0): P => { const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.3 * Math.abs(turn)) + turn * 0.06 * W, SH_Y]; };
+export const shoulder = (side: number, turn = 0): P => { const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.75 * Math.abs(turn)) + turn * 0.04 * W, SH_Y]; };   // in profile both shoulders sit near the middle
 /** named hand targets (units from the sole centre); side -1 = screen-left hand */
 export const GEST = {
   hip: (s: number): P => [s * 0.28 * W, CHIN + 0.62 * W],
@@ -483,29 +488,36 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
 };
 
 /** a walk cycle pose: phase 0..1 per two steps, dir = facing (-1, 0, 1); feet planted while in contact */
-export const walkPose = (phase: number, turn: number, stride = 0.34 * W): Pose => {
+/** side-walk stride: the feet are ~1.1 head widths apart at full stride (motion_report.md, walk strips) */
+export const WALK_STRIDE = 0.5 * W;
+/** a walk cycle pose: phase 0..1 per two steps, turn = facing; feet planted while in contact (shading_walk_report.md):
+ *  wide stride, head bob 0.18 W peak to peak (highest at the wide stride, lowest at passing), the rear foot kicks up
+ *  behind, the arms swing ~38 deg opposite the legs (the back arm straight, the front one a little bent), lean 7 deg */
+export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pose => {
   const ph = ((phase % 1) + 1) % 1, side = Math.abs(turn) > 0.5;
   const foot = (p: number): P => {
-    if (!side) { const l = Math.max(0, Math.sin(p * Math.PI * 2)) * 34; return [0, l]; }
+    if (!side) { const l = Math.max(0, Math.sin(p * Math.PI * 2)) * 40; return [0, l]; }
     const d = Math.sign(turn);
-    if (p < 0.5) return [d * stride * (1 - 4 * p), 0];                     // planted: slides back as the body moves on
+    if (p < 0.5) return [d * stride * (1 - 4 * p), 0];                          // planted: slides back as the body moves on
     const u = (p - 0.5) * 2, e = u * u * (3 - 2 * u);
-    return [d * stride * (-1 + 2 * e), Math.sin(u * Math.PI) * 46];        // swing with a high knee
+    return [d * stride * (-1 + 2 * e), 72 * Math.sin(Math.PI * u ** 0.7)];      // the lift peaks early: the rear foot kicks up
   };
   const a = foot(ph), b = foot((ph + 0.5) % 1);
   const fx = (s: number) => (side ? 0 : s * 0.15 * W);
-  // head highest at the wide stride, lowest at passing (two bobs per cycle)
-  const bob = 14 * (1 - Math.abs(Math.cos(ph * Math.PI * 2))) - 4;
-  const sw = Math.sin(ph * Math.PI * 2) * 0.12 * W;
+  const bob = 0.18 * W * (1 - Math.abs(Math.cos(ph * Math.PI * 2))) - 0.04 * W;
   const d = Math.sign(turn) || 1;
-  return {
-    turn, bob, lean: side ? d * 6 : 0,
-    footL: [a[0] + fx(-1), a[1]], footR: [b[0] + fx(1), b[1]],
-    handL: side ? [restHand(-1, turn)[0] - d * sw, restHand(-1, turn)[1] + 4] : undefined,
-    handR: side ? [restHand(1, turn)[0] + d * sw, restHand(1, turn)[1] + 4] : undefined,
+  const hand = (s: number, ang: number): P => {   // body-local shoulder + a swung arm, then into the bobbing frame
+    const S = shoulder(s, turn), r = ARM * (ang > 0 ? 0.86 : 0.96), a2 = (ang * Math.PI) / 180;
+    return [S[0] + d * Math.sin(a2) * r, S[1] + Math.cos(a2) * r + bob];
   };
-};
-/** blink: half / shut / shut / half every few seconds; swaps can be hidden under extra blinks */
+  const swing = 38 * Math.cos(ph * Math.PI * 2);   // + = forward; the left arm goes back while the left foot is forward
+  return {
+    turn, bob, lean: side ? d * 7 : 0,
+    footL: [a[0] + fx(-1), a[1]], footR: [b[0] + fx(1), b[1]],
+    handL: side ? hand(-1, -swing) : undefined,
+    handR: side ? hand(1, swing) : undefined,
+  };
+};/** blink: half / shut / shut / half every few seconds; swaps can be hidden under extra blinks */
 export const blink4 = (f: number, seed: number, extra: number[] = []) => {
   const lids = [0.5, 1, 1, 0.5], period = 55 + (seed * 17) % 40, k = (f + seed * 13) % period;
   let v = k < 4 ? lids[k] : 0;
