@@ -122,9 +122,11 @@ const Inner: React.FC = () => {
   const swaps: number[] = [];
   switch (sec) {
     case 0: {   // held turns: front -> 3/4 in 4 f, -> profile; hand on hip
-      const T = [0, 0.55, 1, 0.55, 0, -0.55, -1, -0.55, 0], seg = 150 / T.length, i = Math.min(T.length - 1, Math.floor(lf / seg));
-      const turn = T[Math.max(0, i - 1)] + (T[i] - T[Math.max(0, i - 1)]) * ease((lf - i * seg) / 4);
-      man = { turn, face: "deadpan", blink: blink4(f, 3), handR: GEST.hip(1), headTilt: -4 };
+      // front -> 3/4 -> profile -> back -> other profile -> front; the back view swaps in on one frame (drawn, not rotated)
+      const T = [0, 0.55, 1, 9, -1, -0.55, 0], seg = 150 / T.length, i = Math.min(T.length - 1, Math.floor(lf / seg));
+      const prev = T[Math.max(0, i - 1)], cur = T[i], back = cur === 9;
+      const turn = back ? 0 : prev === 9 ? cur : prev + (cur - prev) * ease((lf - i * seg) / 4);
+      man = { turn, back, face: "deadpan", blink: blink4(f, 3), handR: back ? null : GEST.hip(1), headTilt: -4 };
       camPos = lerp3([0.25, 1.15, 3.5], [0.2, 1.15, 3.1], ease(lf / 150)); look = [0, 0.95, 0]; break;
     }
     case 1: {   // expressions, a new face every 15 f, swaps under a blink, small head beats

@@ -17,7 +17,8 @@ if (location.search.includes("close")) {
     g.save(); g.translate(300 + i * 600, 1900); g.scale(1.55, 1.55); g.translate(0, 300); drawRick(g, lk, po); g.restore();
   });
 } else {
-  [-1, -0.6, -0.3, 0, 0.3, 0.6, 1].forEach((t, i) => cell(i, 0, MAN, { turn: t, face: "deadpan", handR: i === 3 ? GEST.hip(1) : null }, `turn ${t}`));
+  [-1, -0.5, 0, 0.5, 1].forEach((t, i) => cell(i, 0, MAN, { turn: t, face: "deadpan", handR: i === 2 ? GEST.hip(1) : null }, `turn ${t}`));
+  cell(5, 0, MAN, { back: true }, "back"); cell(6, 0, WOMAN, { back: true, ...walkPose(0.2, 0) }, "back walk");
   FACES.forEach((f, i) => cell(i % 7, 1 + Math.floor(i / 7), i % 2 ? WOMAN : KYLE, { face: f, turn: 0.15 * Math.sin(i) }, f));
   [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75].forEach((p, i) => cell(i, 3, MAN, { ...walkPose(p, 1), face: "deadpan" }, `walk ${p}`));
   (["hip", "point", "raise", "chin", "shrug", "present", "holdUp"] as const).forEach((n, i) =>
