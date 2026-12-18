@@ -247,19 +247,6 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
     const e: P[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.push([s * 0.47 * W + 0.06 * W * Math.cos(a), RY - 0.42 * W + 0.075 * W * Math.sin(a)]); }
     inkedVar(g, e, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   }
-  // the head: the traced hair cap and face as one shape (both inks first, then both fills, so no line inside), which
-  // keeps the traced hair silhouette and Kyle's curl in every view
-  let skull: Path2D;
-  if (lk.hairStyle === "bald") skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
-  else {
-    // same winding for both, so the union path (nonzero) has no hole where they overlap
-    const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
-    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
-    inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
-    const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"), b = inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "fill");
-    skull = new Path2D(); skull.addPath(a); skull.addPath(b);
-  }
-  if (lk.hairStyle === "bald") return;
   // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
   // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
   // no seam on the lower head, all one white). Back: down to the nape.
@@ -274,6 +261,21 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   }
   const capArea = new Path2D(); capArea.moveTo(-W, -2 * W); capArea.lineTo(W, -2 * W); line.slice().reverse().forEach((p) => capArea.lineTo(...p)); capArea.closePath();
   const edge = new Path2D(); line.forEach((p, i) => (i ? edge.lineTo(...p) : edge.moveTo(...p)));
+  // the head: the traced hair cap (only ABOVE the hairline: below it the cap would poke out beside the cheeks and the
+  // chin as white lumps) joined to the traced face; both inks first, then both fills, so there is no line inside
+  let skull: Path2D;
+  if (lk.hairStyle === "bald") skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
+  else {
+    // same winding for both, so the union path (nonzero) has no hole where they overlap
+    const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
+    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
+    g.save(); g.clip(capArea); inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); g.restore();
+    inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
+    g.save(); g.clip(capArea); const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"); g.restore();
+    const b = inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "fill");
+    skull = new Path2D(); skull.addPath(a); skull.addPath(b);
+  }
+  if (lk.hairStyle === "bald") return;
   g.save(); g.clip(skull); g.clip(capArea);
   const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
   gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));

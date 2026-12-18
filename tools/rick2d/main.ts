@@ -12,7 +12,11 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("close")) {
+if (location.search.includes("turn")) {   // ?turn: the two-shot poses (3/4 views) big, to inspect the head outline
+  ([[WOMAN, { face: "talk", turn: 0.45, handR: GEST.raise(1) }], [MAN, { face: "smug", turn: -0.45, handL: GEST.hip(-1) }], [MAN, { face: "deadpan", turn: 0.45 }]] as [Look, Pose][]).forEach(([lk, po], i) => {
+    g.save(); g.translate(300 + i * 600, 1900); g.scale(1.55, 1.55); g.translate(0, 300); drawRick(g, lk, po); g.restore();
+  });
+} else if (location.search.includes("close")) {
   ([[KYLE, { face: "talk", turn: 0.1 }], [MAN, { face: "shock" }], [WOMAN, { face: "talk", turn: 0.25 }]] as [Look, Pose][]).forEach(([lk, po], i) => {
     g.save(); g.translate(300 + i * 600, 1900); g.scale(1.55, 1.55); g.translate(0, 300); drawRick(g, lk, po); g.restore();
   });
