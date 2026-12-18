@@ -96,8 +96,11 @@ const dense = (pts: P[], per = 8): P[] => {
 /** outline weight by the direction the edge faces (ink_report.md, 58 heads): thickest facing down-right (55 deg, screen
  *  y down), thinnest facing the upper-left light; w = 1 within 45 deg of 55 deg, 0 beyond 100 deg */
 const inkW = (nx: number, ny: number, lit: number, shade: number) => {
-  const a = (Math.atan2(ny, nx) * 180) / Math.PI, d = Math.abs(((a - 55 + 540) % 360) - 180);
-  return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
+  // reference Kyle (the frame the user sent, head 178 px): heaviest straight down under the chin (~8 % there), sides ~4-5 %, the top thinnest (~2-3 %)
+  // one smooth gradient round the shape (user, reference): thinnest at the top of the hair, thickening gradually down the
+  // sides, heaviest under the chin. lit = the top weight, shade = the bottom weight; sides come out ~35 % of the way.
+  const u = (1 + ny / Math.hypot(nx, ny)) / 2;   // 0 facing up .. 1 facing down
+  return lit + (shade - lit) * u ** 1.5;
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
 type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path2D) => void);
@@ -124,7 +127,7 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
 // the outline is nearly even all round, only a little heavier on the shade side and under the chin (user: "too thick")
 // re-measured by eye on 4 reference close-ups (study/bun_v1, hair_lines_zoom): head and body outlines are both ~3.0-3.6 %
 // at a 450 px head and close to even all round; the body is outlined as heavily as the head (it was 1.8 % on its lit side)
-const HEAD_LIT = 0.036 * W, HEAD_SHADE = 0.044 * W, BODY_LIT = 0.032 * W, BODY_SHADE = 0.04 * W;
+const HEAD_LIT = 0.02 * W, HEAD_SHADE = 0.062 * W, BODY_LIT = 0.026 * W, BODY_SHADE = 0.042 * W;   // top / bottom weights of the gradient
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
@@ -376,7 +379,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   }
   g.restore();
   // the hairline: one ink line along the cap's lower edge
-  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.05 * W; g.stroke(edge); g.restore();
+  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.034 * W * INKK; g.stroke(edge); g.restore();   // hair-face line ~3.4 % (reference)
 };/** front view (|turn| < 0.3): the hair cap traced off Kyle's frame (tuft and all), then the traced face on top, its ink
  *  being the fringe line. This is the look the user picked (2026-12-18); turned and back views use drawHead below. */
 const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
