@@ -38,7 +38,7 @@ const T_TOP = CHIN - 0.12 * W, T_BOT = CHIN + T_LEN, T_MAX = 0.3 * W;
 const HIP_Y = T_BOT - 30, HIP_X = 0.29 * W / 2;
 const SH_Y = CHIN + 0.05 * W;   // arms start right under the chin at the torso edge; the root merges with the chin ink
 const ARM = HH * 1.0, LEG = -HIP_Y;
-const LW = 0.068 * W, AW = 0.065 * W, HAND = 0.072 * W;   // limbs: heavy line family, 6-8 % W, peak 6-7 % (ink_report.md)
+const LW = 0.068 * W, AW = 0.065 * W, HAND = 0.065 * W;   // limbs: heavy line family, 6-8 % W, peak 6-7 % (ink_report.md)
 // outline measured on 60 reference heads: 5.0 % W on the lit side, 6.8 % on the shade side (line_shape_report.md)
 const OUT_THIN = 0.15 * W, OUT_SHADE = 0.095 * W;   // traced frames: lower-head ink 6.8-7.4 % W (0.12 measured only 4.5 % in a close-up render)   // stroke (half outside = 0.048 W) + ink copy offset toward the shade
 const LIGHT: P = [-0.6, -0.8];   // painted key from the upper left
@@ -182,7 +182,7 @@ const hairlineY = (lk: Look) => { const h = toLocal(TMPL[tmplOf(lk)].head); retu
  *  crescent (#e1d4de) along the bottom and the right edge. Painted as the shade colour, then the lit colour shifted
  *  toward the upper-left light with a soft edge, so the crescent is left showing on the shade side */
 const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRenderingContext2D, shape: Path2D) => {
-  const lit = skin ?? "#fcf6f1", sh = skin ? mix(skin, "#b9a6bf", 0.35) : "#e1d4de";
+  const lit = skin ?? "#fcf6f1", sh = skin ? mix(skin, "#b9a6bf", 0.4) : "#dccfda";   // narrower band: its darkest tenth measured #e5d9e1 with #e1d4de (ref #e1d4de)
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
