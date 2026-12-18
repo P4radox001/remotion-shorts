@@ -366,7 +366,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   g.lineCap = "round"; g.lineJoin = "round";
   const lifted = (k: number, from: number, to: number) => { const top = SK_C[1] - 0.5 * W, pts: P[] = [];
     for (let i = 0; i < line.length; i++) { const u = i / (line.length - 1); if (u < from || u > to) continue; const [x, y] = line[i]; pts.push([x, y + (top - y) * k]); } return pts; };
-  const strokeP = (p: P[]) => { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); };
+  const strokeP = (p: P[]) => { g.save(); g.clip(skull); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); g.restore(); };
   for (let k = 0; k < 5; k++) {
     g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.5 + 0.25 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
     strokeP(lifted(0.16 + k * 0.15, 0.12 + 0.1 * rnd(sd, 20 + k), 0.75 + 0.2 * rnd(sd, 30 + k)));
@@ -696,7 +696,10 @@ const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: num
   const lens = (hw: number, hh: number) => { out.moveTo(x - hw, y); out.quadraticCurveTo(x, y - 2 * hh, x + hw, y); out.quadraticCurveTo(x, y + 2 * lo, x - hw, y); out.closePath(); };
   let top = 0, bot = 0, tongue = false, hw = 0, hh = 0;
   switch (m) {
-    case 0: g.beginPath(); g.moveTo(x - w(0.06), y); g.lineTo(x + w(0.06), y); g.lineWidth = FL; g.strokeStyle = INK; g.stroke(); return;
+    case 0: {   // the talking slot (reference Kyle "Not"): a rounded bar 0.35 W wide, 0.11-0.14 W tall, dark grey inside, inked
+      g.beginPath(); g.roundRect(x - w(0.175), y - w(0.025), w(0.35), w(0.11), w(0.055)); g.fillStyle = "#4a4446"; g.fill();
+      g.lineWidth = 0.026 * W; g.strokeStyle = INK; g.stroke(); return;
+    }
     case 1: hw = w(0.04); hh = w(0.05); out.ellipse(x, y + hh * 0.3, hw, hh, 0, 0, Math.PI * 2); break;
     case 2: hw = w(0.12); hh = w(0.035); lo = w(0.05); lens(hw, hh); top = 5; break;
     case 3: hw = w(0.16); hh = w(0.05); lo = w(0.075); lens(hw, hh); top = 6; bot = 5; tongue = true; break;
