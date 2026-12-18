@@ -452,13 +452,13 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
   // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
-  const hd = lk.hat ? 0.06 * W : 0;
+  const hd = 0;   // the features now sit low enough (lids at 0.56) to clear any brim; the old extra drop under hats pushed the eyes into the moustache
   const BY = Math.max(-RY + 0.56 * HH + hd - 0.11 * W, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
   // with glasses the lens top must clear the brows by a visible gap (else hairline, brows and frames merge into one dark
   // band when the head is small): the eyes drop until it does, the mouth follows by half
   // reference Kyle (the frame the user sent): lids at 0.56 of the head height, brows 0.11 W above them, mouth at 0.72
   const ey0 = -RY + 0.56 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
-  const EY = ey0 + gl, MY = -RY + 0.72 * HH + hd * 0.6 + gl * 0.5;
+  const EY = ey0 + gl, MY = -RY + 0.72 * HH + (lk.mustache ? 0.03 * W : 0) + hd * 0.6 + gl * 0.5;   // a moustache needs room between the eyes and the mouth
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -496,21 +496,28 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   }
   // mouth
   const mx = sx * 1.05, mw = (k: number) => k * W;
+  /** a filled crescent from (x0,y0) to (x1,y1): its middle sags by `sag` (negative = arches up), `th` thick at the middle,
+   *  pointed ends; mouth marks are a soft dark grey-brown, not the black of the eyes and brows (reference crops) */
+  const crescent = (x0: number, y0: number, x1: number, y1: number, sag: number, th: number) => {
+    const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2 + sag * 2;
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cxm, cym - th, x1, y1); g.quadraticCurveTo(cxm, cym + th, x0, y0); g.closePath();
+    g.fillStyle = MOUTH_MARK; g.fill(); g.fillStyle = INK;
+  };
   g.lineWidth = FL;
   if (po.mouth !== undefined) { drawTalkMouth(g, mx, MY, po.mouth); g.fillStyle = INK; g.strokeStyle = INK; }
   else switch (face) {
     case "deadpan": case "dots": case "closed": {   // reference: a small filled oval, 0.12 W wide, ~0.035 W thick
       g.beginPath(); g.ellipse(mx, MY + 0.008 * W, mw(0.058), 0.019 * W, 0, 0, Math.PI * 2); g.fill(); break;
     }
-    case "smug": g.beginPath(); g.moveTo(mx - mw(0.04), MY + 2); g.quadraticCurveTo(mx + mw(0.04), MY + 12, mx + mw(0.1), MY - 6); g.stroke(); break;
-    case "happy": g.beginPath(); g.moveTo(mx - mw(0.09), MY - 6); g.quadraticCurveTo(mx, MY + 20, mx + mw(0.09), MY - 6); g.stroke(); break;
+    case "smug": crescent(mx - mw(0.06), MY + 3, mx + mw(0.12), MY - 12, 0.024 * W, 0.044 * W); break;   // tilted, one end up
+    case "happy": crescent(mx - mw(0.1), MY - 2, mx + mw(0.1), MY - 12, 0.034 * W, 0.046 * W); break;   // wide, thick, the right end a little higher
     case "shock": case "worried": {
       const w2 = face === "shock" ? mw(0.145) : mw(0.08); g.beginPath();
       for (let i = 0; i <= 24; i++) { const u = i / 24, x = mx - w2 + 2 * w2 * u, y = MY + 6 * Math.sin(u * Math.PI * 4); i ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.lineWidth = FL * 0.9; g.stroke(); break;
     }
-    case "frown": g.beginPath(); g.moveTo(mx - mw(0.075), MY + 8); g.quadraticCurveTo(mx, MY - 16, mx + mw(0.075), MY + 8); g.stroke(); break;
-    case "angry": g.beginPath(); g.moveTo(mx - mw(0.07), MY + 6); g.quadraticCurveTo(mx, MY - 6, mx + mw(0.07), MY + 6); g.stroke(); break;
+    case "frown": crescent(mx - mw(0.075), MY + 8, mx + mw(0.075), MY + 8, -0.03 * W, 0.03 * W); break;
+    case "angry": crescent(mx - mw(0.07), MY + 6, mx + mw(0.07), MY + 6, -0.015 * W, 0.03 * W); break;
     case "talk": case "grin": {
       const w2 = face === "grin" ? mw(0.215) : mw(0.15), h2 = face === "grin" ? 0.13 * W : 0.08 * W;
       const p = new Path2D(); p.moveTo(mx - w2, MY - 8); p.lineTo(mx + w2, MY - 8); p.quadraticCurveTo(mx + w2, MY - 8 + h2 * 1.3, mx, MY - 8 + h2 * 1.3); p.quadraticCurveTo(mx - w2, MY - 8 + h2 * 1.3, mx - w2, MY - 8); p.closePath();
@@ -530,7 +537,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     g.fillStyle = "#8fc8f0"; g.fill(); g.lineWidth = 6; g.stroke(); g.fillStyle = INK;
   }
   if (lk.mustache) {   // a brush moustache between the eyes and the mouth: two lobes, own ink
-    const my = MY - 0.08 * W, mx2 = sx * 1.05, p: P[] = [];
+    const my = MY - 0.045 * W, mx2 = sx * 1.05, p: P[] = [];   // just above the mouth, clear of the eyes
     for (let i = 0; i <= 20; i++) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my - 0.045 * W * (1 - u * u) - 0.014 * W * Math.cos(u * Math.PI * 2)]); }
     for (let i = 20; i >= 0; i--) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my + 0.06 * W * (1 - Math.abs(u) ** 1.5) + 0.012 * W * Math.abs(Math.sin(u * Math.PI * 2))]); }
     inkedVar(g, p, lk.mustache, 0.012 * W, 0.018 * W);
@@ -688,7 +695,7 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
 // Dark maroon inside, ink outline as heavy as the face marks, teeth as separate white blocks with gaps (top row; both
 // rows when wide open), a pink tongue in the widest shapes. 0 slot, 1 small o, 2 narrow lens + top teeth, 3 wide lens +
 // both rows + tongue, 4 tall O + top teeth, 5 wide open D + top teeth + tongue.
-const MOUTH_IN = "#4a1424", TONGUE = "#e58a98";
+const MOUTH_IN = "#4a1424", TONGUE = "#e58a98", MOUTH_MARK = "#4a3e40";
 const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: number) => {
   const w = (k: number) => k * W, out = new Path2D();
   // lens: upper edge peaks hh above the corners, lower edge bottoms out lo below them (quadratic control at twice that)
@@ -697,8 +704,9 @@ const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: num
   let top = 0, bot = 0, tongue = false, hw = 0, hh = 0;
   switch (m) {
     case 0: {   // the talking slot (reference Kyle "Not"): a rounded bar 0.35 W wide, 0.11-0.14 W tall, dark grey inside, inked
-      g.beginPath(); g.roundRect(x - w(0.175), y - w(0.025), w(0.35), w(0.11), w(0.055)); g.fillStyle = "#4a4446"; g.fill();
-      g.lineWidth = 0.026 * W; g.strokeStyle = INK; g.stroke(); return;
+      g.beginPath(); g.roundRect(x - w(0.175), y - w(0.025), w(0.35), w(0.11), w(0.055)); g.fillStyle = "#6b6264"; g.fill();
+      g.lineWidth = 0.008 * W; g.strokeStyle = "#4d4547"; g.stroke();   // no black outline in the reference, only a darker edge
+      g.beginPath(); g.moveTo(x - w(0.1), y + w(0.0)); g.lineTo(x + w(0.12), y + w(0.0)); g.lineWidth = 0.008 * W; g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineCap = "round"; g.stroke(); return;
     }
     case 1: hw = w(0.04); hh = w(0.05); out.ellipse(x, y + hh * 0.3, hw, hh, 0, 0, Math.PI * 2); break;
     case 2: hw = w(0.12); hh = w(0.035); lo = w(0.05); lens(hw, hh); top = 5; break;
