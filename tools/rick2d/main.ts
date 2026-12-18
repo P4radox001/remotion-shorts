@@ -12,7 +12,12 @@ const cell = (col: number, row: number, lk: Look, po: Pose, label: string, k = 0
   g.save(); g.translate(130 + col * 250, 420 + row * 430); g.scale(k, k); drawRick(g, lk, po); g.restore();
   g.fillStyle = "#222"; g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(label, 130 + col * 250, 440 + row * 430);
 };
-if (location.search.includes("cast2")) {   // ?cast2: the story cast, big, for side-by-side with the originals
+if (location.search.includes("gturn")) {   // ?gturn: the old lady and Kyle turning, big
+  const GR: Look = { top: "#9a7fc4", topStyle: "vest", accent: "#f1e8d6", buttons: 4, hair: "#d9d4cf", hairStyle: "bun", glasses: "round", seed: 7 };
+  const KY: Look = { top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle" };
+  g.fillStyle = "#e9e4da"; g.fillRect(0, 0, 1800, 2200);
+  [0, 0.3, 0.55, 0.8, 1].forEach((t, i) => { for (const [r, lk] of [[0, GR], [1, KY]] as [number, Look][]) { g.save(); g.translate(180 + i * 360, 1050 + r * 1050); g.scale(0.85, 0.85); drawRick(g, lk, { face: "deadpan", turn: t }); g.restore(); } });
+} else if (location.search.includes("cast2")) {   // ?cast2: the story cast, big, for side-by-side with the originals
   const L: [Look, Pose][] = [
     [{ top: "#d8302c", topStyle: "shirt", hair: "#8a5228", hairStyle: "side", seed: 11, tmpl: "kyle", nameTag: "KYLE", patch: "#2f7fd0" }, { face: "talk", turn: 0.1, mouth: 2, prop: { kind: "ticket", hand: -1 }, handL: [-0.3 * 316, -1010 + 0.55 * 316] }],
     [{ top: "#9a7fc4", topStyle: "vest", accent: "#f1e8d6", buttons: 4, hair: "#d9d4cf", hairStyle: "bun", glasses: "round", seed: 7 }, { face: "grin", turn: 0.3 }],
