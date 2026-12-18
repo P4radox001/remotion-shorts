@@ -182,10 +182,10 @@ const Inner: React.FC = () => {
   }
   S.cast.forEach((k, i) => {
     if (sec !== 6) { k.place(0, 0, cam.position, false); return; }
-    const x = -1.6 + i * 0.8, p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i) };
-    k.draw(CAST[i], p); k.place(x, -0.3 + 0.1 * (i % 2), cam.position);
+    const x = -1.12 + i * 0.56, p: Pose = { face: CAST_FACES[i], turn: -x * 0.12, blink: blink4(f, 30 + i), ...idle(f, 30 + i) };
+    k.draw(CAST[i], p); k.place(x, i % 2 ? -0.35 : 0.15, cam.position);   // a staggered row, all five in the vertical frame
   });
-  if (sec === 6) { camPos = lerp3([0, 1.1, 4.9], [0, 1.1, 4.4], ease((f - 1020) / 90)); look = [0, 0.9, 0]; S.man.place(0, 0, cam.position, false); }
+  if (sec === 6) { camPos = lerp3([0, 1.15, 7.4], [0, 1.15, 6.9], ease((f - 1020) / 90)); look = [0, 0.95, 0]; S.man.place(0, 0, cam.position, false); }
   if (sec !== 3 && sec !== 4 && sec !== 6) {   // standing sections: a near-static hold with a slight sway (research P081)
     const add = (p: Pose, seed: number): Pose => { const i = idle(f, seed); return { ...p, headTilt: (p.headTilt ?? 0) + i.headTilt, lean: (p.lean ?? 0) + i.lean, bob: (p.bob ?? 0) + i.bob }; };
     man = add(man, 3); if (woman) woman = add(woman, 7);
