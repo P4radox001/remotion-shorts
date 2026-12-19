@@ -61,7 +61,7 @@ const Scene: React.FC = () => {
   const c = camAt(keys, (f - t0) / FPS);
   c.pos[1] += 0.3; c.look[1] -= 0.05;   // a touch higher, looking down past the tall grass so the feet show
   cam.fov = c.fov; cam.updateProjectionMatrix(); cam.position.set(...c.pos); cam.lookAt(...c.look);
-  scene.fog = S.set.fog; scene.background = S.set.bg; scene.environment = envMap(gl); scene.environmentIntensity = 0.3;
+  scene.fog = S.set.fog; scene.background = S.set.bg; scene.environment = envMap(gl); scene.environmentIntensity = 0.1;   // grey room light flattened the shade (light round 2)
   const sitting = f >= SHOT.D;
   ORDER.forEach((n, i) => {
     const card = S.cards[i], lk = RICK_CAST[n].look, B = buildOf(n), id = idle(f, 3 + i * 4), blink = blink4(f, 11 + i * 7);
