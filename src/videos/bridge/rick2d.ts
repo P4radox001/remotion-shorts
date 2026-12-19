@@ -679,7 +679,7 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const S = shoulder(s, turn); let Hd: P = t ?? restHand(s, turn);
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + 0.5 : ARM / 2;   // a hanging arm is a straight line
-    const E = joint(S, Hd, LA, LA, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
+    const E = joint(S, Hd, LA, LA, Math.abs(turn) > 0.5 ? (j) => -j[0] * Math.sign(turn) : (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down; in profile it points back
     limb(g, [S, E, Hd], AW * INKK);
     const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
     if (one && grip === "fist") drawProp(g, one, Hd, s);   // the handle goes under the hand ball: it passes through the fist
@@ -731,34 +731,38 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
 
 /** a walk cycle pose: phase 0..1 per two steps, dir = facing (-1, 0, 1); feet planted while in contact */
 /** side-walk stride: the feet are ~1.1 head widths apart at full stride (motion_report.md, walk strips) */
-export const WALK_STRIDE = 0.5 * W;
+export const WALK_STRIDE = 0.6 * W;   // long steps: the legs open to a wide V at contact
 /** a walk cycle pose: phase 0..1 per two steps, turn = facing; feet planted while in contact (shading_walk_report.md):
  *  wide stride, head bob 0.18 W peak to peak (highest at the wide stride, lowest at passing), the rear foot kicks up
  *  behind, the arms swing ~38 deg opposite the legs (the back arm straight, the front one a little bent), lean 7 deg */
-export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pose => {
-  const ph = ((phase % 1) + 1) % 1, side = Math.abs(turn) > 0.5;
+export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE, legK = 1): Pose => {
+  // studied frame by frame on a side walk (cowboy, Second Draw 22.3-23.9 s, 30 fps, 11-12 f per step): the body stays
+  // upright, the stride is long and the front foot lands on a straight leg; the swinging foot first kicks up behind
+  // (heel near knee height) and then reaches forward; the arms swing from the shoulder with the elbow bent, beside the
+  // body, opposite the legs. legK scales stride and kick for short- or long-legged builds.
+  const ph = ((phase % 1) + 1) % 1, side = Math.abs(turn) > 0.5, st = stride * legK;
   const foot = (p: number): P => {
-    if (!side) { const l = Math.max(0, Math.sin(p * Math.PI * 2)) * 40; return [0, l]; }
+    if (!side) { const l = Math.max(0, Math.sin(p * Math.PI * 2)) * 40 * legK; return [0, l]; }
     const d = Math.sign(turn);
-    if (p < 0.5) return [d * stride * (1 - 4 * p), 0];                          // planted: slides back as the body moves on
+    if (p < 0.5) return [d * st * (1 - 4 * p), 0];                               // planted: slides back as the body moves on
     const u = (p - 0.5) * 2, e = u * u * (3 - 2 * u);
-    return [d * stride * (-1 + 2 * e), 72 * Math.sin(Math.PI * u ** 0.7)];      // the lift peaks early: the rear foot kicks up
+    return [d * st * (-1 + 2 * e), 0.5 * W * legK * Math.sin(Math.PI * u ** 0.45)];   // kicks up behind early, then reaches
   };
   const a = foot(ph), b = foot((ph + 0.5) % 1);
   const fx = (s: number) => (side ? 0 : s * 0.15 * W);
   // measured with study/scripts/track_head.py: side walk (cowboy, Second Draw 21.6 s) bob 0.177 W p-p, smooth sine,
   // 11 f per step, body surging 0.22 W p-p along the walk; front walk (guard, Prisoner Who Tunneled 45.7 s) bob only
   // 0.054 W, side-to-side sway 0.096 W p-p, 12 f per step
-  const bob = (side ? 0.175 : 0.054) * W * Math.sin(ph * Math.PI * 2) ** 2 - (side ? 0.04 : 0.012) * W;
+  const bob = (side ? 0.175 : 0.054) * W * legK * Math.sin(ph * Math.PI * 2) ** 2 - (side ? 0.04 : 0.012) * W;
   const shift = side ? Math.sign(turn) * 0.11 * W * Math.sin(ph * Math.PI * 4) : 0.025 * W * Math.sin(ph * Math.PI * 2);   // + the rock below = 0.096 W p-p at the head (0.048 + 3 deg gave 0.254)
   const d = Math.sign(turn) || 1;
-  const hand = (s: number, ang: number): P => {   // body-local shoulder + a swung arm, then into the bobbing frame
-    const S = shoulder(s, turn), r = ARM * (ang > 0 ? 0.86 : 0.96), a2 = (ang * Math.PI) / 180;
-    return [S[0] + d * Math.sin(a2) * r, S[1] + Math.cos(a2) * r + bob];
+  const hand = (s: number, ang: number): P => {   // upper arm swung by ang (deg, + forward), forearm bent forward
+    const S = shoulder(s, turn), L = ARM / 2, a1 = (ang * Math.PI) / 180, bend = ((55 + 30 * Math.max(0, ang) / 38) * Math.PI) / 180;
+    return [S[0] + d * (L * Math.sin(a1) + L * Math.sin(a1 + bend)), S[1] + L * Math.cos(a1) + L * Math.cos(a1 + bend) + bob];
   };
-  const swing = 38 * Math.cos(ph * Math.PI * 2);   // + = forward; the left arm goes back while the left foot is forward
+  const swing = 36 * Math.cos(ph * Math.PI * 2);   // + = forward; the left arm goes back while the left foot is forward
   return {
-    turn, bob, lean: side ? d * 7 : 0.8 * Math.sin(ph * Math.PI * 2), shiftX: shift,
+    turn, bob, lean: side ? d * 2 : 0.8 * Math.sin(ph * Math.PI * 2), shiftX: shift,
     footL: [a[0] + fx(-1) - (a[1] > 0 ? shift * 0.5 : shift), a[1]], footR: [b[0] + fx(1) - (b[1] > 0 ? shift * 0.5 : shift), b[1]],
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
