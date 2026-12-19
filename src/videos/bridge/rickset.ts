@@ -412,7 +412,7 @@ export const buildFort = (): SetKit => {
   // round 2: 0.55 fill + 3.1 sun measured 1.21 on the tower with warm shade (B-R -22); the grey room environment
   // (RickCastTest, 0.3) also filled the shade with neutral light. Fill 0.32 and bluer, sun 3.4, environment 0.1.
   root.add(new THREE.HemisphereLight("#6a98f2", "#55684a", 0.32));
-  const sun = new THREE.DirectionalLight("#ffdba6", 3.4); sun.position.set(-9, 9, 6); sun.target.position.set(0, 0, -2); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight("#ffe7c4", 3.4); sun.position.set(-9, 9, 6);   // round 3: #ffdba6 turned the stone muddy brown sun.target.position.set(0, 0, -2); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 40;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4; root.add(sun, sun.target);
   const marks = { boss: new THREE.Vector3(-0.4, 0, -1.0), worker: new THREE.Vector3(0.9, 0, 0.2) };

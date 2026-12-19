@@ -86,7 +86,7 @@ const Scene: React.FC = () => {
 
 export const RickCastTest: React.FC = () => (
   <AbsoluteFill style={{ background: "#8fc0ef" }}>
-    <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0 }} camera={{ fov: 45, near: 0.05, far: 400 }}>
+    <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }} camera={{ fov: 45, near: 0.05, far: 400 }}>
       <Scene />
     </ThreeCanvas>
   </AbsoluteFill>
