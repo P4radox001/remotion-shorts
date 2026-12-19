@@ -276,8 +276,12 @@ const skyTex = () => canvasTex(2048, 1024, (g) => {
 // (r 75) and the sky sphere (r 140), at 5-20 deg elevation, so they read as big clouds far away, not a smear.
 const addClouds = (root: THREE.Group) => {
   const maps = [0, 1, 2, 3].map((k) => cloudHD(k));
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + rnd(i * 7.3) * 0.35, d = 105 + rnd(i * 3.7) * 25, el = (5 + rnd(i * 5.1) * 15) * Math.PI / 180;
+  // the fort shots look toward -z (azimuth -90 deg) and see sky from ~10 deg (wall top) to ~22 deg, so most clouds
+  // go in that arc and band; a few more round the rest of the horizon for wide or turned shots
+  for (let i = 0; i < 20; i++) {
+    const front = i < 12;
+    const a = front ? -Math.PI / 2 + (i / 11 - 0.5) * 1.5 + (rnd(i * 7.3) - 0.5) * 0.12 : ((i - 12) / 8) * Math.PI * 2 + rnd(i * 7.3) * 0.4;
+    const d = 105 + rnd(i * 3.7) * 25, el = (front ? 11 + rnd(i * 5.1) * 13 : 5 + rnd(i * 5.1) * 15) * Math.PI / 180;
     const w = 26 + rnd(i * 9.2) * 26;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps[i % 4], transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     m.position.set(Math.cos(a) * d, 2 + Math.tan(el) * d, Math.sin(a) * d); m.scale.set(w, w / 2, 1);
