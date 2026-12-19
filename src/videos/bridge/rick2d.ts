@@ -767,6 +767,45 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE, legK
     handL: side ? hand(-1, -swing) : undefined,
     handR: side ? hand(1, swing) : undefined,
   };
+};
+
+/** run cycle: phase 0..1 = two steps (about 16 frames at 30 fps: 7-8 f per step, faster than the 11-12 f walk).
+ *  Studied on a running shot (Levels of Pirate Cannonballs, 8.9-10.1 s): the knees come up high (thigh near level),
+ *  the rear foot kicks up behind, both feet leave the ground between steps, the elbows stay bent about square and the
+ *  arms pump hard opposite the legs (hands between chest and waist), the body leans a little forward and bobs more
+ *  than in the walk. legK scales stride, kick and knee lift for short- or long-legged builds. */
+export const RUN_STRIDE = 0.55 * W;
+export const runPose = (phase: number, turn: number, stride = RUN_STRIDE, legK = 1): Pose => {
+  const ph = ((phase % 1) + 1) % 1, side = Math.abs(turn) > 0.5, st = stride * legK, d = Math.sign(turn) || 1;
+  const foot = (p: number): P => {
+    if (!side) {   // seen from the front: a knee comes straight up, the other foot pushes off
+      const u = (p % 0.5) / 0.5, up = p < 0.5 ? Math.sin(Math.PI * u) : 0;
+      return [0, 0.62 * W * legK * up ** 0.7];
+    }
+    if (p < 0.32) return [d * st * (1 - 2 * p / 0.32), 0];                     // short contact: slides back fast
+    const u = (p - 0.32) / 0.68, v = Math.min(1, u * 1.3), e = v * v * (3 - 2 * v);
+    // first the heel kicks up behind, then the foot is carried forward high under a raised knee (thigh near level)
+    const kick = 0.55 * Math.sin(Math.PI * Math.min(1, u * 2.2)) * (1 - u), knee = Math.sin(Math.PI * u ** 1.36);
+    return [d * st * (-1 + 2 * e), 0.78 * W * legK * Math.max(kick, knee)];
+  };
+  const a = foot(ph), b = foot((ph + 0.5) % 1);
+  const fx = (s: number) => (side ? 0 : s * 0.13 * W);
+  // body: lowest at contact, up in the flight between steps
+  const bob = -0.09 * W * legK * Math.abs(Math.sin(ph * Math.PI * 2)) + 0.03 * W;
+  const swing = 40 * Math.cos(ph * Math.PI * 2);   // + = forward
+  const hand = (s: number, ang: number): P => {   // upper arm swung by ang, forearm bent ~95 deg forward and up
+    const S = shoulder(s, turn), L = ARM / 2, a1 = (ang * Math.PI) / 180, bend = ((80 + 15 * Math.max(0, -ang) / 40) * Math.PI) / 180;
+    if (!side) {   // front: the fists pump in front of the body, one up at the chest while the other drops to the waist
+      const up = (Math.sin(a1) + 1) / 2;
+      return [s * (0.2 - 0.06 * up) * W, S[1] + L * (1.15 - 0.55 * up) + bob];
+    }
+    return [S[0] + d * (L * Math.sin(a1) + L * Math.sin(a1 + bend)), S[1] + L * Math.cos(a1) + L * Math.cos(a1 + bend) + bob];
+  };
+  return {
+    turn, bob, lean: side ? d * 9 : 0, headTilt: side ? 0 : 3 * Math.sin(ph * Math.PI * 2),
+    footL: [a[0] + fx(-1), a[1]], footR: [b[0] + fx(1), b[1]],
+    handL: hand(-1, -swing), handR: hand(1, swing),
+  };
 };// ---- talking mouths (research P151/P164; shapes read frame by frame off a speaking character in Why Astronauts
 // Can't Flush in Space, 27-29 s): only quoted character lines move the mouth, and the shape changes every 1-3 frames.
 // Dark maroon inside, ink outline as heavy as the face marks, teeth as separate white blocks with gaps (top row; both
