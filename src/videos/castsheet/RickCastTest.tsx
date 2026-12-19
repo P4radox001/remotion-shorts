@@ -59,6 +59,7 @@ const Scene: React.FC = () => {
   else if (f < SHOT.D) { t0 = SHOT.C; keys = [{ t: 0, pos: [gx + 0.4, 1.15, 6.2], look: [gx - 0.2, 1.0, 0], fov: 48 }, { t: 3, pos: [gx + 0.2, 1.15, 6.0], look: [gx - 0.3, 1.0, 0], fov: 48 }]; }
   else { t0 = SHOT.D; keys = [{ t: 0, pos: [-0.2, 1.1, 6.4], look: [0, 0.8, 0], fov: 44 }, { t: 4, pos: [0, 1.05, 5.2], look: [0, 0.85, 0], fov: 44 }]; }
   const c = camAt(keys, (f - t0) / FPS);
+  c.pos[1] += 0.3; c.look[1] -= 0.05;   // a touch higher, looking down past the tall grass so the feet show
   cam.fov = c.fov; cam.updateProjectionMatrix(); cam.position.set(...c.pos); cam.lookAt(...c.look);
   scene.fog = S.set.fog; scene.background = S.set.bg; scene.environment = envMap(gl); scene.environmentIntensity = 0.3;
   const sitting = f >= SHOT.D;
