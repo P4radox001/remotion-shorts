@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { cloudHD } from "./paint";
-import { NOINK } from "./ink";
 
 /** image-based light for glossy highlights and soft bounce on the set (P072: props are glossy and volumetric) */
 let envTex: THREE.Texture | undefined;
@@ -285,7 +284,7 @@ const addClouds = (root: THREE.Group) => {
     const w = 26 + rnd(i * 9.2) * 26;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps[i % 4], transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     m.position.set(Math.cos(a) * d, 2 + Math.tan(el) * d, Math.sin(a) * d); m.scale.set(w, w / 2, 1);
-    m.lookAt(0, m.position.y, 0); m.renderOrder = -1; m.layers.set(NOINK);
+    m.lookAt(0, m.position.y, 0); m.renderOrder = -1;   // layer 0: the Rick scenes render only layer 0 (no world ink pass)
     root.add(m);
   }
 };
