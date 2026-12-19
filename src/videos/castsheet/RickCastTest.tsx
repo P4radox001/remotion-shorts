@@ -11,7 +11,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { RickCard, Pose, Face, blink4, idle, stance, StanceKind, walkPose, runPose, WALK_STRIDE, RUN_STRIDE, SU, shadowFor, seatFor, BUILDS, Build } from "../bridge/rick2d";
 import { RICK_CAST, CastName } from "../bridge/rickCast";
-import { buildFort, envMap } from "../bridge/rickset";
+import { buildFort, envMap, woodPlanks } from "../bridge/rickset";
 
 const W = 1080, H = 1920, FPS = 30;
 export const RICKCASTTEST_FRAMES = 16 * FPS;
@@ -40,7 +40,7 @@ const Scene: React.FC = () => {
     const cards = ORDER.map(() => new RickCard(1.2).setShadow(shadowFor("sun")));
     cards.forEach((c) => set.root.add(c.group));
     // a crate per character, its top at the seat height that bends that build's knees square
-    const wood = new THREE.MeshStandardMaterial({ color: "#a47648", roughness: 0.8 });
+    const wood = new THREE.MeshStandardMaterial({ map: woodPlanks(3), roughness: 0.7 });
     const crates = ORDER.map((n) => {
       const h = seatFor(RICK_CAST[n].look.build) * SU * 0.97;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, h, 0.4), wood); m.position.y = h / 2; m.castShadow = m.receiveShadow = true;

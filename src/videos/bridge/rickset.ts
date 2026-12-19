@@ -301,6 +301,82 @@ const hillsTex = () => canvasTex(2048, 512, (g) => {
   for (let i = 0; i < 260; i++) { const x = rnd(i) * 2048, y = 360 + rnd(i + 3) * 120; g.fillStyle = "rgba(40,90,40,0.55)"; g.beginPath(); g.arc(x, y, 4 + 6 * rnd(i + 5), 0, 7); g.fill(); }   // tree dots
   g.fillStyle = "#5f9a4c"; g.fillRect(0, 440, 2048, 72);
 });
+/** stone blocks shared by the colour map and the height map (k = scale: 1 for 1024 x 512, 0.5 for the normal map) */
+const STONE_ROWS = (() => {
+  const rows: { y: number; blocks: { x: number; w: number; c: number }[] }[] = [];
+  for (let r = 0; r < 8; r++) {
+    const blocks: { x: number; w: number; c: number }[] = []; const x0 = -rnd(r * 5.3) * 120, end = 1024 + x0; let x = x0;
+    for (let i = 0; x < end - 1; i++) {   // the row ends exactly 1024 px after it starts, so the copies at +-1024 tile
+      let w = 90 + rnd(r * 31 + i * 7) * 90; if (end - (x + w) < 90) w = end - x; blocks.push({ x, w, c: r * 37 + i }); x += w;
+    }
+    rows.push({ y: r * 64, blocks });
+  }
+  return rows;
+})();
+const rrect = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const paintStone = (g: CanvasRenderingContext2D, k: number, height = false) => {
+  const pal = ["#cfc6b4", "#c3bba9", "#d8d0bf", "#bab3a6", "#cbc0aa", "#c6c3b9"];
+  g.fillStyle = height ? "#000" : "#8f877b"; g.fillRect(0, 0, 1024 * k, 512 * k);
+  for (const row of STONE_ROWS) for (const bl of row.blocks) for (const dx of [0, -1024, 1024]) {
+    const x = (bl.x + dx + 5) * k, y = (row.y + 5) * k, w = (bl.w - 10) * k, h = 54 * k, R = 11 * k, c = bl.c;
+    if (x > 1024 * k || x + w < 0) continue;
+    if (height) {   // pillow: high in the middle, rounded off at the edges
+      const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#d8d8d8"); gr.addColorStop(0.3, "#fff"); gr.addColorStop(1, "#b0b0b0");
+      g.fillStyle = gr; rrect(g, x, y, w, h, R); g.fill(); continue;
+    }
+    const base = new THREE.Color(pal[Math.floor(rnd(c * 1.7) * pal.length)]).multiplyScalar(0.94 + 0.12 * rnd(c * 2.9));
+    g.fillStyle = "#" + base.getHexString(); rrect(g, x, y, w, h, R); g.fill();
+    g.save(); rrect(g, x, y, w, h, R); g.clip();
+    const sh = g.createLinearGradient(0, y, 0, y + h);   // light rim on top, soft dark bottom (pillow)
+    sh.addColorStop(0, "rgba(255,250,236,0.55)"); sh.addColorStop(0.16, "rgba(255,250,236,0.12)"); sh.addColorStop(0.7, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(60,48,36,0.32)");
+    g.fillStyle = sh; g.fillRect(x, y, w, h);
+    const sd = g.createLinearGradient(x, 0, x + w, 0);   // a little darker at the right end
+    sd.addColorStop(0, "rgba(255,250,236,0.10)"); sd.addColorStop(0.85, "rgba(0,0,0,0)"); sd.addColorStop(1, "rgba(60,48,36,0.18)");
+    g.fillStyle = sd; g.fillRect(x, y, w, h);
+    for (let i = 0; i < 5 + Math.floor(rnd(c * 4.1) * 9); i++) {   // pits
+      g.fillStyle = `rgba(95,84,70,${0.18 + 0.2 * rnd(c * 9 + i)})`; g.beginPath();
+      g.ellipse(x + rnd(c * 11 + i) * w, y + 10 * k + rnd(c * 13 + i) * (h - 14 * k), (1.5 + 3 * rnd(c * 17 + i)) * k, (1.2 + 2 * rnd(c * 19 + i)) * k, 0, 0, 7); g.fill();
+    }
+    if (rnd(c * 6.7) < 0.18) {   // a hairline crack
+      g.strokeStyle = "rgba(80,68,56,0.55)"; g.lineWidth = 1.6 * k; g.beginPath(); let cx = x + w * (0.2 + 0.6 * rnd(c * 3.1)), cy = y + 2;
+      g.moveTo(cx, cy); for (let j = 0; j < 4; j++) { cx += (rnd(c * 23 + j) - 0.5) * 18 * k; cy += h / 4; g.lineTo(cx, cy); } g.stroke();
+    }
+    if (rnd(c * 8.3) < 0.2) {   // a chipped corner
+      g.fillStyle = "#8f877b"; g.beginPath(); const cx = rnd(c) < 0.5 ? x : x + w; g.moveTo(cx, y + h); g.lineTo(cx + (cx === x ? 14 : -14) * k, y + h); g.lineTo(cx, y + h - 11 * k); g.fill();
+    }
+    g.restore();
+  }
+};
+/** planks after the originals' deck, pier and crates: warm orange-brown boards of slightly different tones, dark
+ *  seams with a light line under them, fine wavy grain, the odd knot, a row of nail heads near each end */
+export const woodPlanks = (n = 5, rep: [number, number] = [1, 1]) => canvasTex(512, 512, (g) => {
+  const pal = ["#b67e49", "#a87142", "#c08a53", "#9e6a3c", "#b47a45"], ph = 512 / n;
+  for (let i = 0; i < n; i++) {
+    const y = i * ph; g.fillStyle = pal[Math.floor(rnd(i * 3.3 + n) * pal.length)]; g.fillRect(0, y, 512, ph);
+    for (let j = 0; j < 14; j++) {   // grain
+      const gy = y + 4 + rnd(i * 41 + j) * (ph - 8), a = 0.1 + 0.18 * rnd(i * 43 + j);
+      g.strokeStyle = rnd(i * 47 + j) < 0.6 ? `rgba(92,56,28,${a})` : `rgba(255,214,160,${a * 0.8})`; g.lineWidth = 1 + 1.5 * rnd(i * 53 + j);
+      g.beginPath(); for (let x = 0; x <= 512; x += 16) { const yy = gy + 2.2 * Math.sin(x / (40 + 30 * rnd(i + j)) + j); x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke();
+    }
+    if (rnd(i * 5.9 + n) < 0.5) { const kx = 60 + rnd(i * 7.1) * 390, ky = y + ph * (0.3 + 0.4 * rnd(i * 2.2)); g.fillStyle = "rgba(90,52,26,0.55)"; g.beginPath(); g.ellipse(kx, ky, 9, 4.5, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(90,52,26,0.3)"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(kx, ky, 18, 8, 0, 0, 7); g.stroke(); }
+    const top = g.createLinearGradient(0, y, 0, y + ph); top.addColorStop(0, "rgba(255,226,180,0.22)"); top.addColorStop(0.2, "rgba(0,0,0,0)"); top.addColorStop(1, "rgba(60,34,16,0.22)");
+    g.fillStyle = top; g.fillRect(0, y, 512, ph);
+    for (const nx of [22, 490]) for (const nyk of [0.3, 0.7]) { g.fillStyle = "#4a3322"; g.beginPath(); g.arc(nx, y + ph * nyk, 3.2, 0, 7); g.fill(); g.fillStyle = "rgba(255,230,190,0.5)"; g.beginPath(); g.arc(nx - 1, y + ph * nyk - 1, 1.2, 0, 7); g.fill(); }
+    g.fillStyle = "#4b2e17"; g.fillRect(0, y, 512, 3); g.fillStyle = "rgba(255,220,170,0.28)"; g.fillRect(0, y + 3, 512, 1.5);
+  }
+}, rep);
+/** grime at the foot of a wall: earth-brown darkening that fades upward, with moss patches along the bottom */
+const wallFoot = (w: number, h: number) => {
+  const t = canvasTex(1024, 128, (g) => {
+    g.clearRect(0, 0, 1024, 128);
+    const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, "rgba(58,48,32,0.55)"); gr.addColorStop(0.5, "rgba(70,60,40,0.18)"); gr.addColorStop(1, "rgba(70,60,40,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 128);
+    for (let i = 0; i < 90; i++) { const x = rnd(i * 2.1) * 1024, r = 6 + 16 * rnd(i * 3.7), y = 128 - r * (0.3 + 0.6 * rnd(i * 5.3)); g.fillStyle = ["rgba(86,120,52,0.75)", "rgba(104,138,60,0.7)", "rgba(70,100,44,0.7)"][i % 3]; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 40; i++) { g.strokeStyle = "rgba(60,46,30,0.35)"; g.lineWidth = 2; const x = rnd(i * 9.7) * 1024; g.beginPath(); g.moveTo(x, 128); g.lineTo(x + (rnd(i) - 0.5) * 6, 128 - 20 - 50 * rnd(i * 1.3)); g.stroke(); }   // rain streaks
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.receiveShadow = true; return m;
+};
 export const buildFort = (): SetKit => {
   const root = new THREE.Group();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.MeshBasicMaterial({ map: skyTex(), side: THREE.BackSide, fog: false, toneMapped: false }));
@@ -352,18 +428,15 @@ export const buildFort = (): SetKit => {
   for (let i = 0; i < 500; i++) { let x = (rnd(i * 9.1) - 0.5) * 20, z = -5 + rnd(i * 4.3) * 13; if (Math.abs(x - 1.2) < 1.6) x += 3.2 * Math.sign(x - 1.2 || 1);
     mtx.compose(new THREE.Vector3(x, 0.12 + 0.15 * rnd(i), z), q.identity(), new THREE.Vector3(1, 0.7, 1)); flowers.setMatrixAt(i, mtx); flowers.setColorAt(i, col.set(["#ffffff", "#ffe066", "#ffb3c7", "#ffffff"][i % 4])); }
   root.add(flowers);  // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
-  const stone = canvasTex(1024, 512, (g) => {
-    g.fillStyle = "#9a9790"; g.fillRect(0, 0, 1024, 512);
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
-      const x = c * 120 + (r % 2) * 60 - 30, y = r * 64, v = 0.88 + 0.2 * rnd(r * 11 + c);
-      g.fillStyle = `rgb(${Math.min(255, 196 * v) | 0},${Math.min(255, 192 * v) | 0},${Math.min(255, 184 * v) | 0})`; g.fillRect(x + 3, y + 3, 114, 58);
-      g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(x + 3, y + 3, 114, 8);
-    }
-  }, [5, 1.4]);
-  const stoneN = normalTex(512, 256, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, 512, 256); for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) { const x = (c * 120 + (r % 2) * 60 - 30) / 2, y = r * 32; const gr = g.createLinearGradient(0, y, 0, y + 30); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#bbb"); g.fillStyle = gr; g.fillRect(x + 2, y + 2, 56, 28); } g.filter = "blur(1.5px)"; g.drawImage(g.canvas, 0, 0); }, [5, 1.4], 4);
+  // Stone after the originals' paving and walls (study/work/surf_zoom.jpg): pillow-shaped blocks with rounded corners,
+  // uneven widths, a light rim on the top edge and a soft dark one at the bottom, wide soft grey mortar, small pits
+  // and the odd crack or chipped corner; warm and cool beige-greys mixed. Was: one tone, hard rectangles, thin joints.
+  const stone = canvasTex(1024, 512, (g) => paintStone(g, 1), [5, 1.4]);
+  const stoneN = normalTex(512, 256, (g) => paintStone(g, 0.5, true), [5, 1.4], 3);
   const stoneMat = new THREE.MeshStandardMaterial({ map: stone, roughness: 0.85, normalMap: stoneN, normalScale: new THREE.Vector2(1.2, 1.2) });
   const wallW = 18, wallH = 3.4;
   const wall = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, 1.1), stoneMat); wall.position.set(0, wallH / 2, -6); wall.castShadow = wall.receiveShadow = true; root.add(wall);
+  const foot = wallFoot(wallW, 0.7); foot.position.set(0, 0.35, -5.447); root.add(foot);   // behind the gate (-5.44) and banners
   for (let x = -wallW / 2 + 0.35; x < wallW / 2; x += 0.95) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 1.1), stoneMat); m.position.set(x, wallH + 0.25, -6); m.castShadow = true; root.add(m); }
   const gate = sign(2.2, 2.9, (g, W, H) => {
     g.clearRect(0, 0, W, H); const r = W / 2 - 30;
@@ -388,7 +461,7 @@ export const buildFort = (): SetKit => {
   }
   // a wooden hand cart by the path (life-size against the figures, P180)
   const cart = new THREE.Group(); cart.position.set(-2.2, 0, -2.8); cart.rotation.y = 0.5;
-  const plank = std("#a8743f", 0.6);
+  const plank = new THREE.MeshStandardMaterial({ map: woodPlanks(4), roughness: 0.6 });
   const bed = rbox(1.5, 0.12, 0.9, plank, 0.02); bed.position.y = 0.62; cart.add(bed);
   for (const s of [-1, 1]) { const side = rbox(1.5, 0.32, 0.06, plank, 0.015); side.position.set(0, 0.82, s * 0.45); cart.add(side); }
   for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 10, 28), std("#6b4424", 0.6)); wh.position.set(0, 0.38, s * 0.53); wh.castShadow = true; cart.add(wh);
