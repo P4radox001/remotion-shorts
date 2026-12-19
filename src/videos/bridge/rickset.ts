@@ -405,8 +405,12 @@ export const buildFort = (): SetKit => {
   }
   // light: a warm sun high from the front-left, so the wall and faces of the set are lit and shadows fall back-right,
   // + blue sky fill (shadows lean blue, P073)
-  root.add(new THREE.HemisphereLight("#a8cdf5", "#6a8a4a", 1.1));
-  const sun = new THREE.DirectionalLight("#fff0cf", 2.8); sun.position.set(-8, 11, 7); sun.target.position.set(0, 0, -2); sun.castShadow = true;
+  // Measured: our lit and shaded stone came out the same (luma ~165-175, ratio ~1.0) because the 1.1 sky fill lifted
+  // the shade into the top of the tone curve together with the lit side; the originals sit at 1.4-2.5 (P074,
+  // median 2.2). Half the fill, a bluer sky colour and a warmer, slightly lower sun give ~1-2 stops with blue shade
+  // and warm light (P073).
+  root.add(new THREE.HemisphereLight("#7fa8ea", "#5f7350", 0.55));
+  const sun = new THREE.DirectionalLight("#ffdfae", 3.1); sun.position.set(-9, 9, 6); sun.target.position.set(0, 0, -2); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 1; sc.far = 40;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4; root.add(sun, sun.target);
   const marks = { boss: new THREE.Vector3(-0.4, 0, -1.0), worker: new THREE.Vector3(0.9, 0, 0.2) };
