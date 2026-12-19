@@ -19,5 +19,24 @@ export const HAND_CAPS: Record<string, number[]> = {
 };
 // torso fill (inside the ink): the bean of "wrong" (narrow under the chin, long) widened low to the "NEW GUY" bean
 // (Why Astronauts Can't Flush, 17.5 s): widest at ~0.7 head widths below the chin, very round bottom, leaning a little
-export const HAND_TORSO = [-0.21,-0.1, -0.25,0.1, -0.29,0.3, -0.32,0.5, -0.335,0.7, -0.32,0.85, -0.27,0.97, -0.17,1.04, -0.05,1.07,
-  0.07,1.07, 0.19,1.03, 0.28,0.95, 0.325,0.82, 0.33,0.65, 0.31,0.45, 0.27,0.25, 0.23,0.08, 0.19,-0.1, 0,-0.16];
+// 2026-12-19, re-measured on the two clearest torsos in the channel, heads scaled to one width and lined up at the chin
+// (the cop in The Burglar Who Only Moved Furniture at 19.5 s, the blue-shirt man in Your Brain's Secret Idea Zone at
+// 10.5 s): outer bottom ~0.89 W below the chin, ~0.62-0.74 W across right under the chin, sides nearly straight, a round
+// bottom. These are the fill's edge (the ink goes outside it). The old bean ran to 1.16 W and was 0.54 W under the chin.
+// shoulders narrowed to the blue-shirt man (0.62 W across 0.05 below the chin, 0.65 at 0.2): the top tucks in under the
+// head and the sides round out to the full width by ~0.35 W down
+// no neck (the references): the torso's top is tucked behind the lower head and its edges come out from under the
+// head already sloping outward like shoulders, so nothing vertical shows between the chin and the arms
+export const HAND_TORSO = [-0.16,-0.16, -0.235,-0.06, -0.27,0.03, -0.285,0.12, -0.298,0.22, -0.305,0.35, -0.31,0.5, -0.305,0.64, -0.27,0.74, -0.2,0.785, -0.1,0.805, 0,0.81,
+  0.1,0.805, 0.2,0.785, 0.27,0.74, 0.305,0.64, 0.31,0.5, 0.305,0.35, 0.298,0.22, 0.285,0.12, 0.27,0.03, 0.235,-0.06, 0.16,-0.16, 0,-0.2];
+// a bald Rick's head (The Pink Prison Cell Experiment, the prisoner, 6 front frames at ~4-8 s and 28-32 s), outer edge of
+// the ink, averaged, half-symmetrised, chin rounded where the shirt cut it: width 1, top at 0, x centred; 0.956 tall,
+// widest at ~0.45 down, round top (0.57 wide at 0.1 down), broad round chin (0.74 wide at 0.9 down)
+export const BALD_HEAD = [-0.499,0.478, -0.498,0.412, -0.487,0.347, -0.464,0.285, -0.432,0.228, -0.391,0.178, -0.344,0.134, -0.292,0.098, -0.238,0.066, -0.181,0.040, -0.123,0.019, -0.062,0.005, -0.000,0.000, 0.062,0.005, 0.123,0.019, 0.181,0.040, 0.238,0.066, 0.292,0.098, 0.344,0.134, 0.391,0.178, 0.432,0.228, 0.464,0.285, 0.487,0.347, 0.498,0.412, 0.499,0.478, 0.490,0.542, 0.472,0.604, 0.449,0.664, 0.420,0.720, 0.385,0.773, 0.332,0.826, 0.279,0.869, 0.226,0.903, 0.173,0.927, 0.120,0.944, 0.066,0.953, 0.013,0.956, -0.040,0.955, -0.093,0.949, -0.146,0.937, -0.199,0.916, -0.252,0.887, -0.305,0.849, -0.359,0.801, -0.403,0.747, -0.435,0.692, -0.461,0.634, -0.482,0.573, -0.495,0.510];
+
+// the bald Rick's head as an ink ring, measured edge by edge (2026-12-19, the Pink Prison prisoner, 5 front frames):
+// BALD_RI = inner edge (the face) and BALD_TK = ink thickness, every 5 degrees from screen-right, 90 = straight down,
+// in units of the head's outer width, about the outer box centre; the bumps where the neck and arm ink join the ring were
+// cut out and both curves smoothed. Ink: 0.021 on top, 0.028 right, 0.074 under the chin, 0.068 lower left, 0.049 left.
+export const BALD_RI = [0.4682,0.4638,0.4592,0.4548,0.4508,0.4471,0.4435,0.4399,0.4358,0.4312,0.4259,0.4203,0.4146,0.4093,0.4049,0.4020,0.4008,0.4016,0.4042,0.4083,0.4132,0.4184,0.4231,0.4267,0.4289,0.4295,0.4288,0.4272,0.4253,0.4237,0.4231,0.4240,0.4265,0.4307,0.4361,0.4423,0.4486,0.4543,0.4590,0.4624,0.4642,0.4647,0.4642,0.4632,0.4622,0.4616,0.4615,0.4621,0.4632,0.4642,0.4649,0.4647,0.4634,0.4606,0.4566,0.4518,0.4466,0.4417,0.4380,0.4360,0.4360,0.4383,0.4425,0.4484,0.4550,0.4617,0.4677,0.4723,0.4751,0.4759,0.4748,0.4721];
+export const BALD_TK = [0.0282,0.0295,0.0311,0.0330,0.0352,0.0377,0.0405,0.0436,0.0468,0.0501,0.0535,0.0569,0.0601,0.0632,0.0660,0.0685,0.0706,0.0724,0.0736,0.0745,0.0748,0.0748,0.0744,0.0735,0.0724,0.0710,0.0694,0.0676,0.0657,0.0636,0.0616,0.0595,0.0574,0.0552,0.0531,0.0510,0.0489,0.0468,0.0447,0.0426,0.0404,0.0383,0.0362,0.0342,0.0322,0.0303,0.0285,0.0268,0.0253,0.0241,0.0230,0.0221,0.0215,0.0211,0.0209,0.0209,0.0210,0.0213,0.0216,0.0220,0.0224,0.0229,0.0233,0.0236,0.0240,0.0243,0.0246,0.0249,0.0253,0.0257,0.0264,0.0272];

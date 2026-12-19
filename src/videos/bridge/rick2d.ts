@@ -3,7 +3,7 @@
 // flat-filled and not relit by the set). Proportions, face and colours from D:\Ricks Clips\study\anatomy_report.md,
 // timing from motion_report.md. Turning is drawn (features slide round the head, far eye smaller), never a 3D rotation.
 import * as THREE from "three";
-import { TRACED, HAND_CAPS, HAND_TORSO } from "./rickTraced";
+import { TRACED, HAND_CAPS, HAND_TORSO, BALD_HEAD, BALD_RI, BALD_TK } from "./rickTraced";
 
 export const INK = "#302128";   // measured ink core on 58 reference heads (ink_report.md)
 export type P = [number, number];
@@ -20,7 +20,8 @@ export type Look = {
   // armour, belts): one or two per character, drawn in the light line family
   nameTag?: string; patch?: string; lanyard?: string; tie?: string; quilt?: boolean; belt?: string;
   seed?: number;
-  tmpl?: "kyle" | "gone" | "wrong";   // which traced head + hair cap (rickTraced.ts); default from hairStyle
+  tmpl?: "kyle" | "gone" | "wrong";
+  build?: Build | "average" | "slim" | "tall" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
 export type Pose = {
   turn?: number;        // -1 faces screen-left, 0 the lens, 1 screen-right (drawn turn, features slide)
@@ -40,18 +41,35 @@ export type Pose = {
   hatOff?: { t: number; dir?: 1 | -1 };   // the hat was knocked off t frames ago: it lifts, spins and lands (research P085)
   back?: boolean;       // seen from behind: no face, hair down to the nape, plain back of the shirt
   shiftX?: number;      // whole-figure sideways shift (walk surge/sway); planted feet are given already compensated
+  kneeIn?: number;     // the side (-1/1) whose knee bends inward: the free leg of a relaxed stance
+  sit?: number;         // seated: seat height in units from the floor (seatFor(build) bends the knees square); hips drop onto it, knees bend
 };
 
 // ---- measured proportions (units: HH = head height = 300) ----
 const HH = 300, W = HH / 0.95, RX = W / 2, RY = HH / 2;
-// torso traced from a reference frame (HAND_TORSO): 1.06 head widths long below the chin; legs 1.25 HH below it
-const T_LEN = 1.06 * W, LEG_LEN = 1.25 * HH;
-const CHIN = -(LEG_LEN + T_LEN), HEAD_CY = CHIN - RY;
-const T_TOP = CHIN - 0.12 * W, T_BOT = CHIN + T_LEN, T_MAX = 0.3 * W;
-const HIP_Y = T_BOT - 30, HIP_X = 0.29 * W / 2;
-const SH_Y = CHIN + 0.05 * W;   // arms start right under the chin at the torso edge; the root merges with the chin ink
-const ARM = HH * 1.0, LEG = -HIP_Y;
-const LW = 0.068 * W, AW = 0.065 * W, HAND = 0.065 * W;   // limbs: heavy line family, 6-8 % W, peak 6-7 % (ink_report.md)
+// torso measured on the cop and the blue-shirt man (HAND_TORSO): 0.81 head widths long below the chin; the legs take
+// the 0.25 W the torso lost, so the figure stands as tall as before
+// body build (research: torso 42 %..100 % of head width, 47-147 % of head height; figure 2.6-4.7 heads tall): the head
+// stays the same, the torso is scaled in width (w) and length (len), the legs in length (leg)
+export type Build = { w: number; len: number; leg: number };
+export const BUILDS: Record<string, Build> = {
+  average: { w: 1, len: 1, leg: 1 },
+  slim: { w: 0.78, len: 1, leg: 1.1 },
+  tall: { w: 0.85, len: 1.12, leg: 1.4 },
+  heavy: { w: 1.45, len: 1.12, leg: 0.8 },
+  small: { w: 0.85, len: 0.72, leg: 0.55 },
+  long: { w: 1.02, len: 1.4, leg: 0.85 },
+};
+let BW = 1, BL = 1;
+let T_LEN = 0.81 * W, LEG_LEN = 1.3 * W;   // torso bottom to sole 1.2-1.3 W on the references
+let CHIN = -(LEG_LEN + T_LEN), HEAD_CY = CHIN - RY;
+let T_TOP = CHIN - 0.12 * W, T_BOT = CHIN + T_LEN, T_MAX = 0.3 * W;
+let HIP_Y = T_BOT - 30, HIP_X = 0.1 * W;   // legs leave the torso close together and splay to the feet (an A)
+let SH_Y = CHIN - 0.01 * W;   // arms leave the body right where it comes out from under the head (no neck between)
+let ARM = HH * 1.0, LEG = -HIP_Y;
+// limbs measured on four full-body references (study/limbs_compare.jpg): arms 0.035-0.04 W, legs 0.04-0.05 W (a heavy
+// build 0.06), hand balls 0.10-0.12 W across with a small light spot, L feet about 0.19 W long
+let LW = 0.048 * W; const AW = 0.04 * W, HAND = 0.055 * W, FOOT = 0.19 * W;
 // outline measured on 60 reference heads: 5.0 % W on the lit side, 6.8 % on the shade side (line_shape_report.md)
 const OUT_THIN = 0.15 * W, OUT_SHADE = 0.095 * W;   // traced frames: lower-head ink 6.8-7.4 % W (0.12 measured only 4.5 % in a close-up render)   // stroke (half outside = 0.048 W) + ink copy offset toward the shade
 const LIGHT: P = [-0.6, -0.8];   // painted key from the upper left
@@ -96,11 +114,8 @@ const dense = (pts: P[], per = 8): P[] => {
 /** outline weight by the direction the edge faces (ink_report.md, 58 heads): thickest facing down-right (55 deg, screen
  *  y down), thinnest facing the upper-left light; w = 1 within 45 deg of 55 deg, 0 beyond 100 deg */
 const inkW = (nx: number, ny: number, lit: number, shade: number) => {
-  // reference Kyle (the frame the user sent, head 178 px): heaviest straight down under the chin (~8 % there), sides ~4-5 %, the top thinnest (~2-3 %)
-  // one smooth gradient round the shape (user, reference): thinnest at the top of the hair, thickening gradually down the
-  // sides, heaviest under the chin. lit = the top weight, shade = the bottom weight; sides come out ~35 % of the way.
-  const u = (1 + ny / Math.hypot(nx, ny)) / 2;   // 0 facing up .. 1 facing down
-  return lit + (shade - lit) * u ** 1.5;
+  const a = (Math.atan2(ny, nx) * 180) / Math.PI, d = Math.abs(((a - 55 + 540) % 360) - 180);
+  return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
 type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path2D) => void);
@@ -122,12 +137,7 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
   if (only !== "ink") { if (typeof fill === "function") fill(g, shape); else { g.fillStyle = fill; g.fill(shape); } }
   return shape;
 };
-// outline weights at a 450 px head (autoInk scales them with screen size). Read off the reference close-up of Kyle (head
-// 724 px: lit side ~2.5 %, shade side ~2.9 %, chin ~3.3 % of the head width), brought to 450 px with the ^-0.28 rule:
-// the outline is nearly even all round, only a little heavier on the shade side and under the chin (user: "too thick")
-// re-measured by eye on 4 reference close-ups (study/bun_v1, hair_lines_zoom): head and body outlines are both ~3.0-3.6 %
-// at a 450 px head and close to even all round; the body is outlined as heavily as the head (it was 1.8 % on its lit side)
-const HEAD_LIT = 0.02 * W, HEAD_SHADE = 0.062 * W, BODY_LIT = 0.026 * W, BODY_SHADE = 0.042 * W;   // top / bottom weights of the gradient
+const HEAD_LIT = 0.035 * W, HEAD_SHADE = 0.066 * W, BODY_LIT = 0.035 * W, BODY_SHADE = 0.06 * W;   // torso ink on the cop and the blue-shirt man: ~0.04 W on the sides, ~0.06 W under the bottom
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
@@ -146,7 +156,21 @@ const smoothPath = (pts: P[]) => {
   }
   p.closePath(); return p;
 };
-const TORSO_PTS: P[] = []; for (let i = 0; i < HAND_TORSO.length; i += 2) TORSO_PTS.push([HAND_TORSO[i] * W, CHIN + HAND_TORSO[i + 1] * W]);
+let TORSO_PTS: P[] = [];
+const setBuild = (b?: Build | keyof typeof BUILDS) => {
+  const B = typeof b === "string" ? BUILDS[b] ?? BUILDS.average : b ?? BUILDS.average;
+  BW = B.w; BL = B.len;
+  T_LEN = 0.81 * W * B.len; LEG_LEN = 1.3 * W * B.leg; LW = 0.048 * W * (B.w > 1.2 ? 1.25 : 1);
+  CHIN = -(LEG_LEN + T_LEN); HEAD_CY = CHIN - RY;
+  T_TOP = CHIN - 0.12 * W; T_BOT = CHIN + T_LEN; T_MAX = 0.3 * W * B.w;
+  HIP_Y = T_BOT - 30; HIP_X = 0.1 * W * B.w; SH_Y = CHIN - 0.01 * W;
+  ARM = HH * (0.2 + 0.8 * Math.min(1.15, B.len)); LEG = -HIP_Y;   // the arm follows the torso: a hanging hand ends near the torso bottom
+  TORSO_PTS = [];
+  for (let i = 0; i < HAND_TORSO.length; i += 2) { const y = HAND_TORSO[i + 1]; TORSO_PTS.push([HAND_TORSO[i] * W * B.w, CHIN + (y > 0 ? y * B.len : y) * W]); }
+};
+setBuild();
+/** a seat that bends the knees about square for this build (units from the floor) */
+export const seatFor = (b?: Build | keyof typeof BUILDS) => { setBuild(b); const h = LEG * 0.52; setBuild(); return h; };
 /** left and right edge of the traced torso at height y */
 const torsoSpan = (y: number): [number, number] => {
   let lo = Infinity, hi = -Infinity; const n = TORSO_PTS.length;
@@ -226,10 +250,6 @@ const TMPL: Record<Tmpl, { head: number[]; cap: number[]; part: number }> = {
   wrong: { head: TRACED.kyle.head, cap: [...HAND_CAPS.wrong, ...CLOSE_CAP], part: -0.12 },
 };
 const toLocal = (a: number[], dx = 0): P[] => { const o: P[] = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] * W + dx, RY + a[i + 1] * W]); return o; };
-/** hair volume (reference close-ups: the hair is a puffy mass wider than the face, overhanging the head outline at
- *  the sides and the top): the traced cap is blown up around a point low in the head, wider than it is taller */
-const HAIR_VOL: [number, number] = [1, 1];   // no blow-up: the hair stays inside the head (user, reference)
-const volume = (p: P[], cx: number): P[] => { const cy = -0.05 * W; return p.map(([x, y]) => [cx + (x - cx) * HAIR_VOL[0], cy + (y - cy) * HAIR_VOL[1]]); };
 const tmplOf = (lk: Look): Tmpl => lk.tmpl ?? (lk.hat ? "wrong" : lk.hairStyle === "side" ? "wrong" : lk.hairStyle === "bun" ? "gone" : "kyle");   // under a hat: the thin cap (no tuft)
 const headPathT = (lk: Look) => smoothPath(toLocal(TMPL[tmplOf(lk)].head));
 /** the hairline (top of the face fill) near the middle of the face, head-local y */
@@ -285,6 +305,29 @@ const rayPoly = (poly: P[], c0: P, th: number) => {
 const smoothPts = (p: P[], passes: number): P[] => { let q = p; for (let k = 0; k < passes; k++) q = q.map((_, i) => { const a = q[(i - 1 + q.length) % q.length], b = q[i], c2 = q[(i + 1) % q.length]; return [(a[0] + 2 * b[0] + c2[0]) / 4, (a[1] + 2 * b[1] + c2[1]) / 4] as P; }); return q; };
 const FACE_PTS = smoothPts(toLocal(TRACED.kyle.head), 4);
 /** the skull: a full dome on top, Kyle's traced (lopsided) jaw below */
+/** the bald head: the measured Rick's bald outline, as the ink's centre line (outer edge 0.98 W wide, chin on the chin line) */
+const BALD_PTS: P[] = (() => { const o: P[] = [], k = 0.94 * W, top = RY - 0.02 * W - 0.956 * k; for (let i = 0; i < BALD_HEAD.length; i += 2) o.push([BALD_HEAD[i] * k, top + BALD_HEAD[i + 1] * k]); return o; })();
+/** the bald head drawn as the measured ring: the face (inner edge) filled with the head shading, the ink between the inner
+ *  and outer edge with the measured thickness at every angle (x INKK); sq squeezes it sideways for turned views */
+const BALD_GEO = (() => {
+  const n = 360, ri: number[] = [], tk: number[] = [];
+  for (let i = 0; i < n; i++) { const a = i / 5, k = Math.floor(a), f = a - k, j = (k + 1) % 72; ri.push(BALD_RI[k % 72] * (1 - f) + BALD_RI[j] * f); tk.push(BALD_TK[k % 72] * (1 - f) + BALD_TK[j] * f); }
+  let x0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) { const a = (i * Math.PI) / 180, r = ri[i] + tk[i]; x0 = Math.min(x0, r * Math.cos(a)); x1 = Math.max(x1, r * Math.cos(a)); y1 = Math.max(y1, r * Math.sin(a)); }
+  const S = (0.98 * W) / (x1 - x0), cy = RY - y1 * S;
+  return { n, ri, tk, S, cy };
+})();
+const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number) => {
+  const { n, ri, tk, S, cy } = BALD_GEO, inner = new Path2D(), outer = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const a = (i * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), r1 = ri[i] * S, r2 = r1 + tk[i] * S * INKK;
+    const pi: P = [dx + r1 * c * sq, cy + r1 * s], po: P = [dx + r2 * c * sq, cy + r2 * s];
+    i ? inner.lineTo(...pi) : inner.moveTo(...pi); i ? outer.lineTo(...po) : outer.moveTo(...po);
+  }
+  inner.closePath(); outer.closePath();
+  g.fillStyle = INK; g.fill(outer); headFill(g, lk.skin)(g, inner);
+  return inner;
+};
 const SKULL_PTS: P[] = (() => {
   const o: P[] = [], rx = 0.49 * W, ry = 0.5 * W;
   for (let i = 0; i < 72; i++) {
@@ -312,14 +355,12 @@ const facePts = (turn: number): P[] => FACE_PTS.map(([x, y]): P => [x * (1 - 0.4
 const CAP_TOP = RY - 0.97 * W;
 /** the top edge of the face (the hairline) as y(x), from the traced face; x in head-local units */
 const FACE_TOP = (() => {
-  // the hairline traced off the reference Kyle frame the user sent (head 180 px wide, 182 px top to chin): high in the
-  // middle-left (0.29 of the head height), sweeping down over the right temple to eye level (0.54) - the side-swept fringe.
-  // [x px, y px] from that frame; x centre 93.5, head top y 12.
-  const P: [number, number][] = [[14, 83], [20, 80], [26, 77], [32, 74], [38, 72], [44, 70], [50, 68], [56, 67], [62, 65], [68, 65], [74, 64], [80, 64], [86, 64], [92, 65], [98, 66], [104, 67], [110, 68], [116, 69], [122, 70], [128, 72], [134, 76], [140, 81], [146, 85], [152, 89], [158, 94], [164, 100], [170, 106], [176, 111]];
-  const top = SK_C[1] - 0.5 * W, xs = P.map(([x]) => ((x - 93.5) / 180) * W), ys = P.map(([, y]) => top + ((y - 12) / 182) * 0.97 * W);
-  return { x0: xs[0], x1: xs[xs.length - 1], xs, ys };
+  const xs = FACE_PTS.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), n = 48, top: number[] = [];
+  for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, near = FACE_PTS.filter((p) => Math.abs(p[0] - x) < ((x1 - x0) / n) * 1.5); top.push(Math.min(...near.map((p) => p[1]))); }
+  const sm = top.map((_, i) => (top[Math.max(0, i - 1)] + 2 * top[i] + top[Math.min(n, i + 1)]) / 4);
+  return { x0, x1, n, y: sm };
 })();
-const faceTopY = (x: number) => { const { xs, ys } = FACE_TOP; if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+const faceTopY = (x: number) => { const { x0, x1, n, y } = FACE_TOP, u = clamp((x - x0) / (x1 - x0), 0, 1) * n, i = Math.min(n - 1, Math.floor(u)); return y[i] + (y[i + 1] - y[i]) * (u - i); };
 const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
   const back = !!po.back, sd = lk.seed ?? 1, col = lk.hair ?? "#7c4821", t = TMPL[tmplOf(lk)], at = Math.abs(turn);
   if (back) for (const s of [-1, 1]) {   // ears show only from behind
@@ -329,51 +370,50 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
   // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
   // no seam on the lower head, all one white). Back: down to the nape.
-  // turned: behind the face the hair sweeps down round the back of the head to the nape (reference 3/4 and side views),
-  // so the hair wraps the skull instead of ending in a flat cut at brow height
-  const napeY = RY - (back ? 0.16 : 0.27) * W, dx = turn * 0.06 * W, sq = 1 - 0.45 * at, off = turn * 0.24 * W;
+  const napeY = RY - (back ? 0.16 : 0.5) * W, dx = turn * 0.06 * W, sq = 1 - 0.45 * at, off = turn * 0.24 * W;
   const line: P[] = [];
   for (let i = 0; i <= 80; i++) {
     const x = -0.6 * W + (1.2 * W * i) / 80;
     if (back) { line.push([x, napeY + 0.05 * W * (1 - (x / (0.5 * W)) ** 2)]); continue; }
-    const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.2 * W);
-    const yf = faceTopY(xc), e = clamp(d, 0, 1), sweep = e * e * (3 - 2 * e);   // a smooth curve down behind the temple
-    // further back the edge keeps sloping down to the nape instead of running flat (no "bowl cut" edge)
-    const tail = 0.12 * W * clamp((d - 1) / 1.6, 0, 1) ** 1.3;
-    const y = d > 0 ? yf + (napeY + tail - yf) * sweep * Math.min(1, at * 2.2) : Math.min(yf, napeY + 0.02 * W);
+    const xf = (x - off) / sq, xc = clamp(xf, FACE_TOP.x0, FACE_TOP.x1), d = Math.abs(xf - xc) / (0.12 * W);
+    const yf = faceTopY(xc);
+    const y = d > 0 ? yf + (napeY - yf) * clamp(d, 0, 1) : Math.min(yf, napeY + 0.02 * W);
     line.push([x, lk.hat ? Math.min(y, BRIM_Y + 0.05 * W) : y]);
   }
   const capArea = new Path2D(); capArea.moveTo(-W, -2 * W); capArea.lineTo(W, -2 * W); line.slice().reverse().forEach((p) => capArea.lineTo(...p)); capArea.closePath();
   const edge = new Path2D(); line.forEach((p, i) => (i ? edge.lineTo(...p) : edge.moveTo(...p)));
   // the head: the traced hair cap (only ABOVE the hairline: below it the cap would poke out beside the cheeks and the
   // chin as white lumps) joined to the traced face; both inks first, then both fills, so there is no line inside
-  // the hair never goes outside the head (reference: every character's hair sits inside one round head outline; only a
-  // bun or Kyle's tuft sticks out). The head is the round skull; the hair is painted inside it, above the hairline.
-  if (lk.hairStyle !== "bald" && tmplOf(lk) === "kyle" && !lk.hat) {   // Kyle's tuft: the traced cap, kept only where it rises above the dome
-    const tuft = toLocal(t.cap).map(([x, y]): P => [x, y - 0.07 * W]); g.save();   // raised: the round dome sits higher than the traced cap g.beginPath(); g.rect(-0.12 * W, -2 * W, 0.5 * W, 2 * W + SK_C[1] - 0.36 * W); g.clip();
-    const tg = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, 0); tg.addColorStop(0, mix(col, "#ffffff", 0.12)); tg.addColorStop(0.5, col); tg.addColorStop(1, mul(col, 0.62));
-    inkedVar(g, tuft, tg, HEAD_LIT, HEAD_SHADE); g.restore();
+  let skull: Path2D;
+  if (lk.hairStyle === "bald") skull = baldHead(g, lk, 0, 1 - 0.06 * at);
+  else {
+    // same winding for both, so the union path (nonzero) has no hole where they overlap
+    const ccw = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; } return a < 0 ? p.slice().reverse() : p; };
+    const cap = ccw(toLocal(t.cap)), head = ccw(toLocal(t.head)), skin = headFill(g, lk.skin);
+    g.save(); g.clip(capArea); inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "ink"); g.restore();
+    inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "ink");
+    g.save(); g.clip(capArea); const a = inkedVar(g, cap, skin, HEAD_LIT, HEAD_SHADE, "fill"); g.restore();
+    const b = inkedVar(g, head, skin, HEAD_LIT, HEAD_SHADE, "fill");
+    skull = new Path2D(); skull.addPath(a); skull.addPath(b);
   }
-  const skull = inkedVar(g, SKULL_PTS, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
   if (lk.hairStyle === "bald") return;
   g.save(); g.clip(skull); g.clip(capArea);
   const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
   gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
   g.fillStyle = gr; g.fillRect(-W, -2 * W, 2 * W, 4 * W);
-  // strands follow the sweep of the fringe (reference Kyle): copies of the hairline lifted toward the crown, a few darker
-  // strokes and two broad lighter bands, all running from the high side down toward the temple the fringe covers
-  const cx = dx;
-  g.lineCap = "round"; g.lineJoin = "round";
-  const lifted = (k: number, from: number, to: number) => { const top = SK_C[1] - 0.5 * W, pts: P[] = [];
-    for (let i = 0; i < line.length; i++) { const u = i / (line.length - 1); if (u < from || u > to) continue; const [x, y] = line[i]; pts.push([x, y + (top - y) * k]); } return pts; };
-  const strokeP = (p: P[]) => { g.save(); g.clip(skull); g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); g.restore(); };
-  for (let k = 0; k < 5; k++) {
-    g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.5 + 0.25 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
-    strokeP(lifted(0.16 + k * 0.15, 0.12 + 0.1 * rnd(sd, 20 + k), 0.75 + 0.2 * rnd(sd, 30 + k)));
+  // brush texture following the dome: darker strand strokes, broad lighter bands on the lit side
+  const cx = dx, cy = SK_C[1] + 0.02 * W, R = 0.5 * W;
+  g.lineCap = "round";
+  for (let k = 0; k < 7; k++) {
+    const r = 0.72 + 0.27 * (k / 6), a0 = Math.PI * (1.08 + 0.08 * rnd(sd, 20 + k)), a1 = Math.PI * (1.55 + 0.3 * rnd(sd, 30 + k));
+    g.strokeStyle = mul(col, 0.55); g.globalAlpha = 0.45 + 0.3 * rnd(sd, 40 + k); g.lineWidth = 3 + 3 * rnd(sd, 50 + k);
+    g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, a0, a1); g.stroke();
   }
   g.strokeStyle = mix(col, "#fff2e0", 0.5);
-  for (const [k, w, al, f, t] of [[0.42, 14, 0.42, 0.2, 0.62], [0.62, 10, 0.34, 0.28, 0.55]]) { g.globalAlpha = al; g.lineWidth = w; strokeP(lifted(k, f, t)); }
-  g.globalAlpha = 1; void cx;
+  for (const [a0, a1, r, w, al] of [[1.12, 1.32, 0.88, 14, 0.45], [1.34, 1.5, 0.93, 10, 0.38], [1.18, 1.27, 0.76, 8, 0.3]]) {
+    g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * a0, Math.PI * a1); g.stroke();
+  }
+  g.globalAlpha = 1;
   hairCurls(g, col, -0.6 * W, CAP_TOP, 0.6 * W, napeY, sd);
   if (!back && at < 0.6 && hexLum(col) < 0.6) {   // the parting: from the crown toward the fringe (hidden in profile)
     const px = t.part * W * sq + off;
@@ -382,13 +422,13 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   }
   g.restore();
   // the hairline: one ink line along the cap's lower edge
-  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.034 * W * INKK; g.stroke(edge); g.restore();   // hair-face line ~3.4 % (reference)
+  g.save(); g.clip(skull); g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round"; g.lineWidth = 0.05 * W; g.stroke(edge); g.restore();
 };/** front view (|turn| < 0.3): the hair cap traced off Kyle's frame (tuft and all), then the traced face on top, its ink
  *  being the fringe line. This is the look the user picked (2026-12-18); turned and back views use drawHead below. */
 const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   const t = TMPL[tmplOf(lk)], dx = turn * 0.06 * W, sd = lk.seed ?? 1, top = RY - 1.06 * W;
   if (lk.hairStyle !== "bald") {
-    const col = lk.hair ?? "#7c4821", capPts = volume(toLocal(t.cap, dx), dx);
+    const col = lk.hair ?? "#7c4821", capPts = toLocal(t.cap, dx);
     const gr = g.createLinearGradient(-RX * 0.6, top, RX * 0.7, 0);
     gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
     const path = inkedVar(g, capPts, gr, HEAD_LIT, HEAD_SHADE);
@@ -413,6 +453,8 @@ const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
     }
     g.restore();
   }
+  // bald (the plain white study figure): the whole traced head - cap and face as one white shape, no hairline
+  if (lk.hairStyle === "bald") { baldHead(g, lk, dx, 1); return; }
   inkedVar(g, toLocal(t.head), headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
 };
 const rnd = (s: number, k: number) => { const x = Math.sin(s * 91.7 + k * 47.3 + 3.1) * 43758.5453; return x - Math.floor(x); };
@@ -430,9 +472,8 @@ const hairCurls = (g: CanvasRenderingContext2D, col: string, x0: number, y0: num
   g.globalAlpha = 1;
 };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.hairStyle !== "bun") return;
-  // reference buns (4 women, study/women): round, 0.23-0.29 W across (median ~0.27), its centre on the top line of the head (the lower half sinks behind the hair); at a 3/4 turn 0.13-0.17 W toward the back
-  const col = lk.hair ?? "#7c4821", r = 0.135 * W, bx = -turn * 0.2 * W, by = RY - 0.99 * W,   /* centre on the top line of the head: half of it shows, sunk into the hair */ bun: P[] = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; bun.push([bx + r * Math.cos(a), by + r * 0.95 * Math.sin(a)]); }
-  const gr = g.createRadialGradient(bx - 0.3 * r, by - 0.35 * r, 3, bx, by, r * 1.15); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
+  const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), RY - 1.02 * W - 20 + 46 * Math.sin(a)]); }
+  const gr = g.createRadialGradient(-turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
   inkedVar(g, bun, gr, HEAD_LIT, HEAD_SHADE);
 };
 
@@ -442,23 +483,21 @@ const eyeBlink = (g: CanvasRenderingContext2D, x: number, y: number, s: number) 
 /** brow: a thick slanted bar with blunt ends, inner end thicker (0.056 W -> 0.036 W), 0.19 W long, a slight arch;
  *  a > 0 drops the inner end (angry), a < 0 lifts it */
 const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side: number, a: number) => {
-  // reference Kyle: an arch 0.17 W long, ~0.03 W thick in the middle tapering to thin ends, the middle ~0.025 W above the ends
-  const L = (0.17 * W * s) / 2, dy = L * Math.tan(a * DEG), ti = 0.004 * W, to = 0.003 * W;
-  const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy, mx = x, my = y - 0.05 * W + 0.03 * W;   // the arch is drawn lower so its top clears the hairline
-  g.beginPath(); g.moveTo(ix, iy - ti); g.quadraticCurveTo(mx, my - 0.035 * W, ox, oy - to); g.lineTo(ox, oy + to);
-  g.quadraticCurveTo(mx, my + 0.035 * W, ix, iy + ti); g.closePath();
+  const L = (0.19 * W * s) / 2, dy = L * Math.tan(a * DEG), ti = 0.015 * W, to = 0.01 * W;
+  const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy, mx = x, my = y - 7;
+  g.beginPath(); g.moveTo(ix, iy - ti); g.quadraticCurveTo(mx, my - (ti + to) / 2, ox, oy - to); g.lineTo(ox, oy + to);
+  g.quadraticCurveTo(mx, my + (ti + to) / 2, ix, iy + ti); g.closePath();
   g.lineJoin = "round"; g.lineWidth = 3; g.fill(); g.stroke();
 };const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
   // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
-  const hd = 0;   // the features now sit low enough (lids at 0.56) to clear any brim; the old extra drop under hats pushed the eyes into the moustache
-  const BY = Math.max(-RY + 0.56 * HH + hd - 0.11 * W, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
+  const hd = lk.hat ? 0.06 * W : 0;
+  const BY = Math.max(-RY + 0.335 * HH, hairlineY(lk) + (Math.abs(po.turn ?? 0) < 0.3 ? 0.085 : 0.12) * W, lk.hat ? BRIM_Y + 0.13 * W : -Infinity);   // just under the fringe line / the hat brim
   // with glasses the lens top must clear the brows by a visible gap (else hairline, brows and frames merge into one dark
   // band when the head is small): the eyes drop until it does, the mouth follows by half
-  // reference Kyle (the frame the user sent): lids at 0.56 of the head height, brows 0.11 W above them, mouth at 0.72
-  const ey0 = -RY + 0.56 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
-  const EY = ey0 + gl, MY = -RY + 0.72 * HH + (lk.mustache ? 0.03 * W : 0) + hd * 0.6 + gl * 0.5;   // a moustache needs room between the eyes and the mouth
+  const ey0 = -RY + 0.5 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
+  const EY = ey0 + gl, MY = -RY + 0.72 * HH + hd * 0.6 + gl * 0.5;
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
@@ -467,10 +506,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     if (shut || face === "closed") { eyeBlink(g, x, EY, s * (face === "closed" ? 1 : 0.9)); continue; }
     switch (face) {
       case "deadpan": case "talk": {   // half-lid: lid line + half disc below it
-        // reference Kyle (two frames): an egg-shaped eyeball hanging under the lid, 0.09 W wide and ~0.10 W deep below the
-        // lid line, its top hidden by the lid (was a shallow half-moon 0.045 W deep)
-        g.save(); g.beginPath(); g.rect(x - 0.12 * W, EY - 3, 0.24 * W, 0.2 * W); g.clip();
-        g.beginPath(); g.ellipse(x + lk2, EY - 3 + 0.035 * W, 0.046 * W * s, 0.063 * W, 0, 0, Math.PI * 2); g.fill(); g.restore();
+        g.beginPath(); g.ellipse(x + lk2, EY - 2, 0.05 * W * s, 0.045 * W, 0, 0, Math.PI); g.fill();
         g.beginPath(); g.moveTo(x - 0.1 * W * s, EY - 3); g.lineTo(x + 0.1 * W * s, EY - 3); g.lineWidth = FL; g.stroke(); break;
       }
       case "smug": {
@@ -496,28 +532,19 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   }
   // mouth
   const mx = sx * 1.05, mw = (k: number) => k * W;
-  /** a filled crescent from (x0,y0) to (x1,y1): its middle sags by `sag` (negative = arches up), `th` thick at the middle,
-   *  pointed ends; mouth marks are a soft dark grey-brown, not the black of the eyes and brows (reference crops) */
-  const crescent = (x0: number, y0: number, x1: number, y1: number, sag: number, th: number) => {
-    const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2 + sag * 2;
-    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cxm, cym - th, x1, y1); g.quadraticCurveTo(cxm, cym + th, x0, y0); g.closePath();
-    g.fillStyle = MOUTH_MARK; g.fill(); g.fillStyle = INK;
-  };
   g.lineWidth = FL;
   if (po.mouth !== undefined) { drawTalkMouth(g, mx, MY, po.mouth); g.fillStyle = INK; g.strokeStyle = INK; }
   else switch (face) {
-    case "deadpan": case "dots": case "closed": {   // reference: a small filled oval, 0.12 W wide, ~0.035 W thick
-      g.beginPath(); g.ellipse(mx, MY + 0.008 * W, mw(0.058), 0.019 * W, 0, 0, Math.PI * 2); g.fill(); break;
-    }
-    case "smug": crescent(mx - mw(0.06), MY + 3, mx + mw(0.12), MY - 12, 0.024 * W, 0.044 * W); break;   // tilted, one end up
-    case "happy": crescent(mx - mw(0.1), MY - 2, mx + mw(0.1), MY - 12, 0.034 * W, 0.046 * W); break;   // wide, thick, the right end a little higher
+    case "deadpan": case "dots": case "closed": g.beginPath(); g.moveTo(mx - mw(0.06), MY); g.lineTo(mx + mw(0.06), MY); g.stroke(); break;
+    case "smug": g.beginPath(); g.moveTo(mx - mw(0.04), MY + 2); g.quadraticCurveTo(mx + mw(0.04), MY + 12, mx + mw(0.1), MY - 6); g.stroke(); break;
+    case "happy": g.beginPath(); g.moveTo(mx - mw(0.09), MY - 6); g.quadraticCurveTo(mx, MY + 20, mx + mw(0.09), MY - 6); g.stroke(); break;
     case "shock": case "worried": {
       const w2 = face === "shock" ? mw(0.145) : mw(0.08); g.beginPath();
       for (let i = 0; i <= 24; i++) { const u = i / 24, x = mx - w2 + 2 * w2 * u, y = MY + 6 * Math.sin(u * Math.PI * 4); i ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.lineWidth = FL * 0.9; g.stroke(); break;
     }
-    case "frown": crescent(mx - mw(0.075), MY + 8, mx + mw(0.075), MY + 8, -0.03 * W, 0.03 * W); break;
-    case "angry": crescent(mx - mw(0.07), MY + 6, mx + mw(0.07), MY + 6, -0.015 * W, 0.03 * W); break;
+    case "frown": g.beginPath(); g.moveTo(mx - mw(0.075), MY + 8); g.quadraticCurveTo(mx, MY - 16, mx + mw(0.075), MY + 8); g.stroke(); break;
+    case "angry": g.beginPath(); g.moveTo(mx - mw(0.07), MY + 6); g.quadraticCurveTo(mx, MY - 6, mx + mw(0.07), MY + 6); g.stroke(); break;
     case "talk": case "grin": {
       const w2 = face === "grin" ? mw(0.215) : mw(0.15), h2 = face === "grin" ? 0.13 * W : 0.08 * W;
       const p = new Path2D(); p.moveTo(mx - w2, MY - 8); p.lineTo(mx + w2, MY - 8); p.quadraticCurveTo(mx + w2, MY - 8 + h2 * 1.3, mx, MY - 8 + h2 * 1.3); p.quadraticCurveTo(mx - w2, MY - 8 + h2 * 1.3, mx - w2, MY - 8); p.closePath();
@@ -537,7 +564,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
     g.fillStyle = "#8fc8f0"; g.fill(); g.lineWidth = 6; g.stroke(); g.fillStyle = INK;
   }
   if (lk.mustache) {   // a brush moustache between the eyes and the mouth: two lobes, own ink
-    const my = MY - 0.045 * W, mx2 = sx * 1.05, p: P[] = [];   // just above the mouth, clear of the eyes
+    const my = MY - 0.08 * W, mx2 = sx * 1.05, p: P[] = [];
     for (let i = 0; i <= 20; i++) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my - 0.045 * W * (1 - u * u) - 0.014 * W * Math.cos(u * Math.PI * 2)]); }
     for (let i = 20; i >= 0; i--) { const u = -1 + (2 * i) / 20; p.push([mx2 + u * 0.2 * W, my + 0.06 * W * (1 - Math.abs(u) ** 1.5) + 0.012 * W * Math.abs(Math.sin(u * Math.PI * 2))]); }
     inkedVar(g, p, lk.mustache, 0.012 * W, 0.018 * W);
@@ -559,7 +586,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
 };
 
 // ---------------- the whole figure ----------------
-export const restHand = (side: number, turn = 0): P => [side * (0.5 * W) * (1 - 0.25 * Math.abs(turn)) + turn * 14, T_BOT - 0.04 * W];
+export const restHand = (side: number, turn = 0): P => [side * (0.4 * W) * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.8 * W * Math.min(BL, 1.15)];   // references: the hand just clear of the torso side, at the torso bottom   // the arm hangs almost straight, the hand beside the torso's bottom (cop, blue-shirt man)
 /** shoulder: on the torso edge just under the chin, so the arm leaves the side of the bean (never crosses it) */
 export const shoulder = (side: number, turn = 0): P => { const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.75 * Math.abs(turn)) + turn * 0.04 * W, SH_Y]; };   // in profile both shoulders sit near the middle
 /** named hand targets (units from the sole centre); side -1 = screen-left hand */
@@ -576,9 +603,39 @@ export const GEST = {
 };
 export const H_HEIGHT = HH;
 
+/** standing poses that read as relaxed, not stiff (studied on the references: figures rarely stand square to the lens
+ *  or symmetric; the weight sits on one leg, the hips move over it, the body and head tip the other way, the free foot
+ *  rests on its toe with the knee in, and one hand is busy while the other hangs a little bent).
+ *  side = the leg that carries the weight; turn = how far the figure faces screen-right (0.35 = a light 3/4). */
+export type StanceKind = "relaxed" | "hip" | "hips" | "shrug" | "point" | "think" | "present" | "square";
+export const stance = (kind: StanceKind, side: 1 | -1 = 1, turn = 0.35): Pose => {
+  if (kind === "square") return { turn };
+  const free = -side, sh = side * 0.13 * W, d = Math.sign(turn) || 1;
+  // the standing foot sits under the shifted hip; the free foot stays on its own side (legs never cross), a little in
+  // world x: the standing foot under the shifted hip (straight leg), the free foot out to its side on the toe
+  const foot = (s: number, lift: number): P => s === side ? [s * 0.2 * W + turn * 12 - sh, lift] : [s * 0.3 * W + turn * 30 - sh, lift];
+  const legs = side < 0 ? { footL: foot(-1, 0), footR: foot(1, 22) } : { footL: foot(-1, 22), footR: foot(1, 0) };
+  const hang = (s: number): P => { const r = restHand(s, turn); return [r[0] * 0.92, r[1] - 0.07 * W]; };   // a hanging arm a little bent
+  const hands = (l: P | null, r: P | null) => ({ handL: l ?? hang(-1), handR: r ?? hang(1) });
+  const set = (s: number, h: P) => (s < 0 ? hands(h, null) : hands(null, h));
+  const base: Pose = { turn, shiftX: sh, lean: -side * 4.5, headTilt: side * 7, ...legs };
+  switch (kind) {
+    case "relaxed": return { ...base, ...hands(null, null) };
+    case "hip": return { ...base, ...set(side, GEST.hip(side)) };
+    case "hips": return { ...base, lean: 0, headTilt: side * 3, ...hands(GEST.hip(-1), GEST.hip(1)) };
+    case "shrug": return { ...base, lean: 0, headTilt: -side * 7, ...hands(GEST.shrug(-1), GEST.shrug(1)) };
+    case "point": return { ...base, ...set(d, GEST.point(d)) };
+    case "present": return { ...base, ...set(d, GEST.present(d)) };
+    case "think": return { ...base, headTilt: side * 8, ...(side > 0 ? hands([0.05 * W, CHIN + 0.5 * W], GEST.chin(1)) : hands(GEST.chin(-1), [-0.05 * W, CHIN + 0.5 * W])) };
+  }
+};
+
 /** draw one figure with the sole centre at (0,0) */
 /** inkK: line weight multiplier (1 = the weights measured on ~450 px heads); RickCard.autoInk sets it from screen size */
 export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
+  setBuild(lk.build); try { drawRickB(g, lk, po, inkK); } finally { setBuild(); }
+};
+const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
   INKK = inkK; FL = 0.03 * W * Math.min(inkK, 1.15);   // face marks grow less than the contour, or brows and lids merge on small heads
   ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
   if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
@@ -586,18 +643,32 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   if (po.jitter) { g.save(); g.translate(po.jitter[0], po.jitter[1]); drawRick(g, lk, { ...po, jitter: undefined }, inkK); g.restore(); return; }
   const hatFly = !!(po.hatOff && lk.hat), lkHat = lk;
   if (hatFly) lk = { ...lk, hat: undefined };   // the head underneath shows its own hair
-  const turn = clamp(po.turn ?? 0, -1, 1), bob = po.bob ?? 0, lean = (po.lean ?? 0) * DEG;
+  const turn = clamp(po.turn ?? 0, -1, 1), lean = (po.lean ?? 0) * DEG;
+  // seated: the hips land on the seat (the bob drops the whole body), the feet rest on the floor in front of the seat,
+  // the knees fold forward (side) or splay out (front); hands rest on the thighs unless posed
+  const sitting = po.sit != null, sitDrop = sitting ? Math.max(0, -po.sit! - HIP_Y) : 0, bob = (po.bob ?? 0) + sitDrop;
+  if (sitting) {
+    const side = Math.abs(turn) > 0.5, d = Math.sign(turn) || 1, reach = Math.max(0, Math.min(LEG * 0.92, Math.hypot(LEG / 2, LEG / 2)) - po.sit! * 0.55);
+    const ft = (s: number): P => side ? [d * (0.2 * W + reach * 0.75) + s * 0.05 * W, 0] : [s * (0.17 * W + 0.1 * W * Math.abs(turn)) + turn * 0.25 * W, 0];
+    const kneeHand = (s: number): P => side ? [d * (0.28 * W + reach * 0.35) + s * 0.03 * W, -po.sit! - 0.12 * W] : [s * 0.42 * W + turn * 0.15 * W, -po.sit! - 0.08 * W];
+    po = { ...po, footL: po.footL ?? ft(-1), footR: po.footR ?? ft(1), handL: po.handL === undefined ? kneeHand(-1) : po.handL, handR: po.handR === undefined ? kneeHand(1) : po.handR };
+  }
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
   const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
-  const footDef = (s: number): P => [s * (Math.abs(turn) > 0.5 ? 0.06 : 0.15) * W + turn * 10, 0];
+  const footDef = (s: number): P => [s * (Math.abs(turn) > 0.5 ? 0.08 : 0.25 * (1 - 0.4 * Math.abs(turn))) * W + turn * 10, 0];   // feet well outside the hips: an A
   const legs: [number, P][] = [[-1, po.footL ?? [footDef(-1)[0], 0]], [1, po.footR ?? [footDef(1)[0], 0]]];
   const order = turn > 0 ? legs : [...legs].reverse();
   for (const [s, f] of order) {
     // the leg ends at the ankle (half a stroke above the sole) and bends straight into the foot: one ink line, same
     // thickness, round toe (reference feet are an L, not a separate bar); a lifted foot points its toe down
-    const H = hip(s), F: P = [f[0], -f[1] - LW / 2], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : s;
-    const E = joint(H, F, LEG / 2, LEG / 2 + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
-    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = 0.15 * W, tilt = clamp(f[1] / 60, 0, 1) * 55 * DEG;
+    const H = hip(s), F: P = [f[0], -f[1] - LW / 2 - Math.sin(8 * DEG) * FOOT], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : po.kneeIn === s ? -s : s;
+    // seated and seen from the front, the thighs point at the lens and are foreshortened away: the leg drops from the
+    // hip to the foot with only a slight outward knee
+    const dHF = Math.hypot(F[0] - H[0], F[1] - H[1]), fore = sitting && Math.abs(turn) <= 0.5;
+    // reference legs are straight lines when standing: a near-stretched leg is drawn straight, a bent one keeps its knee
+    const LL = fore ? dHF * 0.56 : dHF > 0.86 * LEG ? dHF / 2 + 0.5 : LEG / 2;
+    const E = joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : s * 0.85, fl = FOOT, tilt = (8 + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
     limb(g, [H, E, F], LW * INKK);
     g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
@@ -607,11 +678,13 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   const arm = (s: number, t?: P | null) => {
     const S = shoulder(s, turn); let Hd: P = t ?? restHand(s, turn);
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
-    const E = joint(S, Hd, ARM / 2, ARM / 2, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
+    const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + 0.5 : ARM / 2;   // a hanging arm is a straight line
+    const E = joint(S, Hd, LA, LA, (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down
     limb(g, [S, E, Hd], AW * INKK);
     const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
     if (one && grip === "fist") drawProp(g, one, Hd, s);   // the handle goes under the hand ball: it passes through the fist
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
+    g.beginPath(); g.ellipse(Hd[0] - 0.28 * HAND, Hd[1] - 0.3 * HAND, 0.24 * HAND, 0.17 * HAND, -0.6, 0, Math.PI * 2); g.fillStyle = "rgba(236,226,232,0.75)"; g.fill();   // the light spot on the reference hand balls
     if (one && grip !== "fist") drawProp(g, one, Hd, s);   // flat things are drawn over the hand (it holds them from behind)
     hdAt[s] = Hd;
     
@@ -633,7 +706,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   // head: tilt about the chin, startle throws it back
   g.save(); g.translate(0, HEAD_CY); g.translate(0, RY); g.rotate(((po.headTilt ?? 0) - (po.headBack ?? 0) * 15 * Math.sign(turn || 1)) * DEG); g.translate(0, -RY - (po.headBack ?? 0) * 10);
   drawBun(g, lk, turn);
-  drawHead(g, lk, po, turn);   // one path for every view: round head, hair inside it
+  if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
   if (!po.back) drawFace(g, lk, po);
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
@@ -695,7 +768,7 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE): Pos
 // Dark maroon inside, ink outline as heavy as the face marks, teeth as separate white blocks with gaps (top row; both
 // rows when wide open), a pink tongue in the widest shapes. 0 slot, 1 small o, 2 narrow lens + top teeth, 3 wide lens +
 // both rows + tongue, 4 tall O + top teeth, 5 wide open D + top teeth + tongue.
-const MOUTH_IN = "#4a1424", TONGUE = "#e58a98", MOUTH_MARK = "#4a3e40";
+const MOUTH_IN = "#4a1424", TONGUE = "#e58a98";
 const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: number) => {
   const w = (k: number) => k * W, out = new Path2D();
   // lens: upper edge peaks hh above the corners, lower edge bottoms out lo below them (quadratic control at twice that)
@@ -703,11 +776,7 @@ const drawTalkMouth = (g: CanvasRenderingContext2D, x: number, y: number, m: num
   const lens = (hw: number, hh: number) => { out.moveTo(x - hw, y); out.quadraticCurveTo(x, y - 2 * hh, x + hw, y); out.quadraticCurveTo(x, y + 2 * lo, x - hw, y); out.closePath(); };
   let top = 0, bot = 0, tongue = false, hw = 0, hh = 0;
   switch (m) {
-    case 0: {   // the talking slot (reference Kyle "Not"): a rounded bar 0.35 W wide, 0.11-0.14 W tall, dark grey inside, inked
-      g.beginPath(); g.roundRect(x - w(0.175), y - w(0.025), w(0.35), w(0.11), w(0.055)); g.fillStyle = "#6b6264"; g.fill();
-      g.lineWidth = 0.008 * W; g.strokeStyle = "#4d4547"; g.stroke();   // no black outline in the reference, only a darker edge
-      g.beginPath(); g.moveTo(x - w(0.1), y + w(0.0)); g.lineTo(x + w(0.12), y + w(0.0)); g.lineWidth = 0.008 * W; g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineCap = "round"; g.stroke(); return;
-    }
+    case 0: g.beginPath(); g.moveTo(x - w(0.06), y); g.lineTo(x + w(0.06), y); g.lineWidth = FL; g.strokeStyle = INK; g.stroke(); return;
     case 1: hw = w(0.04); hh = w(0.05); out.ellipse(x, y + hh * 0.3, hw, hh, 0, 0, Math.PI * 2); break;
     case 2: hw = w(0.12); hh = w(0.035); lo = w(0.05); lens(hw, hh); top = 5; break;
     case 3: hw = w(0.16); hh = w(0.05); lo = w(0.075); lens(hw, hh); top = 6; bot = 5; tongue = true; break;
