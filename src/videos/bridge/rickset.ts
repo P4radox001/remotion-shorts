@@ -428,7 +428,8 @@ export const buildFort = (opts: { mow?: [number, number, number, number] } = {})
   blades.count = n; blades.receiveShadow = true; root.add(blades);
   const flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 8, 6), std("#ffffff", 0.5), 500);
   for (let i = 0; i < 500; i++) { let x = (rnd(i * 9.1) - 0.5) * 20, z = -5 + rnd(i * 4.3) * 13; if (Math.abs(x - 1.2) < 1.6) x += 3.2 * Math.sign(x - 1.2 || 1);
-    mtx.compose(new THREE.Vector3(x, 0.12 + 0.15 * rnd(i), z), q.identity(), new THREE.Vector3(1, 0.7, 1)); flowers.setMatrixAt(i, mtx); flowers.setColorAt(i, col.set(["#ffffff", "#ffe066", "#ffb3c7", "#ffffff"][i % 4])); }
+    const low = opts.mow && x > opts.mow[0] && x < opts.mow[1] && z > opts.mow[2] && z < opts.mow[3];   // sit in the short grass, not float over it
+    mtx.compose(new THREE.Vector3(x, low ? 0.03 + 0.03 * rnd(i) : 0.12 + 0.15 * rnd(i), z), q.identity(), new THREE.Vector3(1, 0.7, 1)); flowers.setMatrixAt(i, mtx); flowers.setColorAt(i, col.set(["#ffffff", "#ffe066", "#ffb3c7", "#ffffff"][i % 4])); }
   root.add(flowers);  // the fort wall: stone blocks, crenellations, an arched gate, blue banners, two towers with red roofs
   // Stone after the originals' paving and walls (study/work/surf_zoom.jpg): pillow-shaped blocks with rounded corners,
   // uneven widths, a light rim on the top edge and a soft dark one at the bottom, wide soft grey mortar, small pits
