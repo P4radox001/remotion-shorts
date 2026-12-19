@@ -462,52 +462,65 @@ const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: num
     g.save(); g.clip(grown(vol + 0.022 * W * Math.min(INKK, 1.2))); g.fillStyle = INK; g.fill(region); g.restore();
   }
   g.save(); g.clip(vol > 0 && !patchy ? grown(vol) : inner);
-  // form shading: lit from the upper left, darker toward the back and underneath
-  const gr = g.createRadialGradient(off - 0.2 * W, top + 0.1 * H, 0.02 * W, off - 0.05 * W, top + 0.3 * H, 0.75 * W);
-  gr.addColorStop(0, mix(col, "#ffffff", 0.22)); gr.addColorStop(0.45, col); gr.addColorStop(1, mul(col, 0.72));
+  // shading as in the hair sheet the user picked (study/work/hair_before.png): one diagonal ramp, light upper left
+  const gr = g.createLinearGradient(-0.4 * W, top, 0.45 * W, top + 0.5 * H);
+  // the colouring the user confirmed twice (hair_before.png): this ramp plus one soft white sheen
+  gr.addColorStop(0, mix(col, "#ffffff", 0.14)); gr.addColorStop(0.55, col); gr.addColorStop(1, mul(col, 0.7));
   g.fillStyle = gr; g.fill(region);
   if (cut === "tufts") { g.save(); g.clip(region); g.strokeStyle = mix(col, "#ffffff", 0.3); g.lineWidth = 0.012 * W; for (let k = 0; k < 14; k++) { const x = -0.6 * W + k * 0.09 * W, y = top + H * (0.34 + 0.1 * rnd(lk.seed ?? 1, k)); g.beginPath(); g.arc(x, y, 0.04 * W, 3.6, 5.8); g.stroke(); } g.restore(); }
-  g.save(); g.clip(region);   // one soft sheen band and, for curls, a few curl strokes
-  g.fillStyle = "rgba(255,255,255,0.16)"; g.beginPath(); g.ellipse(off - 0.14 * W, top + 0.12 * H, 0.2 * W, 0.05 * H, -0.35, 0, Math.PI * 2); g.fill();
-  if (!patchy && cut !== "curly") {   // a crisp gloss band round the crown, its lower edge notched like strand tips
-    const R0 = 0.4 * W, cyB = top + 0.5 * W, band = new Path2D(), a0 = Math.PI * 1.15, a1 = Math.PI * 1.62, nT = 9;
-    for (let i = 0; i <= 24; i++) { const a = a0 + ((a1 - a0) * i) / 24; const pt: P = [off * 0.6 + R0 * Math.cos(a), cyB + R0 * 0.95 * Math.sin(a)]; i ? band.lineTo(...pt) : band.moveTo(...pt); }
-    for (let i = nT * 2; i >= 0; i--) { const a = a0 + ((a1 - a0) * i) / (nT * 2), r = R0 - (i % 2 ? 0.07 : 0.035) * W; band.lineTo(off * 0.6 + r * Math.cos(a), cyB + r * 0.95 * Math.sin(a)); }
-    band.closePath(); g.fillStyle = mix(col, "#ffffff", 0.42); g.globalAlpha = 0.4; g.fill(band); g.globalAlpha = 1;
-    g.save(); g.filter = "blur(1px)"; g.beginPath(); for (let i = 3; i <= 14; i++) { const a = a0 + ((a1 - a0) * i) / 24; const pt: P = [off * 0.6 + (R0 - 0.015 * W) * Math.cos(a), cyB + (R0 - 0.015 * W) * 0.95 * Math.sin(a)]; i > 3 ? g.lineTo(...pt) : g.moveTo(...pt); }
-    g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = 0.01 * W; g.lineCap = "round"; g.stroke(); g.restore();
+  g.save(); g.clip(region);   // highlights, part line and, for curls, curl strokes
+  // Reference straight hair (study/part_line_refs.jpg): a part only on straight short cuts, off the middle by 10-35 %
+  // of half the head, long (55-80 % of the way down to the hairline), lower end leaning to the wider side, ink-dark,
+  // tapered; thin dark strands fan out from it toward the sweep; highlights are 2-3 soft streaks of a lighter hair
+  // tone curving along the crown on both sides of the part (no pure white). Curls alone get thin white crescents.
+  const partU2: Partial<Record<Cut, number>> = { part: 0, crop: 0, swoop: 0, bowl: 0 };   // in the middle (user, 2026-12-20)
+  const pu = back || Math.abs(turn) > 0.6 ? undefined : partU2[cut];
+  const R = 0.47 * W, rTop = BALD_GEO.ri[270] * BALD_GEO.S;
+  const headTop = (x: number) => { const d = clamp(x - off * 0.3, -R * 0.97, R * 0.97); return cy - Math.sqrt(R * R - d * d) * (rTop / R); };
+  if (!patchy && cut !== "curly") {
+    const cxB = off * 0.6, cyB = top + 0.5 * W, R0 = 0.47 * W;
+    const ap = pu !== undefined ? Math.atan2(headTop(off + pu * half * sq) - cyB, off + pu * half * sq - cxB) + Math.PI * 2 : Math.PI * 1.5;
+    const streak = (a0: number, a1: number, d: number, alpha: number) => {
+      if (a1 - a0 < 0.05) return;
+      g.beginPath(); for (let i = 0; i <= 16; i++) { const a = a0 + ((a1 - a0) * i) / 16, r = R0 - d; const pt: P = [cxB + r * Math.cos(a), cyB - r * 0.95 + r * 0.6 * (Math.sin(a) + 1)]; i ? g.lineTo(...pt) : g.moveTo(...pt); }   // flatter than the crown, as on c14
+      g.globalAlpha = alpha; g.stroke(); g.globalAlpha = 1;
+    };
+    const lo = Math.PI * 1.08, hi = Math.PI * 1.9;
+    // the sheen: same soft white as the picked sheet, but a crescent that follows the round of the head just inside
+    // the outline (user, 2026-12-20: "the white line curves round with the head"), big on the lit side of the part,
+    // small on the other
+    const crescent = (a0: number, a1: number, r0: number, r1: number, alpha: number) => {
+      const q = new Path2D(), N = 20, pt = (a: number, r: number): P => [cxB + r * Math.cos(a), cyB + r * 0.95 * Math.sin(a)];
+      for (let i = 0; i <= N; i++) { const a = a0 + ((a1 - a0) * i) / N, k = Math.sin((Math.PI * i) / N); const p2 = pt(a, r0 - (r0 - r1) * (0.25 + 0.75 * k)); i ? q.lineTo(...p2) : q.moveTo(...p2); }
+      for (let i = N; i >= 0; i--) q.lineTo(...pt(a0 + ((a1 - a0) * i) / N, r0));
+      q.closePath(); g.save(); g.filter = `blur(${(0.006 * W).toFixed(1)}px)`; g.fillStyle = `rgba(255,255,255,${alpha})`; g.fill(q); g.restore();
+    };
+    crescent(Math.PI * 1.1, ap - 0.06, R0 - 0.028 * W, R0 - 0.105 * W, 0.28); crescent(ap + 0.06, Math.PI * 1.74, R0 - 0.028 * W, R0 - 0.085 * W, 0.17);
+    // strand lines (reference c14/c13): long, darker hair tone, about 0.01 W, following the crown on both sides of
+    // the part, one between and one under the highlight streaks; crisp, not blurred
+    if (!back) { g.save(); g.lineCap = "round"; g.strokeStyle = mul(col, 0.68); g.lineWidth = 0.013 * W;   // each about 0.4 W long, as on c14; none from behind
+    streak(Math.max(lo, ap - 0.8), ap - 0.08, 0.105 * W, 0.95); streak(ap + 0.08, Math.min(hi, ap + 0.75), 0.105 * W, 0.95);
+    streak(Math.max(lo, ap - 0.65), ap - 0.18, 0.17 * W, 0.8); streak(ap + 0.2, Math.min(hi, ap + 0.6), 0.17 * W, 0.8);
+    g.restore(); }
+  }
+  if (!patchy && pu !== undefined) {
+    const x0 = off + pu * half * sq, y0 = headTop(x0) - 0.01 * W, depth = yAt(x0) - headTop(x0), len = 0.68 * depth, dir = -Math.sign(pu) || 1;
+    const lean = pu === 0 ? 0 : dir * 0.02 * W;
+    g.lineCap = "round";
+    taper(g, [x0, y0], [x0 + lean * 0.45, y0 + len * 0.5], [x0 + lean, y0 + len], 0.019 * W * Math.min(INKK, 1.15), 0.9, 0.25);
   }
   if (cut === "combover" && !back) {   // a few long strands laid across the bald top
     g.restore();   // out of the hair clip (the strands lie on the bald top), still inside the head
     for (let k = 0; k < 4; k++) { const y = top + (0.12 + 0.05 * k) * H; g.beginPath(); g.moveTo(-0.45 * W + off, y + 0.12 * H); g.quadraticCurveTo(off, y - 0.06 * H, 0.42 * W + off, y + 0.1 * H); g.strokeStyle = mul(col, 0.85); g.lineWidth = 0.018 * W; g.lineCap = "round"; g.stroke(); g.strokeStyle = mix(col, "#ffffff", 0.3); g.lineWidth = 0.006 * W; g.stroke(); }
     g.save(); g.clip(region);
   }
-  // small details only: hair a touch darker along the hairline, a short part, a few faint strands
-  if (!patchy) {
-    g.filter = "blur(4px)"; g.beginPath(); line.forEach((p2, i) => (i ? g.lineTo(...p2) : g.moveTo(...p2))); g.strokeStyle = mul(col, 0.6); g.globalAlpha = 0.4; g.lineWidth = 0.05 * W; g.stroke(); g.globalAlpha = 1; g.filter = "none";
-    const sd = lk.seed ?? 1, R = 0.47 * W, rTop = BALD_GEO.ri[270] * BALD_GEO.S;
-    const headTop = (x: number) => { const d = clamp(x - off * 0.3, -R * 0.97, R * 0.97); return cy - Math.sqrt(R * R - d * d) * (rTop / R); };
-    const partX = back ? 0 : off + (cut === "swoop" ? 0.4 : cut === "crop" ? -0.35 : 0) * half * sq;
-    g.lineCap = "round";
-    // the part (as on the reference heads): a dark ink line from the top outline down into the hair, near the middle,
-    // a little curved toward the side the hair sweeps to, finer at its lower end
-    const partU2: Partial<Record<Cut, number>> = { part: -0.12, crop: -0.1, swoop: 0.14, bowl: 0 };
-    if (!back && Math.abs(turn) <= 0.6 && partU2[cut] !== undefined) {
-      const x0 = off + partU2[cut]! * half * sq, y0 = headTop(x0) - 0.01 * W, len = 0.17 * W, lean = (cut === "swoop" ? -1 : 1) * 0.012 * W;
-      taper(g, [x0, y0], [x0 + lean * 0.4, y0 + len * 0.5], [x0 + lean, y0 + len], 0.022 * W * Math.min(INKK, 1.15), 0.9, 0.3);
-    }
-    if (cut !== "curly") for (let k = 0; k < 6; k++) {
-      const x0 = partX + (k - 2.5) * 0.11 * W + 0.03 * W * rnd(sd, 140 + k), dir = Math.sign(x0 - partX) || 1, y0 = headTop(x0) + 0.05 * W;
-      const x1 = x0 + dir * (0.08 + 0.05 * rnd(sd, 150 + k)) * W, y1 = Math.min(yAt(x1) - 0.03 * W, y0 + 0.12 * W);
-      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + dir * 0.05 * W, y0 - 0.005 * W, x1, y1);
-      g.strokeStyle = k % 2 ? mix(col, "#ffffff", 0.35) : mul(col, 0.55); g.globalAlpha = 0.45; g.lineWidth = 0.008 * W; g.stroke(); g.globalAlpha = 1;
-    }
-  }
   if (cut === "curly") { g.strokeStyle = mul(col, 0.55); g.lineWidth = 0.016 * W; g.lineCap = "round";
-    for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)); g.beginPath(); g.arc(x, y, 0.035 * W, 0.2, Math.PI * 1.3); g.stroke(); } }
+    for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)); g.beginPath(); g.arc(x, y, 0.035 * W, 0.2, Math.PI * 1.3); g.stroke(); }
+    g.strokeStyle = "rgba(228,238,255,0.9)"; g.lineWidth = 0.008 * W;   // thin white crescents on the curl tops
+    for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)) - 0.012 * W; g.beginPath(); g.arc(x, y, 0.028 * W, Math.PI * 1.1, Math.PI * 1.55); g.stroke(); } }
   g.restore();
-  // the hairline in the face-mark ink weight
-  g.strokeStyle = INK; g.lineWidth = 0.022 * W * Math.min(INKK, 1.15); g.lineJoin = "round"; g.lineCap = "round";
+  // the hairline: measured ~0.04 W on the reference brown head (ours was 0.027), heavier than the outline over the hair
+  g.strokeStyle = INK; g.lineWidth = 0.034 * W * Math.min(INKK, 1.15); g.lineJoin = "round"; g.lineCap = "round";
   if (patchy) g.stroke(region); else { g.beginPath(); line.forEach((p2, i) => (i ? g.lineTo(...p2) : g.moveTo(...p2))); g.stroke(); }
   g.restore();
 };
