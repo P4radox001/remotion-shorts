@@ -280,7 +280,7 @@ const addClouds = (root: THREE.Group) => {
   for (let i = 0; i < 20; i++) {
     const front = i < 12;
     const a = front ? -Math.PI / 2 + (i / 11 - 0.5) * 1.5 + (rnd(i * 7.3) - 0.5) * 0.12 : ((i - 12) / 8) * Math.PI * 2 + rnd(i * 7.3) * 0.4;
-    const d = 105 + rnd(i * 3.7) * 25, el = (front ? 11 + rnd(i * 5.1) * 13 : 5 + rnd(i * 5.1) * 15) * Math.PI / 180;
+    const d = 105 + rnd(i * 3.7) * 25, el = (front ? 11 + rnd(i * 5.1) * 8 : 5 + rnd(i * 5.1) * 12) * Math.PI / 180;   // centres below the frame top (~24 deg): a cloud above it showed only its flat base as a white strip
     const w = 26 + rnd(i * 9.2) * 26;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps[i % 4], transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     m.position.set(Math.cos(a) * d, 2 + Math.tan(el) * d, Math.sin(a) * d); m.scale.set(w, w / 2, 1);

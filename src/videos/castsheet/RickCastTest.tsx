@@ -37,7 +37,7 @@ const Scene: React.FC = () => {
   const f = useCurrentFrame();
   const { camera, scene, gl } = useThree();
   const S = useMemo(() => {
-    const set = buildFort({ mow: [-4.5, 5.0, -0.6, 5.5] });   // short grass where they stand, walk and sit
+    const set = buildFort({ mow: [-6.0, 7.0, -0.6, 7.5] });   // to the camera and along the whole walk/run   // short grass where they stand, walk and sit
     const cards = ORDER.map(() => new RickCard(1.2).setShadow(shadowFor("sun")));
     cards.forEach((c) => set.root.add(c.group));
     // a crate per character, its top at the seat height that bends that build's knees square
