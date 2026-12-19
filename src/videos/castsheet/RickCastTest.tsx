@@ -37,7 +37,7 @@ const Scene: React.FC = () => {
   const f = useCurrentFrame();
   const { camera, scene, gl } = useThree();
   const S = useMemo(() => {
-    const set = buildFort({ mow: [-4.5, 5.0, -0.6, 1.5] });   // short grass where they stand, walk and sit
+    const set = buildFort({ mow: [-4.5, 5.0, -0.6, 5.5] });   // short grass where they stand, walk and sit
     const cards = ORDER.map(() => new RickCard(1.2).setShadow(shadowFor("sun")));
     cards.forEach((c) => set.root.add(c.group));
     // a crate per character, its top at the seat height that bends that build's knees square
@@ -57,10 +57,10 @@ const Scene: React.FC = () => {
   let keys: Key[], t0: number;
   // framing round 3 (P145 bands): camera near head height looking a touch up, so the sky and wall fill the top
   // quarter, the figures the middle band, a strip of short grass the bottom; 5 figures across ~2.2 m need ~5 m
-  if (f < SHOT.B) { t0 = SHOT.A; keys = [{ t: 0, pos: [0.2, 1.0, 5.9], look: [0, 1.2, 0], fov: 44 }, { t: 4, pos: [0, 0.98, 5.3], look: [0, 1.2, 0], fov: 44 }]; }
-  else if (f < SHOT.C) { t0 = SHOT.B; keys = [{ t: 0, pos: [gx - 0.3, 1.0, 5.7], look: [gx + 0.15, 1.2, 0], fov: 44 }, { t: 5, pos: [gx - 0.2, 1.0, 5.5], look: [gx + 0.2, 1.2, 0], fov: 44 }]; }
-  else if (f < SHOT.D) { t0 = SHOT.C; keys = [{ t: 0, pos: [gx + 0.3, 1.0, 5.7], look: [gx - 0.15, 1.2, 0], fov: 44 }, { t: 3, pos: [gx + 0.2, 1.0, 5.5], look: [gx - 0.2, 1.2, 0], fov: 44 }]; }
-  else { t0 = SHOT.D; keys = [{ t: 0, pos: [-0.1, 0.92, 5.4], look: [0, 1.05, 0], fov: 44 }, { t: 4, pos: [0, 0.9, 4.8], look: [0, 1.05, 0], fov: 44 }]; }
+  if (f < SHOT.B) { t0 = SHOT.A; keys = [{ t: 0, pos: [0.2, 1.0, 6.5], look: [0, 1.2, 0], fov: 44 }, { t: 4, pos: [0, 0.98, 6.0], look: [0, 1.2, 0], fov: 44 }]; }
+  else if (f < SHOT.C) { t0 = SHOT.B; keys = [{ t: 0, pos: [gx - 0.3, 1.0, 6.3], look: [gx + 0.15, 1.2, 0], fov: 44 }, { t: 5, pos: [gx - 0.2, 1.0, 6.1], look: [gx + 0.2, 1.2, 0], fov: 44 }]; }
+  else if (f < SHOT.D) { t0 = SHOT.C; keys = [{ t: 0, pos: [gx + 0.3, 1.0, 6.3], look: [gx - 0.15, 1.2, 0], fov: 44 }, { t: 3, pos: [gx + 0.2, 1.0, 6.1], look: [gx - 0.2, 1.2, 0], fov: 44 }]; }
+  else { t0 = SHOT.D; keys = [{ t: 0, pos: [-0.1, 0.92, 6.1], look: [0, 1.05, 0], fov: 44 }, { t: 4, pos: [0, 0.9, 5.6], look: [0, 1.05, 0], fov: 44 }]; }
   const c = camAt(keys, (f - t0) / FPS);
   cam.fov = c.fov; cam.updateProjectionMatrix(); cam.position.set(...c.pos); cam.lookAt(...c.look);
   scene.fog = S.set.fog; scene.background = S.set.bg; scene.environment = envMap(gl); scene.environmentIntensity = 0.1;   // grey room light flattened the shade (light round 2)
