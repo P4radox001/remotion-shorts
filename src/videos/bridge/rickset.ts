@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { cloudHD } from "./paint";
+import { NOINK } from "./ink";
 
 /** image-based light for glossy highlights and soft bounce on the set (P072: props are glossy and volumetric) */
 let envTex: THREE.Texture | undefined;
@@ -259,22 +261,30 @@ export const buildStore = (): SetKit => {
 // blue haze, tall grass tufts right up to the lens (deep staging, P049), stone and wood with soft sun shadows, and
 // the figures cast their shadows here (18 of 25 sunlit exteriors, P178).
 
+// Sky measured on 7 sunlit originals (study/sets): frame top #2e76c5-#1b7fe0, a quarter down #62b2f9, just above the
+// horizon #a8d7fc. The camera looks near level, so the whole ramp has to happen in the first ~30 deg of elevation
+// (the old ramp spread over 90 deg and the frame only ever showed its pale bottom: #9ac3ee at the frame top).
+// Equirect rows: 512 = horizon, 0 = zenith, so elevation e deg sits at row 512 - e / 90 * 512.
+const SKY_STOPS: [number, string][] = [[0, "#b4dcfc"], [3, "#9fd0fb"], [8, "#6fb4f5"], [15, "#4692e4"], [24, "#2e76d0"], [40, "#2466c0"], [90, "#1d56ad"]];
 const skyTex = () => canvasTex(2048, 1024, (g) => {
-  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#1f5fcf"); gr.addColorStop(0.55, "#4f93e6"); gr.addColorStop(1, "#cfe6f7");
-  g.fillStyle = gr; g.fillRect(0, 0, 2048, 512); g.fillStyle = "#cfe6f7"; g.fillRect(0, 512, 2048, 512);
-  // cumulus: clustered puffs, white tops, blue-grey undersides, flat-ish bases
-  for (let c = 0; c < 26; c++) {
-    const cx = rnd(c * 3.1) * 2048, cy = 170 + rnd(c * 5.7) * 300, s = 0.5 + rnd(c * 2.3) * 1.1, n = 7 + Math.floor(rnd(c) * 8);
-    for (const pass of [0, 1]) for (let i = 0; i < n; i++) {
-      const px = cx + (rnd(c * 13 + i) - 0.5) * 220 * s, py = cy - rnd(c * 17 + i) * 60 * s, r = (30 + rnd(c * 19 + i) * 46) * s;
-      for (const dx of [-2048, 0, 2048]) {
-        const rg = g.createRadialGradient(px + dx, py - r * 0.35, r * 0.2, px + dx, py, r);
-        if (pass === 0) { rg.addColorStop(0, "rgba(170,190,225,0.95)"); rg.addColorStop(1, "rgba(170,190,225,0)"); g.fillStyle = rg; g.beginPath(); g.arc(px + dx, py + r * 0.25, r, 0, 7); g.fill(); }
-        else { rg.addColorStop(0, "rgba(255,255,255,1)"); rg.addColorStop(0.7, "rgba(250,252,255,0.95)"); rg.addColorStop(1, "rgba(250,252,255,0)"); g.fillStyle = rg; g.beginPath(); g.arc(px + dx, py, r * 0.92, 0, 7); g.fill(); }
-      }
-    }
-  }
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  for (const [e, c] of [...SKY_STOPS].reverse()) gr.addColorStop(1 - e / 90, c);
+  g.fillStyle = gr; g.fillRect(0, 0, 2048, 512); g.fillStyle = SKY_STOPS[0][1]; g.fillRect(0, 512, 2048, 512);
 });
+// Cumulus as separate painted sprites in front of the sky (P067): crisp lobed tops, white crown, lavender-grey belly,
+// flat soft base, no outline (cloudHD, measured for the bridge on the same references). Placed between the hills
+// (r 75) and the sky sphere (r 140), at 5-20 deg elevation, so they read as big clouds far away, not a smear.
+const addClouds = (root: THREE.Group) => {
+  const maps = [0, 1, 2, 3].map((k) => cloudHD(k));
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + rnd(i * 7.3) * 0.35, d = 105 + rnd(i * 3.7) * 25, el = (5 + rnd(i * 5.1) * 15) * Math.PI / 180;
+    const w = 26 + rnd(i * 9.2) * 26;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps[i % 4], transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    m.position.set(Math.cos(a) * d, 2 + Math.tan(el) * d, Math.sin(a) * d); m.scale.set(w, w / 2, 1);
+    m.lookAt(0, m.position.y, 0); m.renderOrder = -1; m.layers.set(NOINK);
+    root.add(m);
+  }
+};
 const hillsTex = () => canvasTex(2048, 512, (g) => {
   g.clearRect(0, 0, 2048, 512);
   const layer = (base: number, amp: number, col: string, seed: number) => {
@@ -291,7 +301,7 @@ const hillsTex = () => canvasTex(2048, 512, (g) => {
 export const buildFort = (): SetKit => {
   const root = new THREE.Group();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.MeshBasicMaterial({ map: skyTex(), side: THREE.BackSide, fog: false, toneMapped: false }));
-  sky.rotation.y = 1.2; root.add(sky);
+  sky.rotation.y = 1.2; root.add(sky); addClouds(root);
   const hills = new THREE.Mesh(new THREE.CylinderGeometry(75, 75, 26, 64, 1, true), new THREE.MeshBasicMaterial({ map: hillsTex(), side: THREE.BackSide, transparent: true, alphaTest: 0.02, fog: false }));
   hills.position.y = 9; root.add(hills);
   // ground: grass with a worn dirt path to the gate
