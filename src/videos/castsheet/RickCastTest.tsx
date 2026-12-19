@@ -20,7 +20,8 @@ type Key = { t: number; pos: V3; look: V3; fov: number };
 const ORDER: CastName[] = ["dale", "ollie", "lou", "sid", "hollis"];
 const SHOT = { A: 0, B: 4 * FPS, C: 9 * FPS, D: 12 * FPS };
 // a vertical frame is narrow: the five stand close and in two depths (deep staging), front row 0 m, back row -0.55 m
-const SPACING = 0.6, Z0 = 0.6, ZS = [0, -0.55, 0, -0.55, 0];
+// framing round 3: closer together (0.45 m) so the camera can come in and the figures fill the middle band
+const SPACING = 0.45, Z0 = 0.6, ZS = [0, -0.45, 0.1, -0.45, 0];
 const ease = (t: number) => t * t * (3 - 2 * t);
 const camAt = (keys: Key[], t: number) => {
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
@@ -36,15 +37,15 @@ const Scene: React.FC = () => {
   const f = useCurrentFrame();
   const { camera, scene, gl } = useThree();
   const S = useMemo(() => {
-    const set = buildFort();
+    const set = buildFort({ mow: [-4.5, 5.0, -0.6, 1.5] });   // short grass where they stand, walk and sit
     const cards = ORDER.map(() => new RickCard(1.2).setShadow(shadowFor("sun")));
     cards.forEach((c) => set.root.add(c.group));
     // a crate per character, its top at the seat height that bends that build's knees square
     const wood = new THREE.MeshStandardMaterial({ map: woodPlanks(3), roughness: 0.7 });
     const crates = ORDER.map((n) => {
       const h = seatFor(RICK_CAST[n].look.build) * SU * 0.97;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, h, 0.4), wood); m.position.y = h / 2; m.castShadow = m.receiveShadow = true;
-      const slats = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.03, 0.41), new THREE.MeshStandardMaterial({ color: "#7d5532", roughness: 0.85 })); slats.position.y = h * 0.5 - 0.06; m.add(slats);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.3), wood); m.position.y = h / 2; m.castShadow = m.receiveShadow = true;
+      const slats = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.03, 0.31), new THREE.MeshStandardMaterial({ color: "#7d5532", roughness: 0.85 })); slats.position.y = h * 0.5 - 0.06; m.add(slats);
       set.root.add(m); return m;
     });
     return { set, cards, crates };
@@ -54,12 +55,13 @@ const Scene: React.FC = () => {
   const WALK_V = (2 * WALK_STRIDE * SU) / 11, RUN_V = (2 * RUN_STRIDE * SU) / (0.32 * 16);   // m per frame for an average build
   const gx = f < SHOT.C ? Math.max(0, f - SHOT.B) * WALK_V : 2.6 - Math.max(0, f - SHOT.C) * RUN_V;   // the group's centre
   let keys: Key[], t0: number;
-  if (f < SHOT.B) { t0 = SHOT.A; keys = [{ t: 0, pos: [0.3, 1.35, 7.2], look: [0, 1.0, 0], fov: 44 }, { t: 4, pos: [0, 1.3, 6.0], look: [0, 1.05, 0], fov: 44 }]; }
-  else if (f < SHOT.C) { t0 = SHOT.B; keys = [{ t: 0, pos: [gx - 0.4, 1.2, 6.4], look: [gx + 0.2, 1.0, 0], fov: 46 }, { t: 5, pos: [gx - 0.2, 1.2, 6.1], look: [gx + 0.3, 1.0, 0], fov: 46 }]; }
-  else if (f < SHOT.D) { t0 = SHOT.C; keys = [{ t: 0, pos: [gx + 0.4, 1.15, 6.2], look: [gx - 0.2, 1.0, 0], fov: 48 }, { t: 3, pos: [gx + 0.2, 1.15, 6.0], look: [gx - 0.3, 1.0, 0], fov: 48 }]; }
-  else { t0 = SHOT.D; keys = [{ t: 0, pos: [-0.2, 1.1, 6.4], look: [0, 0.8, 0], fov: 44 }, { t: 4, pos: [0, 1.05, 5.2], look: [0, 0.85, 0], fov: 44 }]; }
+  // framing round 3 (P145 bands): camera near head height looking a touch up, so the sky and wall fill the top
+  // quarter, the figures the middle band, a strip of short grass the bottom; 5 figures across ~2.2 m need ~5 m
+  if (f < SHOT.B) { t0 = SHOT.A; keys = [{ t: 0, pos: [0.2, 1.0, 5.9], look: [0, 1.2, 0], fov: 44 }, { t: 4, pos: [0, 0.98, 5.3], look: [0, 1.2, 0], fov: 44 }]; }
+  else if (f < SHOT.C) { t0 = SHOT.B; keys = [{ t: 0, pos: [gx - 0.3, 1.0, 5.7], look: [gx + 0.15, 1.2, 0], fov: 44 }, { t: 5, pos: [gx - 0.2, 1.0, 5.5], look: [gx + 0.2, 1.2, 0], fov: 44 }]; }
+  else if (f < SHOT.D) { t0 = SHOT.C; keys = [{ t: 0, pos: [gx + 0.3, 1.0, 5.7], look: [gx - 0.15, 1.2, 0], fov: 44 }, { t: 3, pos: [gx + 0.2, 1.0, 5.5], look: [gx - 0.2, 1.2, 0], fov: 44 }]; }
+  else { t0 = SHOT.D; keys = [{ t: 0, pos: [-0.1, 0.92, 5.4], look: [0, 1.05, 0], fov: 44 }, { t: 4, pos: [0, 0.9, 4.8], look: [0, 1.05, 0], fov: 44 }]; }
   const c = camAt(keys, (f - t0) / FPS);
-  c.pos[1] += 0.3; c.look[1] -= 0.05;   // a touch higher, looking down past the tall grass so the feet show
   cam.fov = c.fov; cam.updateProjectionMatrix(); cam.position.set(...c.pos); cam.lookAt(...c.look);
   scene.fog = S.set.fog; scene.background = S.set.bg; scene.environment = envMap(gl); scene.environmentIntensity = 0.1;   // grey room light flattened the shade (light round 2)
   const sitting = f >= SHOT.D;
@@ -78,7 +80,7 @@ const Scene: React.FC = () => {
     } else {
       const h = seatFor(lk.build); po = sway({ face: FACE[n][f - SHOT.D > 60 ? 1 : 0], turn: 0.15, sit: h, blink });
     }
-    const crate = S.crates[i]; crate.visible = sitting; crate.position.set(xs[i], crate.position.y, Z0 + ZS[i] - 0.32);   // behind the card, so the legs hang in front of it
+    const crate = S.crates[i]; crate.visible = sitting; crate.position.set(xs[i], crate.position.y, Z0 + ZS[i] - 0.16);   // just behind the card: under the seat, legs hang in front
     card.place(x, z, cam.position); card.autoInk(cam, H); card.draw(lk, po);
   });
   return <primitive object={S.set.root} dispose={null} />;

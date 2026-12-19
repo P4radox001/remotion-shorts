@@ -377,7 +377,8 @@ const wallFoot = (w: number, h: number) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
   m.receiveShadow = true; return m;
 };
-export const buildFort = (): SetKit => {
+/** mow: [x0, x1, z0, z1] - a patch where the grass is cut short so feet on it stay visible */
+export const buildFort = (opts: { mow?: [number, number, number, number] } = {}): SetKit => {
   const root = new THREE.Group();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.MeshBasicMaterial({ map: skyTex(), side: THREE.BackSide, fog: false, toneMapped: false }));
   sky.rotation.y = 1.2; root.add(sky); addClouds(root);
@@ -418,7 +419,8 @@ export const buildFort = (): SetKit => {
   for (let i = 0; n < N && i < N * 3; i++) {
     const near = rnd(i * 7.7) < 0.45, x = (rnd(i * 1.7) - 0.5) * (near ? 9 : 24), z = near ? 1 + rnd(i * 2.9) * 7.5 : -5.3 + rnd(i * 2.9) * 13;
     if (Math.abs(x - 1.2 - 0.25 * Math.sin(z)) < 1.35 + 0.15 * rnd(i)) continue;
-    const h = (0.14 + 0.3 * rnd(i * 3.3)) * (z > 2 ? 1.3 : 1);
+    const mown = opts.mow && x > opts.mow[0] && x < opts.mow[1] && z > opts.mow[2] && z < opts.mow[3];
+    const h = (0.14 + 0.3 * rnd(i * 3.3)) * (z > 2 ? 1.3 : 1) * (mown ? 0.28 : 1);
     q.setFromEuler(new THREE.Euler((rnd(i) - 0.5) * 0.5, rnd(i + 1) * 6.28, (rnd(i + 2) - 0.5) * 0.5));
     mtx.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(0.8 + 0.6 * rnd(i + 5), h, 1)); blades.setMatrixAt(n, mtx);
     blades.setColorAt(n, col.set(["#7fd04e", "#5cb23b", "#9be05e", "#4a9a33", "#b2e66a", "#6cc046"][Math.floor(rnd(i * 5.1) * 6)])); n++;
