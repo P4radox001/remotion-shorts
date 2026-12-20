@@ -8,6 +8,8 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { envMap } from "../bridge/rickset";
 import { buildTown, setRain } from "../bridge/umbrellaTown";
+import { EffectComposer, N8AO, Bloom, HueSaturation, BrightnessContrast, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 
 const W = 1080, H = 1920;
 export const TOWNTEST_FRAMES = 6;
@@ -37,6 +39,15 @@ export const TownTest: React.FC = () => (
   <AbsoluteFill style={{ background: "#1a1a1a" }}>
     <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }} camera={{ fov: 50, near: 0.1, far: 600 }}>
       <Scene />
+      {/* path A, step 1: soft contact shading in corners and under eaves (AO), a glow round lamps and bright windows
+          (bloom), then a little more colour and contrast; tone mapping moves to the end of the chain */}
+      <EffectComposer multisampling={4}>
+        <N8AO aoRadius={1.6} distanceFalloff={1.2} intensity={2.4} quality="high" color="#1d1830" />
+        <Bloom luminanceThreshold={0.82} luminanceSmoothing={0.2} intensity={0.55} mipmapBlur />
+        <HueSaturation saturation={0.12} />
+        <BrightnessContrast contrast={0.06} />
+        <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      </EffectComposer>
     </ThreeCanvas>
   </AbsoluteFill>
 );
