@@ -22,6 +22,7 @@ export type Look = {
   // costume details (reference: Kyle's KYLE tag + fish patch, the lottery man's ID card on a red lanyard and tie, quilted
   // armour, belts): one or two per character, drawn in the light line family
   nameTag?: string; patch?: string; lanyard?: string; tie?: string; quilt?: boolean; belt?: string;
+  apron?: string;   // a shop apron over the top (our umbrella story: Mr. Hollis)
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";
   hairVol?: number;     // hair standing a little proud of the head (head widths, ~0.03); 0 = painted inside the outline
@@ -303,6 +304,24 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     g.beginPath(); tp.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = lk.tie; g.fill(); g.lineWidth = SW; g.lineJoin = "round"; g.strokeStyle = INK; g.stroke();
     g.strokeStyle = mul(lk.tie, 0.7); g.lineWidth = SW * 0.7; for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x0 - 0.06 * W, y0 + k * 0.12 * W); g.lineTo(x0 + 0.06 * W, y0 + k * 0.12 * W - 0.04 * W); g.stroke(); }
   }
+  if (lk.apron && !back) {   // canvas shop apron: bib from mid-chest to below the hem, neck strap, waist ties, a pocket with a pencil
+    const ac = lk.apron, y0 = CHIN + 0.2 * W, y1 = T_BOT + 0.04 * W, hw0 = 0.2 * W, hw1 = T_MAX * 0.82;
+    const ap = new Path2D(); ap.moveTo(-hw0, y0); ap.lineTo(hw0, y0); ap.lineTo(hw0, y0 + 0.18 * W); ap.quadraticCurveTo(hw1 * 1.05, y0 + 0.22 * W, hw1, y0 + 0.32 * W);
+    ap.lineTo(hw1 * 0.96, y1 - 0.05 * W); ap.quadraticCurveTo(0, y1 + 0.04 * W, -hw1 * 0.96, y1 - 0.05 * W); ap.lineTo(-hw1, y0 + 0.32 * W); ap.quadraticCurveTo(-hw1 * 1.05, y0 + 0.22 * W, -hw0, y0 + 0.18 * W); ap.closePath();
+    const agr = g.createLinearGradient(-hw1, 0, hw1, 0); agr.addColorStop(0, mix(ac, "#ffffff", 0.1)); agr.addColorStop(0.55, ac); agr.addColorStop(1, mul(ac, 0.8));
+    g.fillStyle = agr; g.fill(ap); g.lineWidth = SW; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(ap);
+    g.save(); g.clip(ap); g.strokeStyle = mul(ac, 0.72); g.lineWidth = SW * 0.5; g.setLineDash([0.015 * W, 0.012 * W]);   // stitched hem inside the edge
+    g.beginPath(); g.moveTo(-hw0 + 0.025 * W, y0 + 0.025 * W); g.lineTo(hw0 - 0.025 * W, y0 + 0.025 * W); g.stroke(); g.setLineDash([]);
+    for (let k = 0; k < 3; k++) { const yy = y0 + (0.5 + 0.18 * k) * W; g.beginPath(); g.moveTo(-hw1 * 0.7, yy); g.quadraticCurveTo(0, yy + 0.03 * W, hw1 * 0.6, yy - 0.01 * W); g.strokeStyle = mul(ac, 0.85); g.lineWidth = SW * 0.45; g.stroke(); }   // canvas folds
+    g.restore();
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * hw0 * 0.8, y0); g.quadraticCurveTo(sd * 0.14 * W, CHIN - 0.02 * W, 0, CHIN - 0.06 * W); g.strokeStyle = mul(ac, 0.78); g.lineWidth = 0.028 * W; g.stroke(); }   // neck strap
+    const wy = y0 + 0.32 * W; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * hw1, wy); g.lineTo(sd * (T_MAX + 0.03 * W), wy + 0.02 * W); g.strokeStyle = mul(ac, 0.78); g.lineWidth = 0.026 * W; g.stroke(); }   // waist ties
+    const px0 = -0.18 * W, py0 = y0 + 0.42 * W, pw = 0.36 * W, ph = 0.2 * W;   // pocket with a pencil
+    g.beginPath(); g.moveTo(px0 + 0.22 * W, py0 + 0.02 * W); g.lineTo(px0 + 0.26 * W, py0 - 0.16 * W); g.lineWidth = 0.03 * W; g.strokeStyle = "#e8b83a"; g.stroke(); g.lineWidth = SW * 0.6; g.strokeStyle = INK; g.stroke();
+    g.fillStyle = "#f3a0a0"; g.beginPath(); g.arc(px0 + 0.262 * W, py0 - 0.165 * W, 0.016 * W, 0, 7); g.fill();
+    g.beginPath(); g.roundRect(px0, py0, pw, ph, 0.02 * W); g.fillStyle = mul(ac, 0.93); g.fill(); g.lineWidth = SW * 0.8; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.moveTo(px0 + pw / 2, py0); g.lineTo(px0 + pw / 2, py0 + ph); g.strokeStyle = mul(ac, 0.7); g.lineWidth = SW * 0.5; g.stroke();
+  }
   if (lk.lanyard && !back) {   // an ID card on a lanyard: two straps from the neck to a white card with a photo
     const cy = CHIN + 0.5 * W, cx = wrapX(cy, -0.1);
     g.strokeStyle = lk.lanyard; g.lineWidth = 0.03 * W; g.lineCap = "round";
@@ -416,6 +435,29 @@ const BALD_GEO = (() => {
   const S = (0.98 * W) / (x1 - x0), cy = RY - y1 * S;
   return { n, ri, tk, S, cy };
 })();
+/** hair showing under a hat: a sideburn patch hugging each side of the head just below the band (the one on the far
+ *  side of a turned head shrinks, the near-back one grows), and from behind a band of hair across the back of the head */
+const underHatHair = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: number, back: boolean) => {
+  const col = lk.hair ?? "#4a3226", B0 = BRIM_Y + 0.02 * W, off = back ? 0 : turn * 0.18 * W, region = new Path2D();
+  if (back) {
+    region.moveTo(-W, B0 - 0.04 * W); region.lineTo(W, B0 - 0.04 * W); region.lineTo(W, B0 + 0.2 * W);
+    for (let i = 0; i <= 12; i++) { const x = W - (2 * W * i) / 12; region.lineTo(x, B0 + (i % 2 ? 0.27 : 0.22) * W); }   // a ragged lower edge
+    region.closePath();
+  } else for (const sgn of [-1, 1]) {
+    const k = clamp(1 - sgn * turn * 0.9, 0.25, 1.6), x0 = sgn * 0.62 * W, x1 = sgn * (0.5 - 0.12 * k) * W + off * 0.4;
+    region.moveTo(x0, B0 - 0.04 * W); region.lineTo(x1, B0 - 0.04 * W); region.quadraticCurveTo(x1 - sgn * 0.01 * W, B0 + 0.08 * W, x1 + sgn * 0.02 * W, B0 + (0.1 + 0.06 * k) * W);   // the sideburn point
+    region.quadraticCurveTo(x1 + sgn * 0.08 * W, B0 + 0.12 * W, x0, B0 + (0.18 + 0.05 * k) * W); region.closePath();
+  }
+  g.save(); g.clip(inner);
+  const gr = g.createLinearGradient(-0.4 * W, B0 - 0.05 * W, 0.45 * W, B0 + 0.25 * W);
+  gr.addColorStop(0, mix(col, "#ffffff", 0.14)); gr.addColorStop(0.55, col); gr.addColorStop(1, mul(col, 0.7));
+  g.fillStyle = gr; g.fill(region);
+  g.save(); g.clip(region); g.strokeStyle = mul(col, 0.68); g.lineWidth = 0.011 * W; g.lineCap = "round";
+  for (let k = 0; k < 6; k++) { const x = -0.5 * W + k * 0.2 * W; g.beginPath(); g.moveTo(x, B0 - 0.02 * W); g.quadraticCurveTo(x + 0.02 * W, B0 + 0.08 * W, x - 0.01 * W, B0 + 0.18 * W); g.stroke(); }   // a few strands
+  g.restore();
+  g.strokeStyle = INK; g.lineWidth = 0.026 * W * Math.min(INKK, 1.15); g.lineJoin = "round"; g.stroke(region);
+  g.restore();
+};
 const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number, turn = 0, back = false) => {
   const { n, ri, tk, S, cy } = BALD_GEO, inner = new Path2D(), outer = new Path2D();
   for (let i = 0; i < n; i++) {
@@ -426,6 +468,7 @@ const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number,
   inner.closePath(); outer.closePath();
   g.fillStyle = INK; g.fill(outer); headFill(g, lk.skin)(g, inner);
   if (lk.cut && !lk.hat) drawCut(g, lk, inner, turn, back);
+  else if ((lk.cut || lk.hair) && lk.hat) underHatHair(g, lk, inner, turn, back);   // user, 2026-12-20: hatted characters show their hair
   return inner;
 };
 const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -1171,7 +1214,7 @@ export const talkMouth = (f: number, seed: number) => {
 // ~third of the head (anatomy_report: hats cover the top 25-35 %, 1.05-1.2 head widths wide). Shapes read off the
 // originals: beanie with a ribbed cuff, baseball cap front and backwards, bowler, striped flat cap, peaked cap with a
 // badge, top hat, cowboy hat, green visor.
-export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor";
+export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor" | "nightcap";
 const BRIM_Y = RY - 0.67 * W;
 const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W): P[] => {
   const p: P[] = [];
@@ -1270,6 +1313,18 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
     streak(g, lowerArc(cx, yb - hgt * 0.72, r * 0.92, ryE).slice(2, 10), 0.008 * W, 0.5);
   };
   switch (h.kind) {
+    case "nightcap": {   // a soft striped cone flopping over to one side, a pom-pom at the tip, a rolled cuff
+      const q: P[] = [], tipX = cx + 0.55 * W, tipY = B - 0.18 * W;
+      for (let i = 0; i <= 16; i++) { const t = i / 16; q.push([cx - 0.46 * W + t * 0.5 * W, B - 0.1 * W - Math.sin(t * Math.PI * 0.5) * 0.42 * W]); }
+      q.push([cx + 0.2 * W, B - 0.56 * W], [cx + 0.45 * W, B - 0.42 * W], [tipX, tipY], [cx + 0.38 * W, B - 0.3 * W], [cx + 0.46 * W, B - 0.1 * W]);
+      const cone = ink(q, shade(B - 0.56 * W, B - 0.06 * W));
+      g.save(); g.clip(cone); for (let k = 0; k < 7; k++) { const x = cx - 0.5 * W + k * 0.16 * W; g.beginPath(); g.moveTo(x, B); g.quadraticCurveTo(x + 0.12 * W, B - 0.35 * W, x + 0.32 * W, B - 0.6 * W); g.strokeStyle = acc; g.lineWidth = 0.055 * W; g.stroke(); } g.restore();
+      hatVolume(g, cone, cx - 0.46 * W, B - 0.56 * W, cx + 0.5 * W, B - 0.1 * W, "dome", "cloth"); rim(cone, 1);
+      ink(ellPts(tipX + 0.02 * W, tipY + 0.05 * W, 0.075 * W, 0.075 * W), "#fbf7ef");
+      const cuff = ink(rrect(cx - 0.5 * W, B - 0.15 * W, cx + 0.5 * W, B - 0.03 * W, 0.045 * W), mix(col, "#ffffff", 0.55));
+      hl([[cx - 0.42 * W, B - 0.13 * W], [cx + 0.25 * W, B - 0.13 * W]], 0.012 * W, 0.35); void cuff;
+      break;
+    }
     case "beanie": {
       const crown = ink(dome(cx, B - 0.1 * W, 0.46 * W, 0.3 * W), shade(B - 0.4 * W, B - 0.06 * W));
       g.save(); g.clip(crown); for (let x = -0.46 * W; x < 0.46 * W; x += 0.05 * W) line([[cx + x * 0.6, B - 0.42 * W], [cx + x, B - 0.1 * W]], 0.008 * W, mul(col, 0.8)); g.restore();   // knit ribs gathering to the top
@@ -1379,15 +1434,18 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
 //   "fist":  things with a handle or a stick (magnifier, mug handle, dynamite, tools) pass through the fist: the hand
 //            ball is drawn over the handle and the handle sticks out on both sides.
 //   "both":  big flat things (clipboard, newspaper, box) are held with both hands at their lower sides, in front.
-export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money" | "dynamite" | "newspaper" | "box";
+export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money" | "dynamite" | "newspaper" | "box" | "umbrella" | "umbrellaOpen";
 export const PROP_GRIP: Record<PropKind, "front" | "fist" | "both"> = {
   ticket: "front", phone: "front", money: "front", wallet: "front", camera: "front",
   mug: "fist", magnifier: "fist", dynamite: "fist", clipboard: "both", newspaper: "both", box: "both",
+  umbrella: "fist", umbrellaOpen: "fist",
 };
 /** where the hand(s) go to show or carry a prop: in front of the chest, the item rising to the chin */
 export const propHands = (kind: PropKind, s: 1 | -1 = 1): { handL?: P; handR?: P } => {
   const grip = PROP_GRIP[kind];
   if (grip === "both") { const y = CHIN + (kind === "box" ? 0.72 : kind === "newspaper" ? 1.05 : 0.82) * W, x = (kind === "newspaper" ? 0.52 : kind === "box" ? 0.5 : 0.3) * W; return { handL: [-x, y], handR: [x, y] }; }
+  if (kind === "umbrellaOpen") return s > 0 ? { handR: [0.42 * W, CHIN + 0.35 * W] } : { handL: [-0.42 * W, CHIN + 0.35 * W] };   // held up beside the head
+  if (kind === "umbrella") return s > 0 ? { handR: [0.5 * W, CHIN + 0.62 * W] } : { handL: [-0.5 * W, CHIN + 0.62 * W] };   // carried by the hook, tip down
   const h: P = grip === "front" ? [s * 0.3 * W, CHIN + 0.55 * W] : [s * 0.55 * W, CHIN + 0.72 * W];   // chest height: the item rises to the chin
   return s > 0 ? { handR: h } : { handL: h };
 };
@@ -1403,6 +1461,46 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
   const ell = (x: number, y: number, rx: number, ry: number, fill: Fill, k = 1) => inkedVar(g, ellPts(ix(x), y * W, rx * W, ry * W), fill, L * k, D * k);
   switch (pr.kind) {
     // ---- front grips: the hand is at (0,0), behind the lower outer corner
+    case "umbrella": case "umbrellaOpen": {   // our story umbrella: mustard yellow, one red band, a wooden J handle, a paper price tag
+      const Y = pr.color ?? "#f2c230", R = "#d2463a", WOOD = "#8a5530", open = pr.kind === "umbrellaOpen";
+      const J = (dir: number) => { g.beginPath(); g.moveTo(0, -0.04 * W * dir); g.lineTo(0, 0.1 * W * dir); g.arc(-s * 0.07 * W, 0.1 * W * dir, 0.07 * W, 0, Math.PI * (dir > 0 ? 1 : -1), dir < 0); g.lineWidth = 0.05 * W; g.strokeStyle = INK; g.lineCap = "round"; g.stroke(); g.lineWidth = 0.03 * W; g.strokeStyle = WOOD; g.stroke(); };
+      const tag = (x: number, y: number) => {   // the tag hangs on a string from the handle
+        g.beginPath(); g.moveTo(0, 0.02 * W); g.quadraticCurveTo(x * 0.5, y * 0.4, x, y - 0.06 * W); g.lineWidth = 0.008 * W; g.strokeStyle = "#7a6a58"; g.stroke();
+        g.save(); g.translate(x, y); g.rotate(0.25 * s); inkedVar(g, rrect(-0.06 * W, -0.06 * W, 0.06 * W, 0.1 * W, 0.012 * W), "#f6efdc", L * 0.6, D * 0.6);
+        g.fillStyle = "#c9433a"; g.font = `bold ${(0.04 * W).toFixed(0)}px sans-serif`; g.textAlign = "center"; g.fillText("$9", 0, 0.03 * W); g.restore();
+      };
+      if (!open) {   // closed: carried by the hook, the furled canopy hanging tip down
+        J(-1);
+        const cp: P[] = [[-0.06 * W, 0.04 * W], [0.06 * W, 0.04 * W], [0.075 * W, 0.2 * W], [0.04 * W, 0.95 * W], [0, 1.08 * W], [-0.04 * W, 0.95 * W], [-0.075 * W, 0.2 * W]];
+        const body = inkedVar(g, cp, paint(Y, 0.15), L, D);
+        g.save(); g.clip(body); g.fillStyle = R; g.fillRect(-0.1 * W, 0.62 * W, 0.2 * W, 0.08 * W);
+        for (const k of [-0.025, 0.02]) { g.beginPath(); g.moveTo(k * W, 0.06 * W); g.quadraticCurveTo(k * 1.6 * W, 0.5 * W, k * 0.3 * W, 1.0 * W); g.strokeStyle = mul(Y, 0.72); g.lineWidth = 0.008 * W; g.stroke(); }   // folds
+        g.restore();
+        inkedVar(g, rrect(-0.085 * W, 0.3 * W, 0.085 * W, 0.36 * W, 0.02 * W), mul(Y, 0.85), L * 0.6, D * 0.6);   // the strap
+        ell(0, 0.33, 0.018, 0.018, "#e8e2d2", 0.5);
+        line(0, 1.06, 0, 1.16, 0.018, "#4a4440");   // the ferrule
+        tag(s * 0.14 * W, 0.16 * W);
+      } else {   // open: the hand low on the shaft, the canopy above the head
+        // the hand sits beside the chest, so the shaft leans in and is long enough that the hem clears the head top
+        const top = -1.9 * W, rx = 0.82 * W, ry = 0.42 * W, n = 8, ox = -s * 0.38 * W;
+        g.beginPath(); g.moveTo(0, 0.05 * W); g.lineTo(ox, top + 0.05 * W); g.lineWidth = 0.026 * W; g.strokeStyle = "#3a3436"; g.lineCap = "round"; g.stroke(); J(1);
+        g.translate(ox, 0);
+        const edge: P[] = [];
+        for (let i = 0; i <= n; i++) { const a0 = Math.PI + (Math.PI * i) / n, x = rx * Math.cos(a0); edge.push([x, top + ry]); }
+        const cn: P[] = []; for (let i = 0; i <= 40; i++) { const a0 = Math.PI + (Math.PI * i) / 40; cn.push([rx * Math.cos(a0), top + ry + ry * Math.sin(a0)]); }
+        for (let i = n; i > 0; i--) { const xa = edge[i][0], xb = edge[i - 1][0]; const xm = (xa + xb) / 2; cn.push([xm, top + ry - 0.06 * W]); cn.push([xb, top + ry]); }   // scalloped hem between ribs
+        const can = inkedVar(g, cn, paint(Y, 0.8), L, D);
+        g.save(); g.clip(can);
+        g.fillStyle = R; g.beginPath(); g.ellipse(0, top + ry, rx * 1.02, ry * 0.55, 0, Math.PI, 0); g.ellipse(0, top + ry, rx * 0.86, ry * 0.34, 0, 0, Math.PI, true); g.fill();   // the red band near the hem
+        for (let i = 1; i < n; i++) { const x = edge[i][0]; g.beginPath(); g.moveTo(0, top); g.quadraticCurveTo(x * 0.55, top + ry * 0.1, x, top + ry); g.strokeStyle = mul(Y, 0.62); g.lineWidth = 0.01 * W; g.stroke(); }   // ribs
+        const sh = g.createRadialGradient(-0.3 * W, top + 0.12 * W, 0.02 * W, 0, top + 0.3 * W, rx); sh.addColorStop(0, "rgba(255,255,255,0.45)"); sh.addColorStop(0.45, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(80,40,10,0.25)");
+        g.fillStyle = sh; g.fillRect(-rx, top - 0.1 * W, 2 * rx, ry * 1.4);
+        g.restore();
+        ell(0, top / W - 0.03, 0.03, 0.04, "#3a3436", 0.6);   // the finial
+        for (let i = 0; i <= n; i++) ell(edge[i][0] / W, (top + ry) / W + 0.01, 0.012, 0.012, "#3a3436", 0.4);   // rib tips
+      }
+      break;
+    }
     case "ticket": {   // 0.34 x 0.56
       const c0 = pr.color ?? "#3f8fe0"; box(-0.06, -0.48, 0.28, 0.08, 0.02, paint(c0));
       box(-0.02, -0.44, 0.24, -0.3, 0.015, "#ffd84a", 0.6);

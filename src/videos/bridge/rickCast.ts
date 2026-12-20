@@ -16,10 +16,17 @@ export const RICK_CAST: Record<CastName, { name: string; who: string; look: Look
   },
   lou: {
     name: "Lou", who: "heavy - calm gentle giant",
-    look: { eyes: "b", top: "#6b7a3a", topStyle: "zip", accent: "#3e4622", hairStyle: "bald", hat: { kind: "beanie", color: "#7a2a35" }, seed: 7, build: "heavy" },
+    look: { eyes: "b", top: "#6b7a3a", topStyle: "zip", accent: "#3e4622", hairStyle: "bald", hat: { kind: "beanie", color: "#7a2a35" }, cut: "crop", hair: "#7a4a2a", seed: 7, build: "heavy" },
   },
   hollis: {
     name: "Mr. Hollis", who: "long torso - grumpy shopkeeper",
     look: { eyes: "b", top: "#2f3e6b", topStyle: "vest", accent: "#e9e2d2", tie: "#8a2b2b", hairStyle: "bald", cut: "sides", hair: "#9a9590", mustache: "#8f8a84", seed: 11, build: "long" },
   },
+};
+
+/** story outfits for "The Umbrella That Always Came Back" (our own story, study/scripts/umbrella_script.md) */
+export const UMBRELLA_LOOKS: Record<string, Look> = {
+  hollisShop: { ...RICK_CAST.hollis.look, apron: "#8c6a48" },                                         // canvas shop apron over the vest and tie
+  olliePJ: { ...RICK_CAST.ollie.look, top: "#9fc0e6", topStyle: "stripes", accent: "#f4f7fb", hat: { kind: "nightcap", color: "#9fc0e6", accent: "#f4f7fb" } },   // striped pyjamas, nightcap
+  customer: { eyes: "b", top: "#3f6e9e", topStyle: "zip", accent: "#2c4f74", hairStyle: "bald", hat: { kind: "flatcap", color: "#6b6460" }, cut: "crop", hair: "#4a3a30", mustache: "#5a4a3e", seed: 13, build: "slim" },   // a rainy-morning customer
 };
