@@ -38,7 +38,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then line="${{ inputs.script }} ${{ inputs.args }}"; else line="$(head -1 blender/RUN)"; fi
           set -- $line; script="$1"; shift
           echo "script=$script args=$*"
-          mkdir -p out/blender && ~/blender/blender --background --factory-startup --python "$script" -- "$PWD/out/blender" "$@" 2>&1 | grep -v "^Fra:\|Sample \|Synchroniz\|Updating\|Loading" | tail -60
+          mkdir -p out/blender && ~/blender/blender --background --factory-startup --python "$script" -- "$PWD/out/blender" "$@" 2>&1 | grep --line-buffered -v "^Fra:\|Synchroniz\|Updating\|Loading"
       - name: check
         run: ls -la out/blender && test -n "$(ls out/blender)"
       - uses: actions/upload-artifact@v4
