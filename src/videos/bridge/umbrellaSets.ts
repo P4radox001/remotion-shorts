@@ -59,12 +59,12 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
   };
   wain(6, 0, -2.58, 0); wain(5, -2.98, -0.1, Math.PI / 2); wain(5, 2.98, -0.1, -Math.PI / 2);
   // ---- the shop sign over the back shelves
-  const shopSign = sign(2.6, 0.5, (g, W, H) => {
+  const shopSign = sign(1.6, 0.62, (g, W, H) => {   // two lines, so it reads whole in a vertical frame
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#7a2f25"); gr.addColorStop(1, "#5c2219"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.strokeStyle = "#e6b54a"; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28);
-    word(g, "HOLLIS HARDWARE", W / 2, H * 0.47, 96, "#f4d27a", "#3a160f", 8); word(g, "& SUNDRIES  ·  EST. 1961", W / 2, H * 0.82, 40, "#f1e2bd");
+    word(g, "HOLLIS", W / 2, H * 0.36, 110, "#f4d27a", "#3a160f", 8); word(g, "HARDWARE", W / 2, H * 0.68, 78, "#f4d27a", "#3a160f", 6); word(g, "EST. 1961", W / 2, H * 0.9, 34, "#f1e2bd");
   });
-  shopSign.position.set(0, 2.55, -2.56); root.add(shopSign);
+  shopSign.position.set(-0.4, 2.5, -2.56); root.add(shopSign);
   // ---- back shelves: three bays of goods with legible labels
   const shelfWood = std("#7a5232", 0.5);
   const goods: string[][] = [["NAILS", "SCREWS", "BOLTS", "HINGES"], ["PAINT", "GLUE", "TWINE", "WAX"], ["FUSES", "BULBS", "SOAP", "MATCHES"]];
@@ -78,7 +78,7 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
         const i = bay * 100 + row * 10 + k, kind = (bay + row + k) % 3, x = bx - 0.7 + k * 0.28;
         if (kind === 0) {   // a labelled box
           const lbl = goods[bay][(row + k) % 4], col = labelCols[(i + row) % labelCols.length];
-          const bx2 = sign(0.22, 0.2, (g, W, H) => { g.fillStyle = "#d9c19a"; g.fillRect(0, 0, W, H); g.fillStyle = col; g.fillRect(0, H * 0.32, W, H * 0.36); word(g, lbl, W / 2, H * 0.52, 34, "#ffffff"); g.strokeStyle = "#a88f68"; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4); });
+          const bx2 = sign(0.22, 0.2, (g, W, H) => { g.fillStyle = "#d9c19a"; g.fillRect(0, 0, W, H); g.fillStyle = col; g.fillRect(0, H * 0.32, W, H * 0.36); word(g, lbl, W / 2, H * 0.52 + 6, Math.min(34, (W * 0.86) / (lbl.length * 0.64)), "#ffffff"); g.strokeStyle = "#a88f68"; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4); });
           const body = box(0.22, 0.2, 0.22, std("#d9c19a", 0.8)); body.position.set(x, y + 0.12, -2.4); root.add(body);
           bx2.position.set(x, y + 0.12, -2.288); root.add(bx2);
         } else if (kind === 1) {   // a glossy paint can with a coloured label
@@ -120,12 +120,14 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
   const bellDome = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std("#c9cdd3", 0.15, { metalness: 0.9 })); bellDome.position.y = 0.025; deskBell.add(bellDome);
   const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.025, 24), std("#3b3b40", 0.4)); bellBase.position.y = 0.012; deskBell.add(bellBase);
   // ---- the umbrella hook on the left of the counter (the story's star), on a brass wall hook
-  const hookPlate = rbox(0.08, 0.14, 0.02, std("#b48a3c", 0.25, { metalness: 0.8 }), 0.01); hookPlate.position.set(-2.4, 1.86, -2.56); root.add(hookPlate);
-  const hookArm = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 8, 16, Math.PI), std("#b48a3c", 0.25, { metalness: 0.8 })); hookArm.rotation.y = Math.PI / 2; hookArm.position.set(-2.4, 1.86, -2.5); root.add(hookArm);
-  const umb = hungUmbrella(false); umb.position.set(-2.4, 1.83, -2.47); root.add(umb);
-  const umbWet = hungUmbrella(true); umbWet.position.copy(umb.position); umbWet.visible = false; root.add(umbWet);
+  // on the left wall between the shelves and the door, clear of everything, facing into the room
+  const hookWall = new THREE.Group(); hookWall.position.set(-2.96, 0, -1.65); hookWall.rotation.y = Math.PI / 2; root.add(hookWall);
+  const hookPlate = rbox(0.08, 0.14, 0.02, std("#b48a3c", 0.25, { metalness: 0.8 }), 0.01); hookPlate.position.set(0, 1.86, 0.01); hookWall.add(hookPlate);
+  const hookArm = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 8, 16, Math.PI), std("#b48a3c", 0.25, { metalness: 0.8 })); hookArm.rotation.y = Math.PI / 2; hookArm.position.set(0, 1.86, 0.06); hookWall.add(hookArm);
+  const umb = hungUmbrella(false); umb.position.set(0, 1.83, 0.09); hookWall.add(umb);
+  const umbWet = hungUmbrella(true); umbWet.position.copy(umb.position); umbWet.visible = false; hookWall.add(umbWet);
   const hookLabel = sign(0.3, 0.12, (g, W, H) => { g.fillStyle = "#f6efdc"; g.fillRect(0, 0, W, H); g.strokeStyle = "#7a2f25"; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6); word(g, "UMBRELLAS", W / 2, H * 0.62, 42, "#7a2f25"); });
-  hookLabel.position.set(-2.4, 2.06, -2.555); root.add(hookLabel);
+  hookLabel.position.set(0, 2.06, 0.012); hookWall.add(hookLabel);
   // ---- the front door on the left wall: glass panel, brass knob, a bell on a curled bracket
   const door = new THREE.Group(); door.position.set(-2.97, 0, 0.4); door.rotation.y = Math.PI / 2; root.add(door);
   const frame = box(1.0, 2.2, 0.06, std("#24463a", 0.4)); frame.position.y = 1.1; door.add(frame);
@@ -168,12 +170,12 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
     sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; root.add(sun, sun.target);
     const lamp = new THREE.PointLight("#ffd9a0", 1.6, 5, 2); lamp.position.set(0, 2.6, -1.0); root.add(lamp);
   } else {
-    root.add(new THREE.HemisphereLight("#3a4f86", "#1a1522", 0.32));
-    const moon = new THREE.DirectionalLight("#9fb8ff", 1.3); moon.position.set(6, 4, 2.5); moon.target.position.set(-1, 0, -1.5); moon.castShadow = true;
+    root.add(new THREE.HemisphereLight("#2c3f78", "#120f1a", 0.16));   // round 2: the first night read as a dim day
+    const moon = new THREE.DirectionalLight("#8fa8ff", 0.95); moon.position.set(6, 4, 2.5); moon.target.position.set(-1, 0, -1.5); moon.castShadow = true;
     moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03; root.add(moon, moon.target);
     const glow = halo(0.6, "#bcd0ff", 0.35); glow.position.set(2.9, 1.75, 1.0); root.add(glow);
   }
-  const marks = { counter: new THREE.Vector3(-0.9, 0, -0.6), hook: new THREE.Vector3(-2.4, 1.5, -2.47), door: new THREE.Vector3(-2.6, 0, 0.4), clock: new THREE.Vector3(1.6, 2.35, -2.5), window: new THREE.Vector3(2.9, 1.75, 1.0) };
+  const marks = { counter: new THREE.Vector3(-0.9, 0, -0.6), hook: new THREE.Vector3(-2.87, 1.5, -1.65), door: new THREE.Vector3(-2.6, 0, 0.4), clock: new THREE.Vector3(1.6, 2.35, -2.5), window: new THREE.Vector3(2.9, 1.75, 1.0) };
   return {
     root, marks,
     fog: night ? new THREE.Fog("#0f1526", 6, 18) : new THREE.Fog("#efe6d4", 9, 22), bg: new THREE.Color(night ? "#0f1526" : "#efe6d4"),

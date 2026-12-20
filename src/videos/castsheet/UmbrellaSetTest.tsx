@@ -1,6 +1,6 @@
 // UmbrellaSetTest: stills of Mr. Hollis's shop for our own story (study/scripts/umbrella_script.md).
 // frame 0: day, wide, Hollis behind the counter  | frame 1: day, the umbrella on its hook (shots 1 and 7)
-// frame 2: night, wide, Dale and Hollis watching | frame 3: night, the clock at 3:07 and the dripping umbrella (shots 9-10)
+// frame 2: night, wide, Dale and Hollis watching | frame 3: the clock at 3:07 (shot 9) | frame 4: the dripping umbrella (shot 10)
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
@@ -12,13 +12,14 @@ import { envMap } from "../bridge/rickset";
 import { buildHollisShop, setClock } from "../bridge/umbrellaSets";
 
 const W = 1080, H = 1920;
-export const UMBRELLASETTEST_FRAMES = 4;
+export const UMBRELLASETTEST_FRAMES = 5;
 type Cam = { pos: [number, number, number]; look: [number, number, number]; fov: number };
 const CAMS: Cam[] = [
-  { pos: [0.4, 1.45, 4.2], look: [-0.4, 1.35, -1.6], fov: 46 },
-  { pos: [-1.7, 1.7, -1.0], look: [-2.4, 1.55, -2.47], fov: 38 },
-  { pos: [0.6, 1.35, 4.0], look: [-0.4, 1.3, -1.6], fov: 46 },
-  { pos: [-0.3, 1.9, -0.6], look: [-1.0, 1.9, -2.5], fov: 50 },
+  { pos: [0.2, 1.5, 4.4], look: [-0.4, 1.55, -1.6], fov: 50 },     // 0 day wide
+  { pos: [-1.55, 1.6, -0.9], look: [-2.9, 1.45, -1.65], fov: 40 },  // 1 day: the umbrella on its hook
+  { pos: [0.5, 1.4, 4.2], look: [-0.4, 1.35, -1.6], fov: 50 },      // 2 night wide
+  { pos: [0.9, 2.05, 0.4], look: [1.6, 2.3, -2.5], fov: 36 },       // 3 night: the clock at 3:07
+  { pos: [-1.55, 1.5, -0.9], look: [-2.9, 1.35, -1.65], fov: 40 },  // 4 night: the umbrella dripping
 ];
 
 const Scene: React.FC = () => {
@@ -47,7 +48,7 @@ const Scene: React.FC = () => {
 
 export const UmbrellaSetTest: React.FC = () => (
   <AbsoluteFill style={{ background: "#1a1a1a" }}>
-    <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.1 }} camera={{ fov: 45, near: 0.05, far: 60 }}>
+    <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }} camera={{ fov: 45, near: 0.05, far: 60 }}>
       <Scene />
     </ThreeCanvas>
   </AbsoluteFill>
