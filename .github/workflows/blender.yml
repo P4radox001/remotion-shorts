@@ -1,0 +1,37 @@
+# Run a Blender script headless (bake light into textures, export GLB). Blender 5.3.1 comes from download.blender.org,
+# checked against its official sha256 and cached between runs.
+# Run: gh workflow run blender.yml --ref rick2d -f script=blender/bake_cottage.py -f args="bake"
+name: blender
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: "Python script in the repo", default: "blender/bake_cottage.py" }
+      args: { description: "Extra args after the output folder", default: "" }
+
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BLENDER_VER: "5.3.1"
+      BLENDER_SHA: "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with: { path: ~/blender, key: "blender-5.3.1-linux-x64" }
+      - name: get blender
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          f=blender-${BLENDER_VER}-linux-x64.tar.xz
+          curl -fsSL --retry 4 -o "$f" "https://download.blender.org/release/Blender5.3/$f"
+          echo "${BLENDER_SHA}  $f" | sha256sum -c -
+          mkdir -p ~/blender && tar -xf "$f" -C ~/blender --strip-components=1 && rm "$f"
+      - name: libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 >/dev/null
+      - name: run
+        run: mkdir -p out/blender && ~/blender/blender --background --factory-startup --python "${{ inputs.script }}" -- "$PWD/out/blender" ${{ inputs.args }} 2>&1 | grep -v "^Fra:\|Sample \|Synchroniz\|Updating\|Loading" | tail -60
+      - name: check
+        run: ls -la out/blender && test -n "$(ls out/blender)"
+      - uses: actions/upload-artifact@v4
+        with: { name: blender, path: out/blender/*, retention-days: 5 }
