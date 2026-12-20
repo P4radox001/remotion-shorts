@@ -81,7 +81,9 @@ const building = (root: THREE.Group, side: -1 | 1, z0: number, len: number, floo
   if (shop) {
     const sc = shop.signCol ?? "#7a2f25";
     const base = box(len, 0.5, 0.2, std("#5a4434", 0.6)); base.position.set(0, 0.25, 0.1); g.add(base);
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.55, 1.7), night ? std("#ffdca0", 0.3, { emissive: "#ffb460", emissiveIntensity: 0.9 }) : glassMat); win.position.set(-len * 0.16, 1.45, 0.06); g.add(win);
+    const shopGlass = night ? std("#ffdca0", 0.3, { emissive: "#ffb460", emissiveIntensity: 0.6, transparent: true, opacity: 0.55 }) : std("#cfe6f4", 0.05, { metalness: 0.1, transparent: true, opacity: 0.28 });   // see-through: the display reads
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.55, 1.7), shopGlass); win.position.set(-len * 0.16, 1.45, 0.06); g.add(win);
+    const back = box(len * 0.56, 1.8, 0.05, std(night ? "#5a3a24" : "#e9dcc4", 0.8, night ? { emissive: "#ffb460", emissiveIntensity: 0.35 } : {})); back.position.set(-len * 0.16, 1.45, -0.7); g.add(back);   // the lit shop behind the display
     const wf = std(sc, 0.45); for (const [w, hh, x, y] of [[len * 0.58, 0.1, -len * 0.16, 2.35], [0.1, 1.8, -len * 0.45, 1.45], [0.1, 1.8, len * 0.13, 1.45], [0.06, 1.7, -len * 0.16, 1.45]] as const) { const b = box(w, hh, 0.12, wf); b.position.set(x, y, 0.08); g.add(b); }
     // the window display (seen through the glass): props on a shelf
     const shelfD = box(len * 0.5, 0.06, 0.4, std("#8a6040", 0.5)); shelfD.position.set(-len * 0.16, 0.85, -0.2); g.add(shelfD);
@@ -211,8 +213,19 @@ export const buildTown = (light: TownLight = "day"): SetKit & { parts: Record<st
   // the road out of town, up the hill; Drizzleton beyond it under its own rain cloud
   const road = new THREE.Mesh(new THREE.PlaneGeometry(4, 60), std("#b5986c", 0.9)); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.006, -78); root.add(road);
   for (const [x, zz, s] of [[-7, -46, 1.2], [6.5, -48, 1.0], [-9, -55, 1.4], [9, -58, 1.3], [-5, -62, 0.9], [12, -66, 1.5]] as const) tree(root, x, zz, s, x * 3 + zz);
+  // fields and hedges round the town (the aerial view reads as countryside, not a plain green floor)
+  const fieldCols = ["#8cc65a", "#c9b45a", "#6fb04a", "#a6cf6a", "#d9c27a"];
+  for (let i = 0; i < 26; i++) {
+    const sd = i % 2 ? 1 : -1, fx = sd * (22 + rnd(i) * 40), fz = 10 - rnd(i + 3) * 80, fw = 12 + rnd(i + 5) * 14, fd = 10 + rnd(i + 7) * 14;
+    const fld = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = fieldCols[i % 5]; g.fillRect(0, 0, 128, 128); g.strokeStyle = "rgba(60,80,30,0.25)"; g.lineWidth = 3; for (let y = 4; y < 128; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); } }), roughness: 0.95 }));
+    fld.rotation.x = -Math.PI / 2; fld.rotation.z = (rnd(i + 9) - 0.5) * 0.3; fld.position.set(fx, 0.003, fz); fld.receiveShadow = true; root.add(fld);
+    const hedge = box(fw, 0.6, 0.5, std("#3f7a2e", 0.85)); hedge.position.set(fx, 0.3, fz + fd / 2); hedge.rotation.y = fld.rotation.z; root.add(hedge);
+  }
+  for (let i = 0; i < 40; i++) { const sd = i % 2 ? 1 : -1; tree(root, sd * (12 + rnd(i * 3) * 50), 12 - rnd(i * 5) * 90, 0.8 + 0.7 * rnd(i * 7), i * 13); }
   const hillMat = std("#6cae48", 0.9);
-  for (const [x, zz, r, y] of [[0, -150, 60, -40], [-70, -170, 70, -45], [80, -175, 75, -50]] as const) { const h2 = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), hillMat); h2.position.set(x, y, zz); h2.receiveShadow = true; root.add(h2); }
+  for (const [x, zz, r, y, col] of [[0, -150, 60, -40, "#6cae48"], [-70, -170, 70, -45, "#7fb85a"], [80, -175, 75, -50, "#7fb85a"], [-140, -260, 110, -80, "#9cc4a0"], [150, -280, 120, -85, "#a7c9b0"]] as const) { const h2 = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), col === "#6cae48" ? hillMat : std(col, 0.95)); h2.position.set(x, y, zz); h2.receiveShadow = true; root.add(h2); }   // nearer hills greener, far ones paler (haze)
+  for (let i = 0; i < 24; i++) { const a = (rnd(i * 3) - 0.5) * 1.6, r2 = 30 + rnd(i * 5) * 25, tx = Math.sin(a) * r2, tz = -150 + Math.cos(a) * r2 * 0.9, ty = Math.sqrt(Math.max(0, 3600 - tx * tx - (tz + 150) ** 2)) - 40; if (ty > 2) { const t = new THREE.Group(); root.add(t); tree(t, tx, tz, 1.4 + rnd(i) * 0.6, i * 7); t.position.y = ty - 0.5; } }   // trees on the hill
+  const climb = new THREE.Mesh(new THREE.PlaneGeometry(4, 70), std("#b5986c", 0.9)); climb.position.set(0, 9.5, -118); climb.rotation.x = -Math.PI / 2 + 0.33; root.add(climb);   // the road up the hill
   const far = new THREE.Group(); far.position.set(10, 14, -215); root.add(far);   // Drizzleton: a cluster of small houses
   for (let i = 0; i < 14; i++) { const hx = (rnd(i) - 0.5) * 30, hz = (rnd(i + 9) - 0.5) * 16, hh = 2 + 2 * rnd(i + 4); const hb = box(3, hh, 3, std(PALETTE[i % 8], 0.8)); hb.position.set(hx, hh / 2, hz); far.add(hb); const rf = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.6, 4), std(["#8e3b2f", "#4f5f7a"][i % 2], 0.6)); rf.rotation.y = Math.PI / 4; rf.position.set(hx, hh + 0.8, hz); far.add(rf); }
   const cloud = new THREE.Mesh(new THREE.PlaneGeometry(70, 30), new THREE.MeshBasicMaterial({ map: cloudHD(2, { lit: "#a8b0bd", mid: "#7d8696", shade: "#5c6575" }), transparent: true, depthWrite: false, fog: false })); cloud.position.set(10, 42, -215); root.add(cloud);
