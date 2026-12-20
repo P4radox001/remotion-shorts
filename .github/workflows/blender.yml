@@ -1,8 +1,12 @@
 # Run a Blender script headless (bake light into textures, export GLB). Blender 5.3.1 comes from download.blender.org,
 # checked against its official sha256 and cached between runs.
-# Run: gh workflow run blender.yml --ref rick2d -f script=blender/bake_cottage.py -f args="bake"
+# Runs on any push that changes blender/ (the script and args come from the first line of blender/RUN), or by hand:
+#   gh workflow run blender.yml --ref rick2d -f script=blender/bake_cottage.py -f args="bake"
+#   (dispatch by name only works once this file is on the default branch)
 name: blender
 on:
+  push:
+    paths: ["blender/**"]
   workflow_dispatch:
     inputs:
       script: { description: "Python script in the repo", default: "blender/bake_cottage.py" }
@@ -30,7 +34,11 @@ jobs:
       - name: libs
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 >/dev/null
       - name: run
-        run: mkdir -p out/blender && ~/blender/blender --background --factory-startup --python "${{ inputs.script }}" -- "$PWD/out/blender" ${{ inputs.args }} 2>&1 | grep -v "^Fra:\|Sample \|Synchroniz\|Updating\|Loading" | tail -60
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then line="${{ inputs.script }} ${{ inputs.args }}"; else line="$(head -1 blender/RUN)"; fi
+          set -- $line; script="$1"; shift
+          echo "script=$script args=$*"
+          mkdir -p out/blender && ~/blender/blender --background --factory-startup --python "$script" -- "$PWD/out/blender" "$@" 2>&1 | grep -v "^Fra:\|Sample \|Synchroniz\|Updating\|Loading" | tail -60
       - name: check
         run: ls -la out/blender && test -n "$(ls out/blender)"
       - uses: actions/upload-artifact@v4
