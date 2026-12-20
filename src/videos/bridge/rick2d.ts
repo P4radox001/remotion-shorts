@@ -29,7 +29,7 @@ export type Look = {
   eyes?: "a" | "b" | "c" | "d";
   hairUp?: number;   // raise the front hairline by this many head widths (more forehead, room for the brows)   // d = the expression sheet the user sent (2026-12-20): lidded eye whites, low dash mouth   // face options (2026-12-20): a = current; b = eyes 1.25x and brows 0.03 W higher; c = b with an eye white under the lid and a catchlight
   cut?: Cut;            // our own haircut, painted inside the measured round head (needs hairStyle "bald")
-  build?: Build | "average" | "slim" | "tall" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
+  build?: Build | "average" | "slim" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
 export type Pose = {
   turn?: number;        // -1 faces screen-left, 0 the lens, 1 screen-right (drawn turn, features slide)
@@ -64,7 +64,6 @@ export type Build = { w: number; len: number; leg: number };
 export const BUILDS: Record<string, Build> = {
   average: { w: 1, len: 1, leg: 1 },
   slim: { w: 0.78, len: 1, leg: 1.1 },
-  tall: { w: 0.85, len: 1.12, leg: 1.4 },
   heavy: { w: 1.45, len: 1.12, leg: 0.8 },
   small: { w: 0.85, len: 0.72, leg: 0.55 },
   long: { w: 1.02, len: 1.4, leg: 0.85 },
@@ -626,10 +625,6 @@ const FACE_TOP = (() => {
 const faceTopY = (x: number) => { const { x0, x1, n, y } = FACE_TOP, u = clamp((x - x0) / (x1 - x0), 0, 1) * n, i = Math.min(n - 1, Math.floor(u)); return y[i] + (y[i + 1] - y[i]) * (u - i); };
 const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
   const back = !!po.back, sd = lk.seed ?? 1, col = lk.hair ?? "#7c4821", t = TMPL[tmplOf(lk)], at = Math.abs(turn);
-  if (back) for (const s of [-1, 1]) {   // ears show only from behind
-    const e: P[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.push([s * 0.47 * W + 0.06 * W * Math.cos(a), RY - 0.42 * W + 0.075 * W * Math.sin(a)]); }
-    inkedVar(g, e, headFill(g, lk.skin), HEAD_LIT, HEAD_SHADE);
-  }
   // the hair is a cap: everything in the skull above one hairline curve. Front: the traced face's top edge. Turned: that
   // edge squeezed and slid to the facing side (as the face is), then running back at nape height (reference side walks:
   // no seam on the lower head, all one white). Back: down to the nape.
