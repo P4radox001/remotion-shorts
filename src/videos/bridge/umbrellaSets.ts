@@ -61,7 +61,8 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
   const shopSign = sign(1.3, 0.5, (g, W, H) => {   // two lines, so it reads whole in a vertical frame
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#7a2f25"); gr.addColorStop(1, "#5c2219"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.strokeStyle = "#e6b54a"; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28);
-    word(g, "HOLLIS", W / 2, H * 0.36, 110, "#f4d27a", "#3a160f", 8); word(g, "HARDWARE", W / 2, H * 0.68, 78, "#f4d27a", "#3a160f", 6); word(g, "EST. 1961", W / 2, H * 0.9, 34, "#f1e2bd");
+    // sized to the sign (fixed pixel sizes spilled off its edges): ~0.13 W per letter for HOLLIS, 0.1 for HARDWARE
+    word(g, "HOLLIS", W / 2, H * 0.43, W * 0.16, "#f4d27a", "#3a160f", W * 0.008); word(g, "HARDWARE", W / 2, H * 0.72, W * 0.1, "#f4d27a", "#3a160f", W * 0.006); word(g, "EST. 1961", W / 2, H * 0.9, W * 0.045, "#f1e2bd");
   });
   shopSign.position.set(-0.4, 2.68, -2.2); root.add(shopSign);   // above and in front of the shelf tops (they hid half of it)
   // ---- back shelves: three bays of goods with legible labels
