@@ -25,6 +25,8 @@ export type Look = {
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";
   hairVol?: number;     // hair standing a little proud of the head (head widths, ~0.03); 0 = painted inside the outline
+  eyes?: "a" | "b" | "c" | "d";
+  hairUp?: number;   // raise the front hairline by this many head widths (more forehead, room for the brows)   // d = the expression sheet the user sent (2026-12-20): lidded eye whites, low dash mouth   // face options (2026-12-20): a = current; b = eyes 1.25x and brows 0.03 W higher; c = b with an eye white under the lid and a catchlight
   cut?: Cut;            // our own haircut, painted inside the measured round head (needs hairStyle "bald")
   build?: Build | "average" | "slim" | "tall" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
@@ -38,6 +40,7 @@ export type Pose = {
   handL?: P | null; handR?: P | null;   // hand targets in units from the sole centre (y up is negative); null = rest
   footL?: P; footR?: P; // foot positions [x, lift]
   sweat?: boolean;
+  mark?: "blush" | "question" | "vein" | "sparkle";   // face style d extras
   mouth?: number;
   tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
   prop?: { kind: PropKind; hand: -1 | 1 | 0; angle?: number; color?: string };   // hand 0: both hands   // something held, drawn with the figure (P072/P176)
@@ -269,6 +272,13 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
   gr.addColorStop(0, mix(top, "#ffffff", 0.08)); gr.addColorStop(0.45, top); gr.addColorStop(0.75, mul(top, 0.84)); gr.addColorStop(1, mul(top, 0.7));   // ref slope -27 L*/W (ours was -37)
   inkedVar(g, TORSO_PTS, gr, BODY_LIT, BODY_SHADE);
   g.save(); g.clip(path);
+  { // 2.5D: a bean, not a flat strip - lit up-left of centre, darker toward the shoulders, the hem and the shade side
+    const H0 = T_BOT - T_TOP, cxT = -0.12 * T_MAX, cyT = T_TOP + 0.4 * H0;
+    g.save(); g.translate(cxT, cyT); g.scale(1, H0 / (2 * T_MAX));
+    const bean = g.createRadialGradient(-0.15 * T_MAX, -0.2 * T_MAX, 0.05 * T_MAX, 0, 0, 1.25 * T_MAX);
+    bean.addColorStop(0, "rgba(255,255,255,0.16)"); bean.addColorStop(0.5, "rgba(255,255,255,0)"); bean.addColorStop(0.82, "rgba(40,28,60,0.08)"); bean.addColorStop(1, "rgba(40,28,60,0.24)");
+    g.fillStyle = bean; g.fillRect(-3 * T_MAX, -3 * T_MAX, 6 * T_MAX, 6 * T_MAX); g.restore();
+  }
   const wrapX = (y: number, u: number) => { const [lo, hi] = torsoSpan(clamp(y, T_TOP + 1, T_BOT - 1)); return (lo + hi) / 2 + ((hi - lo) / 2) * Math.sin(clamp(u + turn * 0.9, -1.4, 1.4)); };
   const H = T_BOT - T_TOP, acc = lk.accent ?? "#f3ead8";
   const seam = (u: number, w: number, col: string) => { g.beginPath(); for (let i = 0; i <= 20; i++) { const y = T_TOP + (i / 20) * H; i ? g.lineTo(wrapX(y, u), y) : g.moveTo(wrapX(y, u), y); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
@@ -362,6 +372,18 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
     g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = "#9d51c7"; g.fill(shape);
   }   // bottom band: -10 at 0.085, -8.1 at 0.06 (ref -6.3); right edge -6.0 at 0.035 (ref -6.0)
   g.restore();
+  if (ANGER > 0) return;
+  // 2.5D (user, 2026-12-20, option A): shade the head like a ball, as on the reference cop, office and beach heads -
+  // the brightest spot sits up-left toward the light, the head darkens 10-20 % toward the outline with a cool
+  // lavender on the shade side, and a thin cool rim of light runs just inside the outline on that side
+  g.save(); g.clip(shape);
+  const m2 = g.getTransform(), px2 = Math.hypot(m2.a, m2.b), cx = SK_C[0], cy = SK_C[1];
+  const ball = g.createRadialGradient(cx - 0.15 * W, cy - 0.17 * W, 0.03 * W, cx - 0.05 * W, cy - 0.04 * W, 0.6 * W);
+  ball.addColorStop(0, "rgba(255,255,255,0.32)"); ball.addColorStop(0.4, "rgba(255,255,255,0)"); ball.addColorStop(0.7, "rgba(150,132,176,0.14)"); ball.addColorStop(1, "rgba(112,94,146,0.4)");   // round 2: the first pass barely showed on the near-white face
+  g.fillStyle = ball; g.fill(shape);
+  g.filter = `blur(${(0.012 * W * px2).toFixed(1)}px)`; g.translate(-0.03 * W, -0.03 * W);   // rim: a band of the outline shifted up-left falls inside the lower-right edge
+  g.strokeStyle = "rgba(236,240,255,0.55)"; g.lineWidth = 0.035 * W; g.stroke(shape);
+  g.restore();
 };
 // ---- the head is one skull; the hair is the skull minus the face (so it always fills the head) ----
 // front: the face is Kyle's traced face fill (its top edge is the hairline); turned: the face narrows and slides toward
@@ -433,7 +455,9 @@ const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: num
   // a turned head (reference turns: the curly prisoner and the brown-haired man in the pink-cell clip): the hair stays a
   // cap; round the back its edge runs on at about the same height, easing down to mid-head - no sideburn drop on the
   // far side, no step at the temple, and the lower back of the head stays bare
-  const yAt = (x: number) => {
+  const up = back ? 0 : (lk.hairUp ?? 0) * W;
+  const yAt = (x: number) => yAt0(x) - up * (1 - 0.5 * sstep(0.8, 1.4, Math.abs((x - off) / (half * sq))));   // the raise fades toward the sides
+  const yAt0 = (x: number) => {
     const u = (x - off) / (half * sq), a = Math.abs(u);
     if (back || Math.abs(turn) <= 0.2) return top + H * cutLine(cut, clamp(u, -1, 1), back);
     const facing = Math.sign(u) === Math.sign(turn);
@@ -695,7 +719,81 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   const L = (0.19 * W * s) / 2, dy = L * Math.tan(a * DEG);
   const ix = x - side * L, iy = y + dy, ox = x + side * L, oy = y - dy;
   taper(g, [ix, iy], [x - side * 0.1 * L, y - 9], [ox, oy + 1], 0.042 * W * Math.min(INKK, 1.15), 0.7, 0.18);   // blunt inside, pointed outside
-};const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
+};/** face style d: the expression sheet the user sent (study/work/facesheet_user.png), drawn on our heads. Measured on it
+ *  (head widths W): wide eye whites 0.18 x 0.11 with a dark pupil (0.05) and a catchlight, a flat dark lid bar over the
+ *  top third with a thin lash line just past it, no brows on calm faces; round eyes 0.15 with thin brow arcs when
+ *  startled; a thin dash mouth ~0.23 below the eyes; open mouths dark with a pink tongue; ^ arcs when happy */
+const featuresD = (g: CanvasRenderingContext2D, po: Pose, sx: number, dx: number, far: (s: number) => number, ey: number, my: number, look: number, shut: boolean) => {
+  const face = po.face ?? "deadpan", lw = 0.013 * W * Math.min(INKK, 1.15), LID = "#3b3340", TONGUE = "#e9798a", MOUTH = "#3a1f2a";
+  g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
+  const lidded = (x: number, s: number, ang: number, pup: number) => {   // eye white, pupil, lid bar rotated by ang (+ = outer end down)
+    g.save(); g.translate(x, ey); g.scale(s, 1);
+    g.beginPath(); g.ellipse(0, 0, 0.09 * W, 0.056 * W, 0, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = lw; g.stroke();
+    g.save(); g.clip(); g.fillStyle = INK; g.beginPath(); g.arc(pup, 0.008 * W, 0.026 * W, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(pup + 0.009 * W, -0.002 * W, 0.008 * W, 0, Math.PI * 2); g.fill(); g.restore();
+    g.rotate(ang); g.fillStyle = LID; g.fillRect(-0.098 * W, -0.068 * W, 0.196 * W, 0.046 * W);
+    g.beginPath(); g.moveTo(-0.112 * W, -0.022 * W); g.lineTo(0.112 * W, -0.022 * W); g.lineWidth = lw * 1.15; g.stroke();
+    g.restore(); g.fillStyle = INK;
+  };
+  const round = (x: number, s: number, r: number) => {
+    g.beginPath(); g.ellipse(x, ey, r * s, r, 0, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = lw; g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(x + look * 0.4, ey + 0.004 * W, 0.022 * W, 0, Math.PI * 2); g.fill();
+  };
+  const arcEye = (x: number, s: number, up: boolean) => {   // happy ^ (up) or a closed lid line sagging a little
+    g.beginPath(); if (up) { g.moveTo(x - 0.08 * W * s, ey + 0.025 * W); g.quadraticCurveTo(x, ey - 0.045 * W, x + 0.08 * W * s, ey + 0.025 * W); }
+    else { g.moveTo(x - 0.08 * W * s, ey - 0.005 * W); g.quadraticCurveTo(x, ey + 0.02 * W, x + 0.08 * W * s, ey - 0.005 * W); }
+    g.lineWidth = lw * 1.6; g.stroke();
+  };
+  const browArc = (x: number, y: number, s: number, tilt: number) => {   // tilt: + = inner end up
+    g.beginPath(); g.moveTo(x - 0.08 * W * s, y + tilt * 0.02 * W * Math.sign(x - sx || 1) * -1 + 0.006 * W); g.quadraticCurveTo(x, y - 0.012 * W, x + 0.08 * W * s, y + tilt * 0.02 * W * Math.sign(x - sx || 1) + 0.006 * W);
+    g.lineWidth = lw * 1.5; g.stroke();
+  };
+  for (const side of [-1, 1]) {
+    const x = sx + side * dx, s = far(side), pup = look * 0.5 + 0.022 * W;
+    if (shut || face === "closed") { arcEye(x, s, false); continue; }
+    switch (face) {
+      case "happy": case "grin": arcEye(x, s, true); break;
+      case "smug": if (side > 0) { arcEye(x, s, false); browArc(x, ey - 0.2 * W, s, 0); } else lidded(x, s, 0, pup); break;
+      case "angry": case "gritted": lidded(x, s, -side * 0.2, pup * 0.4); break;   // inner ends down
+      case "frown": lidded(x, s, side * 0.16, pup * 0.4); break;                    // inner ends up: sad
+      case "shock": round(x, s, 0.078 * W); browArc(x, ey - 0.16 * W, s, 0); break;
+      case "worried": round(x, s, 0.074 * W); browArc(x, ey - 0.15 * W, s, 1); break;
+      case "dots": round(x, s, 0.066 * W); break;
+      default: lidded(x, s, 0, pup);   // deadpan, talk
+    }
+  }
+  // mouth
+  const mx = sx * 1.05, open = (rx: number, ry: number) => {
+    const q = new Path2D(); q.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = MOUTH; g.fill(q);
+    g.save(); g.clip(q); g.fillStyle = TONGUE; g.beginPath(); g.ellipse(mx, my + ry * 0.7, rx * 0.7, ry * 0.55, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.lineWidth = lw; g.strokeStyle = INK; g.stroke(q); g.fillStyle = INK;
+  };
+  const curve = (w: number, bend: number, tilt = 0) => { g.beginPath(); g.moveTo(mx - w, my - tilt); g.quadraticCurveTo(mx, my + bend, mx + w, my + tilt); g.lineWidth = lw * 1.5; g.stroke(); };
+  if (po.mouth !== undefined && po.mouth > 0.05) open(0.045 * W + 0.02 * W * po.mouth, 0.015 * W + 0.04 * W * po.mouth);
+  else switch (face) {
+    case "talk": open(0.055 * W, 0.04 * W); break;
+    case "grin": case "shock": case "worried": open(face === "grin" ? 0.06 * W : 0.05 * W, face === "grin" ? 0.045 * W : 0.038 * W); break;
+    case "gritted": open(0.07 * W, 0.052 * W); break;   // shout
+    case "happy": case "closed": curve(0.065 * W, 0.04 * W); break;
+    case "smug": curve(0.065 * W, 0.035 * W, 0.025 * W); break;
+    case "angry": case "frown": curve(0.05 * W, -0.03 * W); break;
+    default: g.beginPath(); g.moveTo(mx - 0.06 * W, my); g.lineTo(mx + 0.06 * W, my); g.lineWidth = lw * 1.3; g.stroke();   // deadpan, dots: a dash
+  }
+  // extras
+  const hx = SK_C[0], hy = SK_C[1];
+  if (po.mark === "blush") for (const side of [-1, 1]) {
+    const x = sx + side * dx * 1.1, y = ey - 0.035 * W; g.fillStyle = "rgba(240,130,150,0.75)"; g.beginPath(); g.ellipse(x, y, 0.1 * W, 0.042 * W, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#d0384c"; g.lineWidth = lw; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * 0.03 * W - 0.008 * W, y + 0.02 * W); g.lineTo(x + k * 0.03 * W + 0.008 * W, y - 0.02 * W); g.stroke(); }
+    g.strokeStyle = INK; g.fillStyle = INK;
+  }
+  if (po.mark === "question") { g.save(); g.font = `bold ${(0.24 * W).toFixed(0)}px Georgia, serif`; g.fillStyle = "#e9e6ee"; g.strokeStyle = INK; g.lineWidth = lw; g.textAlign = "center"; g.fillText("?", hx + 0.46 * W, hy - 0.4 * W); g.strokeText("?", hx + 0.46 * W, hy - 0.4 * W); g.restore(); }
+  if (po.mark === "vein") { const x = hx + 0.3 * W, y = hy - 0.3 * W, r = 0.07 * W; g.strokeStyle = "#d33a35"; g.lineWidth = 0.022 * W; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); g.strokeStyle = INK; }
+  if (po.mark === "sparkle") for (const [x, y, r] of [[hx - 0.46 * W, hy - 0.2 * W, 0.05 * W], [hx + 0.46 * W, hy - 0.4 * W, 0.045 * W]]) {
+    g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.3 : r; g.lineTo(x + rr * Math.cos(a - Math.PI / 2), y + rr * Math.sin(a - Math.PI / 2)); } g.closePath();
+    g.fillStyle = "#f3e7b8"; g.fill(); g.lineWidth = lw * 0.8; g.strokeStyle = "#8a8070"; g.stroke(); g.strokeStyle = INK; g.fillStyle = INK;
+  }
+};
+const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   const turn = po.turn ?? 0, face = po.face ?? "deadpan", shut = (po.blink ?? 0) > 0.5;
   const sx = turn * 0.2 * W, dx = 0.135 * W * (1 - 0.22 * Math.abs(turn));
   // under a hat the features sit lower, leaving a clear gap below the brim (reference caps and helmets: ~0.1 W)
@@ -705,20 +803,28 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   // band when the head is small): the eyes drop until it does, the mouth follows by half
   const ey0 = -RY + 0.5 * HH + hd, gl = lk.glasses && lk.glasses !== "shades" ? Math.max(0, BY + 0.17 * W - ey0) : 0;
   const EY = ey0 + gl, MY = -RY + 0.72 * HH + hd * 0.6 + gl * 0.5;
+  const big = lk.eyes === "b" || lk.eyes === "c" ? 1.25 : 1, white = lk.eyes === "c";
+  const BYf = (big > 1 ? Math.max(-RY + 0.2 * HH, BY - 0.03 * W) : BY) - 0.8 * (lk.hairUp ?? 0) * W;   // brows up with a raised hairline (reference: skin between brow and hair)
   const far = (side: number) => (side * turn < 0 ? 1 - 0.15 * Math.abs(turn) : 1);   // the eye on the far side wraps smaller
   const lk2 = (po.look ?? 0) * 6 + turn * 4;
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
+  if (lk.eyes === "d") featuresD(g, po, sx, dx, far, EY + 0.04 * W, MY + 0.04 * W, lk2, shut);
+  else {
   for (const side of [-1, 1]) {
     const x = sx + side * dx, s = far(side);
     if (shut || face === "closed") { eyeBlink(g, x, EY, s * (face === "closed" ? 1 : 0.9)); continue; }
     switch (face) {
-      case "deadpan": case "talk": {   // half-lid: lid line + half disc below it
-        g.beginPath(); g.ellipse(x + lk2, EY - 2, 0.05 * W * s, 0.045 * W, 0, 0, Math.PI); g.fill();
-        taper(g, [x - 0.1 * W * s, EY - 1], [x, EY - 6], [x + 0.1 * W * s, EY - 2], FL * 1.25, 0.35, 0.35); break;
-      }
-      case "smug": {
-        g.beginPath(); g.ellipse(x + lk2, EY - 2, 0.07 * W * s, 0.046 * W, 0, 0, Math.PI); g.fill();
-        taper(g, [x - 0.1 * W * s, EY - 1 + side * 2], [x, EY - 6], [x + 0.1 * W * s, EY - 2 - side * 2], FL * 1.25, 0.35, 0.35); break;
+      case "deadpan": case "talk": case "smug": {   // half-lid: lid line + half disc below it (c: a white eyeball with the dark iris inside)
+        const sm = face === "smug", rx = (sm ? 0.07 : 0.05) * W * s * big, ry = (sm ? 0.046 : 0.045) * W * big;
+        if (white) {
+          g.beginPath(); g.ellipse(x, EY - 2, rx * 1.35, ry * 1.25, 0, 0, Math.PI); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = FL * 0.55; g.stroke(); g.fillStyle = INK;
+          g.beginPath(); g.ellipse(x + lk2, EY - 2, rx * 0.8, ry * 0.95, 0, 0, Math.PI); g.fill();
+        } else if (big > 1) {   // reference half-lidded eye: a tall dark oval with its top third cut off by the lid line
+          g.save(); g.beginPath(); g.rect(x - 0.2 * W, EY - 4 + (sm ? 0.012 * W : 0), 0.4 * W, 0.3 * W); g.clip();
+          g.beginPath(); g.ellipse(x + lk2, EY + 0.014 * W, 0.05 * W * s, 0.07 * W, 0, 0, Math.PI * 2); g.fill(); g.restore();
+        } else { g.beginPath(); g.ellipse(x + lk2, EY - 2, rx, ry, 0, 0, Math.PI); g.fill(); }
+        const tw = 0.1 * W * s * (white ? 1.12 : 1) * (big > 1 ? 1.08 : 1), tilt = sm ? side * 2 : 0;
+        taper(g, [x - tw, EY - 1 + tilt], [x, EY - 6], [x + tw, EY - 2 - tilt], FL * 1.25, 0.35, 0.35); break;
       }
       case "shock": {
         g.beginPath(); g.arc(x, EY - 4, 0.115 * W * s, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 0.03 * W; g.stroke(); g.fillStyle = INK;
@@ -728,7 +834,10 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
         taper(g, [x - 25 * s, EY + 7], [x, EY - 22], [x + 25 * s, EY + 7], FL * 1.2, 0.3, 0.3);
         g.beginPath(); g.moveTo(x + side * 25 * s, EY + 5); g.lineTo(x + side * 34 * s, EY - 1); g.lineWidth = FL * 0.55; g.stroke(); break;   // the lash flick
       }
-      default: { g.beginPath(); g.ellipse(x + lk2, EY, 0.047 * W * s, 0.064 * W, 0, 0, Math.PI * 2); g.fill(); }
+      default: {
+        g.beginPath(); g.ellipse(x + lk2, EY, 0.047 * W * s * big, 0.064 * W * big, 0, 0, Math.PI * 2); g.fill();
+        if (white) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x + lk2 - 0.016 * W * s, EY - 0.024 * W, 0.013 * W, 0, Math.PI * 2); g.fill(); g.fillStyle = INK; }
+      }
     }
   }
   // a soft blush under the eyes when happy (seen on smiling reference faces)
@@ -742,7 +851,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
   const bRaise: Partial<Record<Face, [number, number]>> = { shock: [-10, -10], worried: [-6, -6], smug: [6, -10], dots: [-4, -4], happy: [-6, -6], grin: [-8, -8] };
   for (const side of [-1, 1]) {
     const i = side < 0 ? 0 : 1, s = far(side), a = (bAng[face] ?? [0, 0])[i], r = (bRaise[face] ?? [0, 0])[i];
-    brow(g, sx + side * dx * 1.02, BY + r, s, side, a);
+    brow(g, sx + side * dx * 1.02, BYf + r, s, side, a);
   }
   // mouth
   const mx = sx * 1.05, mw = (k: number) => k * W;
@@ -773,6 +882,7 @@ const brow = (g: CanvasRenderingContext2D, x: number, y: number, s: number, side
       g.lineWidth = 4.5; g.beginPath(); g.moveTo(mx - w2, MY); g.lineTo(mx + w2, MY); for (let k = -3; k <= 3; k++) { g.moveTo(mx + k * w2 / 4, MY - h2 / 2); g.lineTo(mx + k * w2 / 4, MY + h2 / 2); } g.stroke(); g.fillStyle = INK; break;
     }
   }
+  }   // end of face styles a-c
   if (po.sweat || face === "shock" || face === "worried") {   // blue sweat drop on the shade side of the brow
     const x = sx + 0.36 * W, y = BY - 4; g.beginPath(); g.moveTo(x, y - 26); g.quadraticCurveTo(x + 16, y, x, y + 10); g.quadraticCurveTo(x - 16, y, x, y - 26);
     g.fillStyle = "#8fc8f0"; g.fill(); g.lineWidth = 6; g.stroke(); g.fillStyle = INK;
