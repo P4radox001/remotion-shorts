@@ -56,17 +56,41 @@ if "nopreview" not in args:
     scene.cycles.samples = 64; scene.render.filepath = os.path.join(out, "town_day_preview.png"); bpy.ops.render.render(write_still=True)
     log("PREVIEW_DONE")
 
-# ---- lightmap UVs: a second UV set on every town mesh, all packed together into one square
-for o in town:
-    uv = o.data.uv_layers.new(name="lm"); o.data.uv_layers.active = uv
+# ---- lightmap UVs: unwrap each mesh on its own (the all-at-once unwrap of 1000+ objects crashes), then pack every
+#      mesh's square into one atlas, sized by its surface area so texel density is even (shelf packing)
+cells = []
+for i, o in enumerate(town):
+    me = o.data; uv = me.uv_layers.new(name="lm"); me.uv_layers.active = uv
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); lay = bm.loops.layers.uv["lm"]
+    area = sum(f.calc_area() for f in bm.faces); uva = 0.0
+    for f in bm.faces:   # UV area of the face (shoelace)
+        pts = [l[lay].uv for l in f.loops]; uva += abs(sum(pts[j].x * pts[j - 1].y - pts[j - 1].x * pts[j].y for j in range(len(pts)))) / 2
+    us = [l[lay].uv.x for f in bm.faces for l in f.loops]; vs = [l[lay].uv.y for f in bm.faces for l in f.loops]; bm.free()
+    u0, u1, v0, v1 = min(us), max(us), min(vs), max(vs); k = math.sqrt(max(area, 1e-5) / max(uva, 1e-9))   # metres per UV unit
+    cells.append([o, (u0, v0, max(u1 - u0, 1e-4), max(v1 - v0, 1e-4)), (u1 - u0) * k, (v1 - v0) * k])
+    if i % 200 == 0: log("unwrapped", i)
+PAD = 3 / SIZE   # 3 px gap round every cell
+cells.sort(key=lambda c: -c[3]); L = math.sqrt(sum(c[2] * c[3] for c in cells)) * 1.15
+while True:   # shelf packing of rectangles (metres / L = atlas units); grow L until everything fits
+    x = y = row = 0.0; place = []; ok = True
+    for o, bb, w, h in cells:
+        cw, ch = w / L, h / L
+        if cw + 2 * PAD > 1: ok = False; break
+        if x + cw + PAD > 1: x, y, row = 0.0, y + row + PAD, 0.0
+        place.append((o, bb, x, y, cw, ch)); x += cw + PAD; row = max(row, ch)
+    if ok and y + row <= 1: break
+    L *= 1.04
+for o, (u0, v0, bw, bh), x, y, cw, ch in place:
+    for d in o.data.uv_layers["lm"].data: d.uv = (x + (d.uv[0] - u0) / bw * cw, y + (d.uv[1] - v0) / bh * ch)
+log("UVS_DONE", f"{len(place)} cells, {SIZE / L:.1f} px per metre")
+
 bpy.ops.object.select_all(action="DESELECT")
 for o in town: o.select_set(True)
 bpy.context.view_layer.objects.active = town[0]
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0015, scale_to_bounds=False)
-bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
-bpy.ops.object.mode_set(mode="OBJECT")
-log("UVS_DONE")
 
 # ---- bake diffuse light only (direct + indirect, no colour) into one float image
 img = bpy.data.images.new("town_day_lm", SIZE, SIZE, float_buffer=True)
@@ -74,7 +98,7 @@ for m in {s.material for o in town for s in o.material_slots if s.material}:
     m.use_nodes = True; n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = img; m.node_tree.nodes.active = n
 b = scene.render.bake; b.use_pass_direct = True; b.use_pass_indirect = True; b.use_pass_color = False; b.margin = 4; b.target = "IMAGE_TEXTURES"
 scene.cycles.samples = SAMPLES
-bpy.ops.object.bake(type="DIFFUSE")
+log("BAKE_START", SIZE, SAMPLES); bpy.ops.object.bake(type="DIFFUSE")
 log("BAKE_DONE")
 
 # store x0.5 (light can exceed 1) and sRGB-encode into an 8-bit PNG; three.js reads it back with lightMapIntensity 2*PI
