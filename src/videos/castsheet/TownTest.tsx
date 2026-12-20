@@ -8,6 +8,7 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { envMap } from "../bridge/rickset";
 import { buildTown, setRain } from "../bridge/umbrellaTown";
+import { InkPass, noInkFallback } from "../bridge/ink";
 import { EffectComposer, N8AO, Bloom, HueSaturation, BrightnessContrast, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 
@@ -26,6 +27,7 @@ const Scene: React.FC = () => {
   const f = useCurrentFrame();
   const { camera, scene, gl } = useThree();
   const S = useMemo(() => [buildTown("day"), buildTown("rain"), buildTown("night")], []);
+  const ink = useMemo(() => new InkPass(scene, camera as THREE.PerspectiveCamera, { widthNear: 3.6, widthFar: 2.2 }), [camera, scene]);   // thin world outlines (the reference sets are inked)
   const c = CAMS[f] ?? CAMS[0], set = S[c.set];
   S.forEach((s, i) => { s.root.visible = i === c.set; });
   const cam = camera as THREE.PerspectiveCamera;
@@ -33,21 +35,23 @@ const Scene: React.FC = () => {
   setRain(S[1].rain, f * 3, cam.position);
   gl.toneMappingExposure = c.set === 2 ? 0.9 : 1.05;
   scene.fog = set.fog; scene.background = set.bg; scene.environment = envMap(gl); scene.environmentIntensity = c.set === 2 ? 0.04 : 0.12;
-  return <>{S.map((s, i) => <primitive key={i} object={s.root} dispose={null} />)}</>;
+  S.forEach((s) => noInkFallback(s.root));
+  return <>
+    {S.map((s, i) => <primitive key={i} object={s.root} dispose={null} />)}
+    <EffectComposer multisampling={4}>
+      <primitive object={ink} dispose={null} />
+      <N8AO aoRadius={1.6} distanceFalloff={1.2} intensity={2.4} quality="high" color="#1d1830" />
+      <Bloom luminanceThreshold={0.82} luminanceSmoothing={0.2} intensity={0.55} mipmapBlur />
+      <HueSaturation saturation={0.12} />
+      <BrightnessContrast contrast={0.06} />
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+    </EffectComposer>
+  </>;
 };
 export const TownTest: React.FC = () => (
   <AbsoluteFill style={{ background: "#1a1a1a" }}>
     <ThreeCanvas width={W} height={H} shadows gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }} camera={{ fov: 50, near: 0.1, far: 600 }}>
       <Scene />
-      {/* path A, step 1: soft contact shading in corners and under eaves (AO), a glow round lamps and bright windows
-          (bloom), then a little more colour and contrast; tone mapping moves to the end of the chain */}
-      <EffectComposer multisampling={4}>
-        <N8AO aoRadius={1.6} distanceFalloff={1.2} intensity={2.4} quality="high" color="#1d1830" />
-        <Bloom luminanceThreshold={0.82} luminanceSmoothing={0.2} intensity={0.55} mipmapBlur />
-        <HueSaturation saturation={0.12} />
-        <BrightnessContrast contrast={0.06} />
-        <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-      </EffectComposer>
     </ThreeCanvas>
   </AbsoluteFill>
 );
