@@ -15,11 +15,10 @@ const box = (w: number, h: number, d: number, m: THREE.Material) => { const o = 
 export const hungUmbrella = (wet = false) => {
   const g = new THREE.Group();
   const yel = std("#f2c230", wet ? 0.18 : 0.45, { metalness: 0 }), red = std("#d2463a", wet ? 0.2 : 0.45), wood = std("#8a5530", 0.35), steel = std("#4a4440", 0.3, { metalness: 0.6 });
-  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.012, 0.78, 16, 1), yel); canopy.position.y = -0.47; canopy.castShadow = true; g.add(canopy);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.06, 16), red); band.position.y = -0.62; g.add(band);
-  for (let k = 0; k < 4; k++) {   // the folds: thin darker ridges down the canopy
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.002, 0.74, 5), std("#c99a1e", 0.5)); f.position.set(Math.cos(k * 1.6) * 0.04, -0.48, Math.sin(k * 1.6) * 0.04); f.rotation.z = Math.cos(k * 1.6) * 0.05; f.rotation.x = -Math.sin(k * 1.6) * 0.05; g.add(f);
-  }
+  // pleated: an 8-sided furled canopy with flat faces (the pleats catch the light face by face)
+  const yelF = std("#f2c230", wet ? 0.18 : 0.45, { flatShading: true });
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.012, 0.78, 8, 1), yelF); canopy.position.y = -0.47; canopy.rotation.y = 0.2; canopy.castShadow = true; g.add(canopy);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.031, 0.06, 8), new THREE.MeshStandardMaterial({ color: "#d2463a", roughness: wet ? 0.2 : 0.45, flatShading: true })); band.rotation.y = 0.2; band.position.y = -0.62; g.add(band);
   const strap = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 20), std("#d9a91f", 0.5)); strap.rotation.x = Math.PI / 2; strap.position.y = -0.3; g.add(strap);
   const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.004, 0.08, 8), steel); ferrule.position.y = -0.9; g.add(ferrule);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), steel); shaft.position.y = -0.04; g.add(shaft);
@@ -59,12 +58,12 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
   };
   wain(6, 0, -2.58, 0); wain(5, -2.98, -0.1, Math.PI / 2); wain(5, 2.98, -0.1, -Math.PI / 2);
   // ---- the shop sign over the back shelves
-  const shopSign = sign(1.6, 0.62, (g, W, H) => {   // two lines, so it reads whole in a vertical frame
+  const shopSign = sign(1.3, 0.5, (g, W, H) => {   // two lines, so it reads whole in a vertical frame
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#7a2f25"); gr.addColorStop(1, "#5c2219"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.strokeStyle = "#e6b54a"; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28);
     word(g, "HOLLIS", W / 2, H * 0.36, 110, "#f4d27a", "#3a160f", 8); word(g, "HARDWARE", W / 2, H * 0.68, 78, "#f4d27a", "#3a160f", 6); word(g, "EST. 1961", W / 2, H * 0.9, 34, "#f1e2bd");
   });
-  shopSign.position.set(-0.4, 2.5, -2.56); root.add(shopSign);
+  shopSign.position.set(-0.4, 2.68, -2.2); root.add(shopSign);   // above and in front of the shelf tops (they hid half of it)
   // ---- back shelves: three bays of goods with legible labels
   const shelfWood = std("#7a5232", 0.5);
   const goods: string[][] = [["NAILS", "SCREWS", "BOLTS", "HINGES"], ["PAINT", "GLUE", "TWINE", "WAX"], ["FUSES", "BULBS", "SOAP", "MATCHES"]];
@@ -138,9 +137,13 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
   const bracket = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 6, 16, Math.PI * 1.2), std("#3b3b40", 0.4, { metalness: 0.6 })); bracket.rotation.z = Math.PI * 0.9; bellGroup.add(bracket);
   const shopBell = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.08, 20, 1, true), std("#d3a64a", 0.15, { metalness: 0.9, side: THREE.DoubleSide })); shopBell.position.set(0.05, -0.08, 0); bellGroup.add(shopBell);
   // ---- the wall clock (hands set per shot via parts.clockH / clockM)
-  const clock = new THREE.Group(); clock.position.set(1.6, 2.35, -2.56); root.add(clock);
+  const clock = new THREE.Group(); clock.position.set(2.94, 2.3, -0.1); clock.rotation.y = -Math.PI / 2; root.add(clock);   // clear of the shelves
   const rimC = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 40), std("#6b4429", 0.3)); rimC.rotation.x = Math.PI / 2; clock.add(rimC);
-  const face = sign(0.42, 0.42, (g, W, H) => { g.fillStyle = "#f6f0e0"; g.beginPath(); g.arc(W / 2, H / 2, W / 2, 0, 7); g.fill(); for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; word(g, String(k === 0 ? 12 : k), W / 2 + Math.sin(a) * W * 0.38, H / 2 - Math.cos(a) * H * 0.38 + 14, 40, "#2a2324"); } });
+  const face = sign(0.42, 0.42, (g, W, H) => {
+    g.fillStyle = "#f6f0e0"; g.beginPath(); g.arc(W / 2, H / 2, W / 2, 0, 7); g.fill();
+    g.strokeStyle = "#2a2324"; for (let k = 0; k < 60; k++) { const a = (k / 60) * Math.PI * 2, r0 = W * (k % 5 ? 0.45 : 0.41); g.lineWidth = k % 5 ? 2 : 6; g.beginPath(); g.moveTo(W / 2 + Math.sin(a) * r0, H / 2 - Math.cos(a) * r0); g.lineTo(W / 2 + Math.sin(a) * W * 0.47, H / 2 - Math.cos(a) * W * 0.47); g.stroke(); }
+    for (const [k, t] of [[0, "12"], [3, "3"], [6, "6"], [9, "9"]] as const) { const a = (k / 12) * Math.PI * 2; word(g, t, W / 2 + Math.sin(a) * W * 0.31, H / 2 - Math.cos(a) * H * 0.31 + W * 0.045, W * 0.13, "#2a2324"); }
+  });
   (face.material as THREE.MeshStandardMaterial).transparent = true; face.position.z = 0.032; clock.add(face);
   const hand = (len: number, w: number) => { const p = new THREE.Group(); const m = box(w, len, 0.006, std("#1e1a1c", 0.4)); m.position.y = len / 2; p.add(m); p.position.z = 0.04; clock.add(p); return p; };
   const clockH = hand(0.11, 0.018), clockM = hand(0.16, 0.012);
@@ -170,12 +173,12 @@ export const buildHollisShop = (light: "day" | "night" = "day"): SetKit & { part
     sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; root.add(sun, sun.target);
     const lamp = new THREE.PointLight("#ffd9a0", 1.6, 5, 2); lamp.position.set(0, 2.6, -1.0); root.add(lamp);
   } else {
-    root.add(new THREE.HemisphereLight("#2c3f78", "#120f1a", 0.16));   // round 2: the first night read as a dim day
-    const moon = new THREE.DirectionalLight("#8fa8ff", 0.95); moon.position.set(6, 4, 2.5); moon.target.position.set(-1, 0, -1.5); moon.castShadow = true;
+    root.add(new THREE.HemisphereLight("#2a3d80", "#0c0b16", 0.1));   // round 3: still read warm-brown; the wood stays warm under weak blue light
+    const moon = new THREE.DirectionalLight("#7f9cff", 0.85); moon.position.set(6, 4, 2.5); moon.target.position.set(-1, 0, -1.5); moon.castShadow = true;
     moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03; root.add(moon, moon.target);
     const glow = halo(0.6, "#bcd0ff", 0.35); glow.position.set(2.9, 1.75, 1.0); root.add(glow);
   }
-  const marks = { counter: new THREE.Vector3(-0.9, 0, -0.6), hook: new THREE.Vector3(-2.87, 1.5, -1.65), door: new THREE.Vector3(-2.6, 0, 0.4), clock: new THREE.Vector3(1.6, 2.35, -2.5), window: new THREE.Vector3(2.9, 1.75, 1.0) };
+  const marks = { counter: new THREE.Vector3(-0.9, 0, -0.6), hook: new THREE.Vector3(-2.87, 1.5, -1.65), door: new THREE.Vector3(-2.6, 0, 0.4), clock: new THREE.Vector3(2.9, 2.3, -0.1), window: new THREE.Vector3(2.9, 1.75, 1.0) };
   return {
     root, marks,
     fog: night ? new THREE.Fog("#0f1526", 6, 18) : new THREE.Fog("#efe6d4", 9, 22), bg: new THREE.Color(night ? "#0f1526" : "#efe6d4"),

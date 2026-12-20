@@ -18,7 +18,7 @@ const CAMS: Cam[] = [
   { pos: [0.2, 1.5, 4.4], look: [-0.4, 1.55, -1.6], fov: 50 },     // 0 day wide
   { pos: [-1.55, 1.6, -0.9], look: [-2.9, 1.45, -1.65], fov: 40 },  // 1 day: the umbrella on its hook
   { pos: [0.5, 1.4, 4.2], look: [-0.4, 1.35, -1.6], fov: 50 },      // 2 night wide
-  { pos: [0.9, 2.05, 0.4], look: [1.6, 2.3, -2.5], fov: 36 },       // 3 night: the clock at 3:07
+  { pos: [0.9, 2.05, 0.6], look: [2.94, 2.3, -0.1], fov: 34 },      // 3 night: the clock at 3:07
   { pos: [-1.55, 1.5, -0.9], look: [-2.9, 1.35, -1.65], fov: 40 },  // 4 night: the umbrella dripping
 ];
 
@@ -35,6 +35,7 @@ const Scene: React.FC = () => {
   S.day.root.visible = !isNight; S.night.root.visible = isNight;
   const c = CAMS[f] ?? CAMS[0], cam = camera as THREE.PerspectiveCamera;
   cam.fov = c.fov; cam.updateProjectionMatrix(); cam.position.set(...c.pos); cam.lookAt(...c.look);
+  gl.toneMappingExposure = isNight ? 0.85 : 1.05;   // night is darker overall
   scene.fog = set.fog; scene.background = set.bg; scene.environment = envMap(gl); scene.environmentIntensity = isNight ? 0.05 : 0.12;
   setClock(S.night.parts, 3, 7); setClock(S.day.parts, 9, 40);
   S.night.parts.umbrella.visible = false; S.night.parts.umbrellaWet.visible = true;
