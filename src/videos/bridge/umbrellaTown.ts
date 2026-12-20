@@ -307,3 +307,21 @@ export const setRain = (rain: THREE.InstancedMesh | undefined, f: number, c: THR
   }
   rain.instanceMatrix.needsUpdate = true;
 };
+
+/** the meshes that get light baked in Blender (blender/bake_town.py): solid, lit, inside the town core (|x| < 16,
+ *  -52 < z < 14, nothing over 120 m). Named B0000, B0001 ... in traversal order, so the export page and the scene
+ *  that loads the bake agree on which mesh is which. */
+export const bakeMeshes = (root: THREE.Object3D) => {
+  root.updateMatrixWorld(true);
+  const out: THREE.Mesh[] = [], bb = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || !m.layers.isEnabled(0)) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (Array.isArray(mat) || !mat.isMeshStandardMaterial || mat.transparent) return;
+    bb.setFromObject(m); bb.getSize(size); bb.getCenter(mid);
+    if (Math.max(size.x, size.z) > 120 || Math.abs(mid.x) > 16 || mid.z > 14 || mid.z < -52) return;
+    m.name = "B" + String(out.length).padStart(4, "0"); out.push(m);
+  });
+  return out;
+};
