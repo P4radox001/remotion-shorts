@@ -1,6 +1,6 @@
-// RickCastTest: our own five characters (rickCast.ts) in the sunlit outdoor set, checking that the base figure's
+// RickCastTest: our own four characters (rickCast.ts) in the sunlit outdoor set, checking that the base figure's
 // stances, walk, run and sitting hold together in motion and at different distances. Four shots joined by cuts:
-//   A 0-4 s    all five standing in relaxed stances, idle sway and blinks; slow push-in
+//   A 0-4 s    all four standing in relaxed stances, idle sway and blinks; slow push-in
 //   B 4-9 s    they walk off to screen-right in profile (11 f per step); the camera trucks along
 //   C 9-12 s   they run back to screen-left (8 f per step); the camera pans with them
 //   D 12-16 s  each sits on a crate sized to his build; push-in
@@ -17,11 +17,11 @@ const W = 1080, H = 1920, FPS = 30;
 export const RICKCASTTEST_FRAMES = 16 * FPS;
 type V3 = [number, number, number];
 type Key = { t: number; pos: V3; look: V3; fov: number };
-const ORDER: CastName[] = ["dale", "ollie", "lou", "sid", "hollis"];
+const ORDER: CastName[] = ["dale", "ollie", "lou", "hollis"];
 const SHOT = { A: 0, B: 4 * FPS, C: 9 * FPS, D: 12 * FPS };
 // a vertical frame is narrow: the five stand close and in two depths (deep staging), front row 0 m, back row -0.55 m
 // framing round 3: closer together (0.45 m) so the camera can come in and the figures fill the middle band
-const SPACING = 0.45, Z0 = 0.6, ZS = [0, -0.45, 0.1, -0.45, 0];
+const SPACING = 0.45, Z0 = 0.6, ZS = [0, -0.45, 0.1, -0.3];
 const ease = (t: number) => t * t * (3 - 2 * t);
 const camAt = (keys: Key[], t: number) => {
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
@@ -30,8 +30,8 @@ const camAt = (keys: Key[], t: number) => {
   return { pos: l(a.pos, b.pos), look: l(a.look, b.look), fov: a.fov + (b.fov - a.fov) * k };
 };
 const buildOf = (n: CastName): Build => { const b = RICK_CAST[n].look.build; return typeof b === "object" ? b : BUILDS[b ?? "average"]; };
-const FACE: Record<CastName, [Face, Face]> = { dale: ["deadpan", "smug"], ollie: ["worried", "shock"], lou: ["happy", "closed"], sid: ["grin", "smug"], hollis: ["frown", "angry"] };
-const STANCE: Record<CastName, [StanceKind, 1 | -1]> = { dale: ["hip", 1], ollie: ["relaxed", -1], lou: ["hips", 1], sid: ["point", 1], hollis: ["think", -1] };
+const FACE: Record<CastName, [Face, Face]> = { dale: ["deadpan", "smug"], ollie: ["worried", "shock"], lou: ["happy", "closed"], hollis: ["frown", "angry"] };
+const STANCE: Record<CastName, [StanceKind, 1 | -1]> = { dale: ["hip", 1], ollie: ["relaxed", -1], lou: ["hips", 1], hollis: ["think", -1] };
 
 const Scene: React.FC = () => {
   const f = useCurrentFrame();
@@ -51,7 +51,7 @@ const Scene: React.FC = () => {
     return { set, cards, crates };
   }, [scene]);
   const cam = camera as THREE.PerspectiveCamera;
-  const xs = ORDER.map((_, i) => (i - 2) * SPACING);
+  const xs = ORDER.map((_, i) => (i - (ORDER.length - 1) / 2) * SPACING);
   const WALK_V = (2 * WALK_STRIDE * SU) / 11, RUN_V = (2 * RUN_STRIDE * SU) / (0.32 * 16);   // m per frame for an average build
   const gx = f < SHOT.C ? Math.max(0, f - SHOT.B) * WALK_V : 2.6 - Math.max(0, f - SHOT.C) * RUN_V;   // the group's centre
   let keys: Key[], t0: number;

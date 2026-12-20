@@ -1,9 +1,9 @@
 // Our own cast for the rick2d figures (designed 2026-12-19 on the measured base figure; names, haircuts, hats and
-// outfits are ours). Haircuts picked by the user from the options board (study/hair_options_v2.jpg):
-// Dale B (side part), Ollie A (swoop), Sid C (spikes), Mr. Hollis C (comb-over). Lou keeps his beanie.
+// outfits are ours). Haircuts as on the hair sheet the user picked (study/work/hair_before.png): Dale crop,
+// Ollie swoop, Mr. Hollis sides. Lou keeps his beanie.
 import type { Look } from "./rick2d";
 
-export type CastName = "dale" | "ollie" | "lou" | "sid" | "hollis";
+export type CastName = "dale" | "ollie" | "lou" | "hollis";   // Sid (tall) removed by the user, 2026-12-20
 
 export const RICK_CAST: Record<CastName, { name: string; who: string; look: Look }> = {
   dale: {
@@ -17,10 +17,6 @@ export const RICK_CAST: Record<CastName, { name: string; who: string; look: Look
   lou: {
     name: "Lou", who: "heavy - calm gentle giant",
     look: { top: "#6b7a3a", topStyle: "zip", accent: "#3e4622", hairStyle: "bald", hat: { kind: "beanie", color: "#7a2a35" }, seed: 7, build: "heavy" },
-  },
-  sid: {
-    name: "Sid", who: "tall - loud show-off",
-    look: { top: "#c8423a", topStyle: "zip", accent: "#f6f2ea", hairStyle: "bald", cut: "curly", hair: "#1f1a1a", seed: 9, build: "tall" },
   },
   hollis: {
     name: "Mr. Hollis", who: "long torso - grumpy shopkeeper",
