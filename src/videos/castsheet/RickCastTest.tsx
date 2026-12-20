@@ -21,7 +21,7 @@ const ORDER: CastName[] = ["dale", "ollie", "lou", "hollis"];
 const SHOT = { A: 0, B: 4 * FPS, C: 9 * FPS, D: 12 * FPS };
 // a vertical frame is narrow: the five stand close and in two depths (deep staging), front row 0 m, back row -0.55 m
 // framing round 3: closer together (0.45 m) so the camera can come in and the figures fill the middle band
-const SPACING = 0.45, Z0 = 0.6, ZS = [0, -0.45, 0.1, -0.3];
+const SPACING = 0.55, Z0 = 0.6, ZS = [0, -0.4, 0.05, 0];   // four: wider apart, Mr. Hollis no longer behind Lou
 const ease = (t: number) => t * t * (3 - 2 * t);
 const camAt = (keys: Key[], t: number) => {
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
