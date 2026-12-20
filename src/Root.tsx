@@ -25,6 +25,7 @@ import { RickScene, RICKSCENE_FRAMES } from "./videos/castsheet/RickScene";
 import { RickStore, RICKSTORE_FRAMES } from "./videos/castsheet/RickStore";
 import { RickCastTest, RICKCASTTEST_FRAMES } from "./videos/castsheet/RickCastTest";
 import { UmbrellaSetTest, UMBRELLASETTEST_FRAMES } from "./videos/castsheet/UmbrellaSetTest";
+import { TownTest, TOWNTEST_FRAMES } from "./videos/castsheet/TownTest";
 import { StickyStory, STICKY_FRAMES } from "./videos/stories/StickyStory";
 
 export const Root: React.FC = () => (
@@ -53,6 +54,7 @@ export const Root: React.FC = () => (
     <Composition id="RickStore" component={RickStore} durationInFrames={RICKSTORE_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="RickCastTest" component={RickCastTest} durationInFrames={RICKCASTTEST_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="UmbrellaSetTest" component={UmbrellaSetTest} durationInFrames={UMBRELLASETTEST_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="TownTest" component={TownTest} durationInFrames={TOWNTEST_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="MolassesStory" component={MolassesStory} durationInFrames={MOLASSES_FRAMES} fps={30} width={1080} height={1920} />
     <Composition id="CamLab" component={CamLab} durationInFrames={CAMLAB_FRAMES} fps={30} width={1080} height={1920} />
   </>

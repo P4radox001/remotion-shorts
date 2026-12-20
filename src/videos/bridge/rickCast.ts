@@ -28,5 +28,6 @@ export const RICK_CAST: Record<CastName, { name: string; who: string; look: Look
 export const UMBRELLA_LOOKS: Record<string, Look> = {
   hollisShop: { ...RICK_CAST.hollis.look, apron: "#8c6a48" },                                         // canvas shop apron over the vest and tie
   olliePJ: { ...RICK_CAST.ollie.look, top: "#9fc0e6", topStyle: "stripes", accent: "#f4f7fb", hat: { kind: "nightcap", color: "#9fc0e6", accent: "#f4f7fb" } },   // striped pyjamas, nightcap
+  oldMan: { eyes: "b", top: "#a5865f", topStyle: "zip", accent: "#7d6343", hairStyle: "bald", cut: "sides", hair: "#e7e3dc", mustache: "#ece8e1", glasses: "round", seed: 17, build: "small" },   // shot 12: the old man the umbrella walks home
   customer: { eyes: "b", top: "#3f6e9e", topStyle: "zip", accent: "#2c4f74", hairStyle: "bald", hat: { kind: "flatcap", color: "#6b6460" }, cut: "crop", hair: "#4a3a30", mustache: "#5a4a3e", seed: 13, build: "slim" },   // a rainy-morning customer
 };
