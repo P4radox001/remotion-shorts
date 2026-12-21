@@ -11,7 +11,7 @@ export type Face = "deadpan" | "smug" | "dots" | "shock" | "worried" | "closed" 
 export const FACES: Face[] = ["deadpan", "smug", "dots", "shock", "worried", "closed", "happy", "grin", "gritted", "frown", "talk", "angry"];
 /** our own haircuts (not traced from anyone): each is a hairline across the round head, the hair is everything above
  *  it, painted inside the head outline (hair never pokes out past the head) */
-export type Cut = "crop" | "fringe" | "swoop" | "curly" | "sides" | "part" | "bowl" | "quiff" | "spiky" | "combover" | "tufts" | "pompadour" | "afro" | "long" | "mullet";
+export type Cut = "crop" | "fringe" | "swoop" | "curly" | "sides" | "part" | "bowl" | "quiff" | "spiky" | "combover" | "tufts" | "pompadour" | "afro" | "long" | "mullet" | "topknot";
 export type Look = {
   top: string; topStyle?: "zip" | "vest" | "shirt" | "stripes" | "plain"; accent?: string; buttons?: number; badge?: string;
   hair?: string; hairStyle?: "short" | "side" | "bun" | "bob" | "bald"; glasses?: "cat" | "round" | "shades"; skin?: string;
@@ -31,6 +31,10 @@ export type Look = {
   double?: boolean;                  // double-breasted: two rows of buttons (with lapels)
   hiVis?: boolean;                   // reflective silver bands across the body and over the shoulders
   epaulettes?: string;               // shoulder boards (uniforms), with gold stripes
+  shoes?: { kind: "boots" | "sandals" | "dress" | "sneakers"; color: string };   // optional; most reference figures have bare ink feet
+  armor?: boolean;                   // plate armour on the torso (the top colour is the metal): plates, a ridge, rivets, a hard glint
+  robe?: string;                     // a royal robe: cloak panels down both sides with an ermine trim
+  kimono?: string;                   // a kimono front: crossed collar (accent) and a wide sash in this colour
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";
   hairVol?: number;     // hair standing a little proud of the head (head widths, ~0.03); 0 = painted inside the outline
@@ -353,6 +357,25 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     g.fillStyle = lk.epaulettes; g.fill(q); g.lineWidth = SW; g.strokeStyle = INK; g.stroke(q);
     for (const d of [-0.04, 0, 0.04]) { g.beginPath(); g.moveTo(x + d * W, y - 0.018 * W); g.lineTo(x + d * W, y + 0.018 * W); g.lineWidth = 0.012 * W; g.strokeStyle = "#f2c230"; g.stroke(); }
   }
+  if (lk.armor) {   // plate armour: overlapping bands down the bean, a centre ridge, rivets, and one hard white glint on the lit side
+    for (let k = 1; k <= 4; k++) { const y = T_TOP + (0.18 + 0.18 * k) * H; across2(y, 0.02 * W, mul(top, 0.55)); across2(y - 0.015 * W, 0.01 * W, "rgba(255,255,255,0.45)"); }
+    if (!back) { seam(0, 0.03 * W, mul(top, 0.7)); seam(-0.06, 0.01 * W, "rgba(255,255,255,0.5)"); }
+    for (let k = 1; k <= 4; k++) for (const u of [-1.0, 1.0]) { const y = T_TOP + (0.18 + 0.18 * k) * H + 0.03 * W; knob(wrapX(y, u), y, 0.014 * W, mul(top, 0.9)); }
+    g.save(); g.filter = "blur(1px)"; seam(-0.95, 0.022 * W, "rgba(255,255,255,0.75)"); g.restore();
+  }
+  if (lk.kimono && !back) {   // crossed collar (left over right) down to a wide sash with its knot line
+    const ys = T_TOP + 0.58 * H;
+    for (const [u0, u1] of [[0.45, -0.25], [-0.45, 0.25]] as const) { g.beginPath(); g.moveTo(wrapX(T_TOP, u0), T_TOP); g.lineTo(wrapX(ys, u1), ys); g.lineWidth = 0.07 * W; g.strokeStyle = acc; g.stroke(); g.lineWidth = SW; g.strokeStyle = INK; g.stroke(); }
+    across2(ys + 0.04 * W, 0.14 * W, lk.kimono); across2(ys - 0.03 * W, SW, INK); across2(ys + 0.11 * W, SW, INK); across2(ys + 0.0 * W, 0.01 * W, "rgba(255,255,255,0.35)");
+  }
+  if (lk.robe && !back) {   // royal robe: cloak panels down both sides, an ermine trim (white with black tails) on their inner edges
+    for (const sgn of [-1, 1]) {
+      const pn = new Path2D(); pn.moveTo(wrapX(T_TOP, sgn * 0.5), T_TOP); for (let i = 0; i <= 20; i++) { const y = T_TOP + (i / 20) * H; pn.lineTo(wrapX(y, sgn * (0.62 - 0.1 * (i / 20))), y); }
+      pn.lineTo(sgn * 2 * T_MAX, T_BOT + W); pn.lineTo(sgn * 2 * T_MAX, T_TOP - W); pn.closePath(); g.fillStyle = lk.robe; g.fill(pn);
+      seam(sgn * 0.62, 0.075 * W, "#f6f1e6"); seam(sgn * 0.62, SW * 0.7, INK);
+      for (let k = 0; k < 5; k++) { const y = T_TOP + (0.15 + 0.17 * k) * H, x = wrapX(y, sgn * (0.62 - 0.1 * (y - T_TOP) / H)); g.beginPath(); g.ellipse(x, y, 0.008 * W, 0.02 * W, 0, 0, 7); g.fillStyle = "#1c1a1a"; g.fill(); }
+    }
+  }
   if (lk.topStyle === "vest") {   // open vest over a light shirt: shirt band down the middle
     g.beginPath(); for (let i = 0; i <= 20; i++) { const y = T_TOP + (i / 20) * H; g.lineTo(wrapX(y, -0.32), y); } for (let i = 20; i >= 0; i--) { const y = T_TOP + (i / 20) * H; g.lineTo(wrapX(y, 0.32), y); }
     g.fillStyle = acc; g.fill(); seam(-0.32, SW, INK); seam(0.32, SW, INK);
@@ -556,6 +579,26 @@ const drawLongHair = (g: CanvasRenderingContext2D, lk: Look, turn: number, back:
   for (const u of [-0.8, -0.55, 0.55, 0.8]) { g.beginPath(); g.moveTo(off + u * hw, yTop + 0.35 * H); g.quadraticCurveTo(off + u * hw * 1.08, (yTop + yBot) / 2, off + u * hw * 0.92, yBot - 0.05 * H); g.stroke(); }
   g.restore();
 };
+/** optional footwear round the ink foot (heel at the ankle F, toe at T): boots rise up the shin, sandals are a sole and
+ *  a strap, dress shoes and sneakers a rounded shoe (sneakers with a white sole) */
+const drawShoe = (g: CanvasRenderingContext2D, sh: NonNullable<Look["shoes"]>, Hp: P, F: P, T: P) => {
+  const dx = T[0] - F[0], dy = T[1] - F[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = uy, ny = -ux;   // along the foot / up from the sole
+  const up = ny < 0 ? 1 : -1, at = (a: number, b: number): P => [F[0] + ux * a + nx * b * up, F[1] + uy * a + ny * b * up];
+  const col = sh.color, sole = sh.kind === "sneakers" ? "#f4f1ec" : mul(col, 0.55);
+  if (sh.kind === "sandals") {
+    inkedVar(g, [at(-0.05 * W, -0.01 * W), at(L + 0.03 * W, -0.01 * W), at(L + 0.03 * W, -0.035 * W), at(-0.05 * W, -0.035 * W)], col, 0.008 * W, 0.012 * W);
+    g.beginPath(); g.moveTo(...at(0.35 * L, 0.03 * W)); g.lineTo(...at(0.55 * L, -0.012 * W)); g.lineWidth = 0.02 * W; g.strokeStyle = col; g.stroke(); return;
+  }
+  const hgt = sh.kind === "boots" ? 0.2 * W : 0.07 * W, toeUp = sh.kind === "dress" ? 0.045 * W : 0.06 * W;
+  const pts: P[] = [at(-0.05 * W, -0.035 * W), at(L * 0.6, -0.035 * W), at(L + 0.045 * W, -0.03 * W), at(L + 0.055 * W, 0.0), at(L + 0.02 * W, toeUp * 0.9), at(L * 0.5, toeUp), at(0.05 * W, hgt), at(-0.05 * W, hgt)];
+  if (sh.kind === "boots") { const sx = Hp[0] - F[0], sy = Hp[1] - F[1], sl = Math.hypot(sx, sy) || 1; const k = 0.22 * W / sl; pts.splice(6, 2, [F[0] + sx * k + nx * 0.04 * W * up + ux * 0.04 * W, F[1] + sy * k], [F[0] + sx * k - ux * 0.05 * W, F[1] + sy * k]); }
+  const path = inkedVar(g, pts, col, 0.01 * W, 0.018 * W);
+  g.save(); g.clip(path);
+  g.fillStyle = sole; g.beginPath(); [at(-0.06 * W, -0.04 * W), at(L + 0.07 * W, -0.04 * W), at(L + 0.07 * W, -0.012 * W), at(-0.06 * W, -0.012 * W)].forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill();
+  g.beginPath(); g.moveTo(...at(0.25 * L, toeUp * 0.9)); g.quadraticCurveTo(...at(0.6 * L, toeUp * 1.1), ...at(L * 0.95, toeUp * 0.6)); g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 0.012 * W; g.stroke();   // the glint along the toe
+  if (sh.kind === "sneakers") { g.beginPath(); g.moveTo(...at(0.15 * L, 0.035 * W)); g.lineTo(...at(0.55 * L, 0.05 * W)); g.strokeStyle = "#f4f1ec"; g.lineWidth = 0.014 * W; g.stroke(); }
+  g.restore();
+};
 const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** a haircut: hairline y (0 = head top, 1 = chin) as a function of u (-1 left edge .. 1 right edge, in face space) */
 const cutLine = (cut: Cut, u: number, back: boolean): number => {
@@ -566,7 +609,7 @@ const cutLine = (cut: Cut, u: number, back: boolean): number => {
     case "fringe": { const t = (u * 3.5 + 10) % 1; return 0.36 + 0.07 * Math.abs(t - 0.5) * 2 + 0.24 * sstep(0.75, 0.98, a); }   // pointed bangs
     case "swoop": return 0.22 + 0.16 * (u + 1) / 2 - 0.05 * Math.exp(-(((u - 0.45) / 0.18) ** 2)) + 0.28 * sstep(0.78, 0.98, a);   // swept to one side
     case "curly": return 0.32 + 0.045 * Math.abs(Math.sin(u * Math.PI * 3.5)) + 0.22 * sstep(0.7, 0.98, a);   // a row of round curls
-    case "sides": case "combover": case "tufts": return 2;   // bald on top: only the side patches (below)
+    case "sides": case "combover": case "tufts": case "topknot": return 2;   // bald on top: only the side patches (below)
     case "part": {   // a side part on the left; the hair sweeps right and ends in a point over the right brow
       if (u < -0.38) return 0.24 + 0.34 * sstep(0.72, 0.98, a);
       return 0.2 + 0.13 * sstep(-0.38, 0.45, u) + 0.05 * Math.exp(-(((u - 0.5) / 0.08) ** 2)) + 0.22 * sstep(0.8, 0.98, a);   // the point stays clear of the brow
@@ -581,7 +624,7 @@ const cutLine = (cut: Cut, u: number, back: boolean): number => {
   }
 };
 const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: number, back: boolean) => {
-  const cut = lk.cut!, col = lk.hair ?? "#4a3226", { cy } = BALD_GEO, vol = (lk.hairVol ?? (cut === "pompadour" ? 0.1 : cut === "afro" ? 0.16 : 0)) * W, patchy = cut === "sides" || cut === "combover" || cut === "tufts";
+  const cut = lk.cut!, col = lk.hair ?? "#4a3226", { cy } = BALD_GEO, vol = (lk.hairVol ?? (cut === "pompadour" ? 0.1 : cut === "afro" ? 0.16 : 0)) * W, patchy = cut === "sides" || cut === "combover" || cut === "tufts" || cut === "topknot";
   const top = cy - BALD_GEO.ri[270] * BALD_GEO.S, H = BALD_GEO.ri[90] * BALD_GEO.S + BALD_GEO.ri[270] * BALD_GEO.S;
   const off = back ? 0 : turn * 0.22 * W, sq = 1 - 0.45 * Math.abs(turn), half = 0.5 * W;
   // a turned head (reference turns: the curly prisoner and the brown-haired man in the pink-cell clip): the hair stays a
@@ -1131,6 +1174,7 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
     limb(g, [H, E, F], LW * INKK);
     g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
+    if (lk.shoes) drawShoe(g, lk.shoes, H, F, toe);
   }
   // body group: lean about the hips
   g.save(); g.translate(0, bob); g.translate(0, HIP_Y); g.rotate(lean); g.translate(0, -HIP_Y);
@@ -1170,6 +1214,10 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   drawBun(g, lk, turn);
   if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
   if (longHair && po.back) drawLongHair(g, lk, turn, true);    // from behind it covers the back of the head
+  if (lk.cut === "topknot" && !lk.hat) {   // Edo chonmage: a small oiled tail folded forward onto the shaved top (outside the head line)
+    const { cy } = BALD_GEO, top = cy - BALD_GEO.ri[270] * BALD_GEO.S, kx = po.back ? 0 : turn * 0.12 * W, ky = top + 0.01 * W, d = po.back ? 0 : 1;
+    inkedVar(g, [[kx - 0.04 * W, ky + 0.03 * W], [kx - 0.05 * W, ky - 0.05 * W], [kx + 0.03 * W, ky - 0.08 * W], [kx + (0.1 + 0.06 * d) * W, ky - 0.06 * W], [kx + (0.12 + 0.06 * d) * W, ky - 0.02 * W], [kx + 0.03 * W, ky + 0.02 * W]], lk.hair ?? "#1c1a1a", 0.012 * W, 0.02 * W);
+  }
   if (!po.back) drawFace(g, lk, po);
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
@@ -1309,7 +1357,7 @@ export const talkMouth = (f: number, seed: number) => {
 // ~third of the head (anatomy_report: hats cover the top 25-35 %, 1.05-1.2 head widths wide). Shapes read off the
 // originals: beanie with a ribbed cuff, baseball cap front and backwards, bowler, striped flat cap, peaked cap with a
 // badge, top hat, cowboy hat, green visor.
-export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor" | "nightcap" | "toque" | "hardhat" | "fedora" | "boater" | "beret" | "bucket";
+export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor" | "nightcap" | "toque" | "hardhat" | "fedora" | "boater" | "beret" | "bucket" | "knight" | "crown" | "tricorn" | "bandana";
 const BRIM_Y = RY - 0.67 * W;
 const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W): P[] => {
   const p: P[] = [];
@@ -1561,6 +1609,41 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       stitch(lowerArc(cx, yb - 0.08 * W, 0.4 * W, 0.05 * W));
       break;
     }
+    case "knight": {   // a steel helmet round the face: a dome, cheek plates, a raised visor, a ridge, rivets; an optional plume (accent)
+      const steel = shade(B - 0.5 * W, B + 0.3 * W);
+      if (h.accent && !back) { const pl: P[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pl.push([cx + 0.05 * W + t * 0.5 * W, B - 0.48 * W - Math.sin(t * Math.PI) * 0.22 * W]); } for (let i = 12; i >= 0; i--) { const t = i / 12; pl.push([cx + 0.05 * W + t * 0.42 * W, B - 0.42 * W - Math.sin(t * Math.PI) * 0.12 * W]); } ink(pl, h.accent); }
+      const d = ink([...dome(cx, B + 0.02 * W, 0.53 * W, 0.5 * W, 0)], steel); hatVolume(g, d, cx - 0.53 * W, B - 0.48 * W, cx + 0.53 * W, B, "dome", "none");
+      g.save(); g.clip(d); line([[cx - 0.02 * W, B - 0.5 * W], [cx - 0.02 * W, B]], 0.03 * W, mul(col, 0.8)); g.restore();
+      if (!back) for (const sgn of [-1, 1]) { const ch = ink([[fx + sgn * 0.5 * W, B - 0.02 * W], [fx + sgn * 0.53 * W, B + 0.32 * W], [fx + sgn * 0.4 * W, B + 0.5 * W], [fx + sgn * 0.36 * W, B + 0.3 * W], [fx + sgn * 0.4 * W, B]], steel); hatVolume(g, ch, fx + Math.min(0, sgn) * 0.53 * W, B, fx + Math.max(0, sgn) * 0.53 * W, B + 0.5 * W, "flat", "none"); button(fx + sgn * 0.46 * W, B + 0.1 * W, 0.018 * W, mul(col, 0.9)); }
+      else ink(rrect(cx - 0.53 * W, B - 0.02 * W, cx + 0.53 * W, B + 0.4 * W, 0.1 * W), steel);
+      if (!back) { const v = ink(crescent(fx, B - 0.1 * W, 0.46 * W, 0.1 * W, 0.08 * W), mul(col, 0.85)); for (let k = -3; k <= 3; k++) line([[fx + k * 0.1 * W, B - 0.06 * W], [fx + k * 0.1 * W, B - 0.02 * W]], 0.012 * W, INK); void v; }   // the raised visor with breathing slots
+      streak(g, upperArc(cx - 0.12 * W, B - 0.12 * W, 0.3 * W, 0.28 * W, 12).slice(1, 6), 0.025 * W, 0.7);   // the hard steel glint
+      break;
+    }
+    case "crown": {   // a gold band with five points, a jewel on each, sitting on the head top
+      const yb = B - 0.12 * W, yt = B - 0.26 * W, rb = 0.32 * W;
+      const pts: P[] = [[cx - rb, yb]]; for (let i = 0; i <= 10; i++) { const u = -1 + (2 * i) / 10, up2 = i % 2 === 0 ? 0.22 * W : 0.07 * W; pts.push([cx + u * rb, yt - up2 + 0.12 * W]); }
+      pts.push([cx + rb, yb], ...lowerArc(cx, yb, rb, 0.05 * W).reverse().slice(1, -1));
+      const c3 = inkedVar(g, pts, shade(yt - 0.22 * W, yb), HEAD_LIT * 0.8, HEAD_SHADE * 0.8); hatVolume(g, c3, cx - rb, yt - 0.12 * W, cx + rb, yb + 0.05 * W, "cyl", "none");
+      if (!back) { for (let i = 0; i <= 10; i += 2) { const u = -1 + (2 * i) / 10; button(cx + u * rb * 0.9, yt - 0.08 * W, 0.022 * W, i % 4 ? "#3a7ad9" : "#d63a3a"); } button(cx, yb - 0.05 * W, 0.03 * W, "#d63a3a"); }
+      streak(g, [[cx - 0.2 * W, yb - 0.04 * W], [cx + 0.1 * W, yb - 0.03 * W]], 0.012 * W, 0.7);
+      break;
+    }
+    case "tricorn": {   // a pirate's three-cornered felt hat: wings turned up left and right, a point at the front; a white emblem (accent)
+      const cr = ink(dome(cx, B - 0.08 * W, 0.4 * W, 0.3 * W), shade(B - 0.38 * W, B)); hatVolume(g, cr, cx - 0.4 * W, B - 0.38 * W, cx + 0.4 * W, B, "dome", "felt");
+      const brim: P[] = [[cx - 0.66 * W, B - 0.3 * W], [cx - 0.5 * W, B - 0.02 * W], [fx, B + 0.08 * W], [cx + 0.5 * W, B - 0.02 * W], [cx + 0.66 * W, B - 0.3 * W], [cx + 0.3 * W, B - 0.14 * W], [fx, B - 0.08 * W], [cx - 0.3 * W, B - 0.14 * W]];
+      const b4 = ink(brim, shade(B - 0.3 * W, B + 0.08 * W)); hatVolume(g, b4, cx - 0.66 * W, B - 0.3 * W, cx + 0.66 * W, B + 0.08 * W, "flat", "felt");
+      line([[cx - 0.6 * W, B - 0.26 * W], [cx - 0.45 * W, B - 0.03 * W], [fx, B + 0.05 * W]], 0.012 * W, "#d9c27a");   // gold trim
+      if (h.accent && !back) { button(fx, B - 0.2 * W, 0.045 * W, h.accent); }
+      break;
+    }
+    case "bandana": {   // a cloth tied over the head, a knot with two tails at the side; dots in the accent colour
+      const d = ink(dome(cx, B + 0.02 * W, 0.5 * W, 0.4 * W), shade(B - 0.4 * W, B));
+      g.save(); g.clip(d); for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(cx - 0.4 * W + (i % 5) * 0.2 * W + (Math.floor(i / 5) % 2) * 0.1 * W, B - 0.32 * W + Math.floor(i / 5) * 0.12 * W, 0.025 * W, 0, 7); g.fillStyle = acc === mul(col, 0.7) ? "#f6f1e6" : acc; g.fill(); } g.restore();
+      hatVolume(g, d, cx - 0.5 * W, B - 0.4 * W, cx + 0.5 * W, B, "dome", "cloth");
+      const kx = cx + 0.5 * W; ink(ellPts(kx, B - 0.06 * W, 0.06 * W, 0.05 * W), col); ink([[kx, B - 0.04 * W], [kx + 0.2 * W, B + 0.1 * W], [kx + 0.12 * W, B + 0.14 * W], [kx - 0.02 * W, B]], col); ink([[kx, B - 0.06 * W], [kx + 0.22 * W, B - 0.06 * W], [kx + 0.2 * W, B + 0.02 * W], [kx, B - 0.02 * W]], mul(col, 0.85));
+      break;
+    }
     case "visor": {
       const band = ink(rrect(cx - 0.5 * W, B - 0.05 * W, cx + 0.5 * W, B + 0.03 * W, 0.03 * W), acc);
       hl([[cx - 0.44 * W, B - 0.035 * W], [cx + 0.2 * W, B - 0.035 * W]], 0.008 * W, 0.45); void band;
@@ -1570,7 +1653,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
   }
   // the hat throws a soft shadow onto the forehead just under it (kept inside the head)
   if (!back && h.kind !== "visor") { g.save(); g.beginPath(); g.ellipse(0, BALD_GEO.cy, 0.48 * W, 0.47 * W, 0, 0, Math.PI * 2); g.clip();
-    const yb = (h.kind === "bowler" ? RY - 0.84 * W : h.kind === "tophat" ? RY - 0.8 * W : h.kind === "beret" ? B - 0.12 * W : B) + 0.04 * W;
+    const yb = (h.kind === "bowler" ? RY - 0.84 * W : h.kind === "tophat" ? RY - 0.8 * W : h.kind === "beret" || h.kind === "crown" ? B - 0.12 * W : B) + 0.04 * W;
     const gr = g.createLinearGradient(0, yb, 0, yb + 0.1 * W); gr.addColorStop(0, "rgba(70,40,80,0.16)"); gr.addColorStop(1, "rgba(70,40,80,0)"); g.fillStyle = gr; g.fillRect(-W, yb, 2 * W, 0.1 * W); g.restore(); }
 };
 // ---- props held in the hand (research P072/P176; grips read off the originals, study/props/grips.jpg + holds.jpg).
