@@ -53,6 +53,8 @@ export type Look = {
   build?: Build | "average" | "slim" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
 export type Pose = {
+  frontArm?: 1 | -1;   // turned figures: which arm is in front of the body (default: the one opposite the facing side; c28 and c17 sometimes use the other)
+  elbowL?: P; elbowR?: P;   // place an elbow by hand (the arm may be foreshortened, as in the references: elbow low by the side, forearm folded in)
   light?: "left" | "right";   // where the light comes from in this frame; overrides look.light, so a scene can move it
   turn?: number;        // -1 faces screen-left, 0 the lens, 1 screen-right (drawn turn, features slide)
   face?: Face; blink?: number; look?: number;   // look: pupils -1..1
@@ -94,7 +96,7 @@ let BW = 1, BL = 1;
 let T_LEN = 0.81 * W, LEG_LEN = 1.3 * W;   // torso bottom to sole 1.2-1.3 W on the references
 let CHIN = -(LEG_LEN + T_LEN), HEAD_CY = CHIN - RY;
 let T_TOP = CHIN - 0.12 * W, T_BOT = CHIN + T_LEN, T_MAX = 0.3 * W;
-let HIP_Y = T_BOT - 30, HIP_X = 0.1 * W;   // legs leave the torso close together and splay to the feet (an A)
+let HIP_Y = T_BOT - 30, HIP_X = 0.125 * W;   // legs leave the torso close together and splay to the feet (an A)
 let SH_Y = CHIN - 0.01 * W;   // arms leave the body right where it comes out from under the head (no neck between)
 let ARM = HH * 1.0, LEG = -HIP_Y;
 // limbs measured on four full-body references (study/limbs_compare.jpg): arms 0.035-0.04 W, legs 0.04-0.05 W (a heavy
@@ -235,7 +237,7 @@ const setBuild = (b?: Build | keyof typeof BUILDS) => {
   T_LEN = 0.81 * W * B.len; LEG_LEN = 1.3 * W * B.leg; LW = 0.048 * W * (B.w > 1.2 ? 1.25 : 1);
   CHIN = -(LEG_LEN + T_LEN); HEAD_CY = CHIN - RY;
   T_TOP = CHIN - 0.12 * W; T_BOT = CHIN + T_LEN; T_MAX = 0.3 * W * B.w;
-  HIP_Y = T_BOT - 30; HIP_X = 0.1 * W * B.w; SH_Y = CHIN - 0.01 * W;
+  HIP_Y = T_BOT - 30; HIP_X = 0.125 * W * B.w; SH_Y = CHIN - 0.01 * W;
   ARM = HH * (0.2 + 0.8 * Math.min(1.15, B.len)); LEG = -HIP_Y;   // the arm follows the torso: a hanging hand ends near the torso bottom
   TORSO_PTS = [];
   for (let i = 0; i < HAND_TORSO.length; i += 2) { const y = HAND_TORSO[i + 1]; TORSO_PTS.push([HAND_TORSO[i] * W * B.w, CHIN + (y > 0 ? y * B.len : y) * W]); }
@@ -1186,20 +1188,23 @@ export const stance = (kind: StanceKind, side: 1 | -1 = 1, turn = 0.35): Pose =>
   const free = -side, sh = side * 0.13 * W, d = Math.sign(turn) || 1;
   // the standing foot sits under the shifted hip; the free foot stays on its own side (legs never cross), a little in
   // world x: the standing foot under the shifted hip (straight leg), the free foot out to its side on the toe
-  const foot = (s: number, lift: number): P => s === side ? [s * 0.12 * W + turn * 12 - sh, lift] : [s * 0.2 * W + turn * 30 - sh, lift];
+  const foot = (s: number, lift: number): P => s === side ? [s * 0.17 * W + turn * 12 - sh, lift] : [s * 0.21 * W + turn * 12 - sh, lift];
   const legs = side < 0 ? { footL: foot(-1, 0), footR: foot(1, 22) } : { footL: foot(-1, 22), footR: foot(1, 0) };
   const hang = (s: number): P => { const r = restHand(s, turn); return [r[0] * 0.92, r[1] - 0.07 * W]; };   // a hanging arm a little bent
   const hands = (l: P | null, r: P | null) => ({ handL: l ?? hang(-1), handR: r ?? hang(1) });
   const set = (s: number, h: P) => (s < 0 ? hands(h, null) : hands(null, h));
+  // the busy arm is the near one (opposite the way the figure faces): elbow low beside the body, forearm folded in (c17)
+  const n = -d;
+  const fold = (e: P, h: P): Pose => ({ ...set(n, [h[0] * W, CHIN + h[1] * W]), [n < 0 ? "elbowL" : "elbowR"]: [e[0] * W, CHIN + e[1] * W] });
   const base: Pose = { turn, shiftX: sh, lean: -side * 4.5, headTilt: -side * 3, ...legs };   // the head tips the same way as the body (references: head and body go one way)
   switch (kind) {
-    case "relaxed": return { ...base, ...set(d, GEST.belly(d)) };   // one hand busy in front, the other hanging bent
-    case "hip": return { ...base, ...set(side, GEST.hip(side)) };
+    case "relaxed": return { ...base, ...fold([n * 0.25, 0.43], [n * -0.02, 0.35]) };   // one hand busy in front, the other hanging bent
+    case "hip": return { ...base, ...set(n, GEST.hip(n)) };
     case "hips": return { ...base, lean: 0, headTilt: side * 3, ...hands(GEST.hip(-1), GEST.hip(1)) };
     case "shrug": return { ...base, lean: 0, headTilt: -side * 7, ...hands(GEST.shrug(-1), GEST.shrug(1)) };
     case "point": return { ...base, ...set(d, GEST.point(d)) };
     case "present": return { ...base, ...set(d, GEST.present(d)) };
-    case "think": return { ...base, headTilt: -side * 5, ...(side > 0 ? hands([0.05 * W, CHIN + 0.5 * W], GEST.chin(1)) : hands(GEST.chin(-1), [-0.05 * W, CHIN + 0.5 * W])) };
+    case "think": return { ...base, headTilt: -side * 5, ...fold([n * 0.24, 0.42], [d * 0.15, -0.01]) };   // hand under the chin, elbow down
   }
 };
 
@@ -1229,8 +1234,8 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   }
   if (lk.cape && !po.back) drawCape(g, lk.cape, turn, bob, false);
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
-  const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
-  const footDef = (s: number): P => [s * (Math.abs(turn) > 0.5 ? 0.07 : 0.15 * (1 - 0.4 * Math.abs(turn))) * W + turn * 10, 0];   // references: the legs drop almost parallel, ankles about a third of a head apart
+  const hip = (s: number): P => [s * HIP_X * (1 - 0.8 * turn * turn), HIP_Y + bob];
+  const footDef = (s: number): P => [s * (0.19 - 0.12 * clamp((Math.abs(turn) - 0.35) / 0.4, 0, 1)) * Math.max(1, BW) * W + turn * 10, 0];   // references: straight legs, hips a quarter of a head apart, ankles about 0.37; in profile they close up
   const legs: [number, P][] = [[-1, po.footL ?? [footDef(-1)[0], 0]], [1, po.footR ?? [footDef(1)[0], 0]]];
   const order = turn > 0 ? legs : [...legs].reverse();
   for (const [s, f] of order) {
@@ -1241,8 +1246,8 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     // hip to the foot with only a slight outward knee
     const dHF = Math.hypot(F[0] - H[0], F[1] - H[1]), fore = sitting && Math.abs(turn) <= 0.5;
     // reference legs are straight lines when standing: a near-stretched leg is drawn straight, a bent one keeps its knee
-    const LL = fore ? dHF * 0.56 : dHF > 0.86 * LEG ? dHF / 2 + 0.5 : LEG / 2;
-    const E = joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    const LL = fore ? dHF * 0.56 : dHF > Math.min(0.86 * LEG, LEG - 46) ? dHF / 2 + 0.5 : LEG / 2;
+    const E: P = !fore && dHF > Math.min(0.86 * LEG, LEG - 46) ? [(H[0] + F[0]) / 2 + dirT * 0.006 * W, (H[1] + F[1]) / 2] : joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
     const tq = Math.abs(turn) > 0.15 && Math.abs(turn) <= 0.4, near = s === Math.sign(turn);
     const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : tq ? (near ? Math.sign(turn) : Math.sign(turn) * 0.35) : s * 0.85, fl = tq && !near ? FOOT * 0.6 : FOOT, tilt = (8 + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
@@ -1258,22 +1263,24 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const S = shoulder(s, turn); let Hd: P = t ?? restHand(s, turn);
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + 0.5 : ARM / 2;   // a hanging arm is a straight line
-    const E = joint(S, Hd, LA, LA, Math.abs(turn) > 0.5 ? (j) => -j[0] * Math.sign(turn) : (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down; in profile it points back
+    const eb = s < 0 ? po.elbowL : po.elbowR;
+    const E: P = eb ? [eb[0], eb[1] - bob] : joint(S, Hd, LA, LA, Math.abs(turn) > 0.5 ? (j) => -j[0] * Math.sign(turn) : (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down; in profile it points back
     if (lk.suit) { suitLimb(g, [S, E, Hd], 0.12 * W, lk.suit.color, lk.suit.kind); if (lk.suit.kind === "plate") { metalDisc(g, E, 0.075 * W, lk.suit.color); metalDisc(g, [S[0], S[1] + 0.03 * W], 0.1 * W, lk.suit.color); } }   // elbow and shoulder cops
     else limb(g, [S, E, Hd], AW * INKK);
+    const ps = Hd[0] * s < -0.1 * W ? -s : s;   // a hand that crossed to the other side holds the prop the way that side's hand would
     const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
-    if (one && grip === "fist") drawProp(g, one, Hd, s);   // the handle goes under the hand ball: it passes through the fist
+    if (one && grip === "fist") drawProp(g, one, Hd, ps);   // the handle goes under the hand ball: it passes through the fist
     if (lk.suit) metalDisc(g, Hd, HAND * 1.35, lk.suit.kind === "plate" ? lk.suit.color : mul(lk.suit.color, 0.92));   // gauntlet / glove
     else {
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
     g.beginPath(); g.ellipse(Hd[0] - LS * 0.28 * HAND, Hd[1] - 0.3 * HAND, 0.24 * HAND, 0.17 * HAND, -LS * 0.6, 0, Math.PI * 2); g.fillStyle = "rgba(236,226,232,0.75)"; g.fill();   // the light spot on the reference hand balls
     }
-    if (one && grip !== "fist") drawProp(g, one, Hd, s);   // flat things are drawn over the hand (it holds them from behind)
+    if (one && grip !== "fist") drawProp(g, one, Hd, ps);   // flat things are drawn over the hand (it holds them from behind)
     hdAt[s] = Hd;
     
   };
   const hdAt: Record<number, P> = {};
-  const farSide = turn > 0.25 ? -1 : turn < -0.25 ? 1 : 0;
+  const farSide = Math.abs(turn) <= 0.25 ? 0 : po.frontArm ? -po.frontArm : Math.sign(turn);   // references (c03 c08 c12 c15 c17 c23): facing right, the arm on the LEFT of the picture crosses in front of the body
   const hands: Record<number, P | null | undefined> = { [-1]: po.handL, [1]: po.handR };
   // an arm comes out from behind the bean (its root is hidden by the torso outline) unless the hand is in front of
   // the body (chin, hip, holding something): then it is drawn over the torso
@@ -1282,10 +1289,12 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   // a hand raised to head height is drawn after the head (else the head hides it), whatever its x
   // (between the chin and the middle of the head: beside the cheek, at the chin); held higher (above the head, behind
   // it) the arm passes behind the head instead of across the face
-  const overFace = (s: number) => { const h = hands[s]; return !!h && s !== farSide && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY; };
-  if (farSide) arm(farSide, hands[farSide]);
+  // the far arm is behind the body, unless it holds a prop or its hand rests on the front of the torso
+  const behind = (s: number) => { const h = hands[s]; return s === farSide && !(h && (po.prop?.hand === s || (!po.frontArm && Math.abs(turn) <= 0.5 && Math.abs(h[0]) < 0.34 * W * Math.max(1, BW) && h[1] > CHIN + 0.1 * W))); };
+  const overFace = (s: number) => { const h = hands[s]; return !!h && !behind(s) && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY; };
+  if (farSide && behind(farSide)) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
-  for (const s of [-1, 1]) if (s !== farSide && !overFace(s)) arm(s, hands[s]);
+  for (const s of [-1, 1]) if (!behind(s) && !overFace(s)) arm(s, hands[s]);
   if (lk.sword && !po.back) {   // a sword at the hip: scabbard slanting forward across the leg, gold guard and pommel
     const sx = (turn >= 0 ? -1 : 1) * 0.34 * W, top = T_BOT - 0.28 * W, d = turn >= 0 ? 1 : -1;
     const a: P = [sx, top], b: P = [sx + d * 0.32 * W, top + 0.95 * W];
