@@ -35,6 +35,15 @@ export type Look = {
   armor?: boolean;                   // plate armour on the torso (the top colour is the metal): plates, a ridge, rivets, a hard glint
   robe?: string;                     // a royal robe: cloak panels down both sides with an ermine trim
   kimono?: string;                   // a kimono front: crossed collar (accent) and a wide sash in this colour
+  // a suit over the limbs (study/knight: the reference knight's arms and legs are steel tubes, not ink sticks):
+  // plate = polished segmented tubes, round elbow and knee cops, gauntlets (knights, robots);
+  // padded = soft thick sleeves with fold rings and gloves (astronauts, divers, firefighters)
+  light?: "left" | "right";   // where the light comes from (default left): moves the heavy outline, shading and glints
+  suit?: { kind: "plate" | "padded"; color: string };
+  gorget?: boolean;                  // stacked steel rings under the chin
+  cape?: string;                     // a cape behind the body to the knees, gold scalloped hem
+  crest?: string;                    // a small heraldic shield on the chest (field colour; a white diagonal band)
+  sword?: boolean;                   // a sword hanging at the hip: brown scabbard, gold guard and pommel
   seed?: number;
   tmpl?: "kyle" | "gone" | "wrong";
   hairVol?: number;     // hair standing a little proud of the head (head widths, ~0.03); 0 = painted inside the outline
@@ -44,6 +53,7 @@ export type Look = {
   build?: Build | "average" | "slim" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
 export type Pose = {
+  light?: "left" | "right";   // where the light comes from in this frame; overrides look.light, so a scene can move it
   turn?: number;        // -1 faces screen-left, 0 the lens, 1 screen-right (drawn turn, features slide)
   face?: Face; blink?: number; look?: number;   // look: pupils -1..1
   headTilt?: number;    // degrees, + = clockwise
@@ -131,9 +141,20 @@ const dense = (pts: P[], per = 8): P[] => {
   }
   return o;
 };
+/** where the light comes from: 1 = upper left, -1 = upper right (set by drawRick from pose.light ?? look.light). In the
+ *  originals the heavy outline sits on the shaded side whichever way the figure faces (outline_side/OUTLINE_SIDE.md), so
+ *  the light moves ink, shading and glints together and never mirrors the drawing (badges, partings and text stay put) */
+let LS = 1;
+export const lightSide = () => LS;
+export const setLight = (side?: "left" | "right") => { LS = side === "right" ? -1 : 1; };
+const linG = (g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) => LS > 0 ? g.createLinearGradient(x0, y0, x1, y1) : g.createLinearGradient(x1, y0, x0, y1);
+const radG = (g: CanvasRenderingContext2D, x0: number, y0: number, r0: number, x1: number, y1: number, r1: number) => g.createRadialGradient(x1 + LS * (x0 - x1), y0, r0, x1, y1, r1);
+/** points of a highlight drawn for light from the left, moved to the lit side of c */
+const litX = (c: number, pts: P[]): P[] => (LS > 0 ? pts : pts.map(([x, y]): P => [2 * c - x, y]));
 /** outline weight by the direction the edge faces (ink_report.md, 58 heads): thickest facing down-right (55 deg, screen
  *  y down), thinnest facing the upper-left light; w = 1 within 45 deg of 55 deg, 0 beyond 100 deg */
 const inkW = (nx: number, ny: number, lit: number, shade: number) => {
+  nx *= LS;
   const a = (Math.atan2(ny, nx) * 180) / Math.PI, d = Math.abs(((a - 55 + 540) % 360) - 180);
   return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
 };
@@ -161,6 +182,35 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
 // (~1.5-2 % W) and grows smoothly to ~6-7 % on the shade side and bottom; heads of ~200 px: lit ~2.5-3 %, shade ~7.5 %
 const HEAD_LIT = 0.026 * W, HEAD_SHADE = 0.06 * W, BODY_LIT = 0.017 * W, BODY_SHADE = 0.055 * W;
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
+/** polished metal / padded cloth tube along a limb (same rubber-hose path as limb): ink rim, a dark base, a lighter
+ *  body shifted toward the light (upper left), a hard light band and a thin white glint; plate tubes are cut into
+ *  segments by short ink bands */
+const suitLimb = (g: CanvasRenderingContext2D, pts: P[], w: number, col: string, kind: "plate" | "padded") => {
+  const tr = (dx: number, dy: number) => { g.beginPath(); g.moveTo(pts[0][0] + dx, pts[0][1] + dy); if (pts.length === 3) { const [a, e, b] = pts, k = 0.85; g.bezierCurveTo(a[0] + (e[0] - a[0]) * k + dx, a[1] + (e[1] - a[1]) * k + dy, b[0] + (e[0] - b[0]) * k + dx, b[1] + (e[1] - b[1]) * k + dy, b[0] + dx, b[1] + dy); } else g.lineTo(pts[1][0] + dx, pts[1][1] + dy); };
+  g.lineCap = "round"; g.lineJoin = "round";
+  tr(0, 0); g.strokeStyle = INK; g.lineWidth = w + 2 * HEAD_LIT * INKK; g.stroke();
+  tr(0, 0); g.strokeStyle = mul(col, 0.62); g.lineWidth = w; g.stroke();
+  tr(-LS * 0.07 * w, -0.07 * w); g.strokeStyle = col; g.lineWidth = w * 0.72; g.stroke();
+  if (kind === "plate") { tr(-LS * 0.2 * w, -0.2 * w); g.strokeStyle = mix(col, "#ffffff", 0.45); g.lineWidth = w * 0.2; g.stroke();
+    tr(-LS * 0.24 * w, -0.24 * w); g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = w * 0.06; g.stroke(); }
+  else { tr(-LS * 0.16 * w, -0.16 * w); g.strokeStyle = mix(col, "#ffffff", 0.3); g.lineWidth = w * 0.25; g.stroke(); }
+  // segment bands (plate) or fold rings (padded) across the tube
+  const segs: [P, P][] = pts.length === 3 ? [[pts[0], pts[1]], [pts[1], pts[2]]] : [[pts[0], pts[1]]];
+  for (const [a, b] of segs) for (const t of kind === "plate" ? [0.3, 0.68] : [0.25, 0.5, 0.75]) {
+    const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    g.beginPath(); g.moveTo(x - nx * w * 0.5, y - ny * w * 0.5); g.quadraticCurveTo(x + (b[0] - a[0]) / L * w * 0.18, y + (b[1] - a[1]) / L * w * 0.18, x + nx * w * 0.5, y + ny * w * 0.5);
+    g.strokeStyle = kind === "plate" ? INK : mul(col, 0.6); g.lineWidth = kind === "plate" ? w * 0.09 : w * 0.07; g.stroke();
+  }
+};
+/** a round metal piece (elbow / knee cop, rivet boss): ink rim, radial polish, a glint */
+const metalDisc = (g: CanvasRenderingContext2D, c: P, r: number, col: string) => {
+  g.beginPath(); g.arc(c[0], c[1], r + HEAD_LIT * INKK, 0, 7); g.fillStyle = INK; g.fill();
+  const gr = radG(g, c[0] - r * 0.35, c[1] - r * 0.35, r * 0.1, c[0], c[1], r);
+  gr.addColorStop(0, mix(col, "#ffffff", 0.6)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.6));
+  g.beginPath(); g.arc(c[0], c[1], r, 0, 7); g.fillStyle = gr; g.fill();
+  g.beginPath(); g.arc(c[0], c[1], r * 0.55, 0, 7); g.lineWidth = r * 0.12; g.strokeStyle = mul(col, 0.55); g.stroke();
+  g.beginPath(); g.arc(c[0] - LS * r * 0.3, c[1] - r * 0.3, r * 0.22, 0, 7); g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
+};
 const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
   const path = () => { g.beginPath(); g.moveTo(...pts[0]); if (pts.length === 3) { const [a, e, b] = pts, k = 0.85; g.bezierCurveTo(a[0] + (e[0] - a[0]) * k, a[1] + (e[1] - a[1]) * k, b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, b[0], b[1]); } else pts.slice(1).forEach((p) => g.lineTo(...p)); };
@@ -242,7 +292,7 @@ const clothDetail = (g: CanvasRenderingContext2D, lk: Look, wrapX: (y: number, u
       const col = st === "vest" ? acc : mix(top, "#ffffff", 0.12);
       for (const s of [-1, 1]) {
         const f: P[] = [[cx, CHIN + 0.05 * W], [cx + s * 0.03 * W, CHIN - 0.02 * W], [cx + s * 0.17 * W, CHIN - 0.03 * W], [cx + s * 0.13 * W, CHIN + 0.11 * W]];
-        g.save(); g.translate(0.008 * W, 0.012 * W); g.beginPath(); f.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.fillStyle = "rgba(0,0,0,0.18)"; g.fill(); g.restore();
+        g.save(); g.translate(LS * 0.008 * W, 0.012 * W); g.beginPath(); f.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.fillStyle = "rgba(0,0,0,0.18)"; g.fill(); g.restore();
         g.beginPath(); f.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = thin; g.lineJoin = "round"; g.strokeStyle = INK; g.stroke();
       }
     } else if (st === "zip") {   // stand-up collar band in the accent, a zip down the middle with a pull
@@ -261,7 +311,7 @@ const clothDetail = (g: CanvasRenderingContext2D, lk: Look, wrapX: (y: number, u
     for (let i = 0; i < nb; i++) {
       const y = CHIN + (0.22 + i * 0.15) * W * BL, x = wrapX(y, bu);
       g.beginPath(); g.arc(x, y, 0.024 * W, 0, 7); g.fillStyle = mul(top, 0.4); g.fill();
-      g.beginPath(); g.arc(x - 0.008 * W, y - 0.008 * W, 0.008 * W, 0, 7); g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
+      g.beginPath(); g.arc(x - LS * 0.008 * W, y - 0.008 * W, 0.008 * W, 0, 7); g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
     }
     // a pocket on the lit side: outline, flap line and a dashed stitch inside
     if (st === "shirt" || st === "vest" || st === "zip") {
@@ -276,20 +326,20 @@ const clothDetail = (g: CanvasRenderingContext2D, lk: Look, wrapX: (y: number, u
     crease(arc(-1, 1, CHIN + 0.16 * W, CHIN + 0.16 * W, 0.02 * W, 12), 0.008 * W);
   }
   // rim light down the shade edge
-  { const o: P[] = []; for (let i = 0; i <= 20; i++) { const y = CHIN + 0.05 * W + (hemY - CHIN) * (i / 20); o.push([wrapX(y, 1.32), y]); }
+  { const o: P[] = []; for (let i = 0; i <= 20; i++) { const y = CHIN + 0.05 * W + (hemY - CHIN) * (i / 20); o.push([wrapX(y, LS * 1.32), y]); }
     g.beginPath(); o.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.strokeStyle = "rgba(255,244,225,0.45)"; g.lineWidth = 0.014 * W; g.stroke(); }
 };
 const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = false) => {
   const path = torsoPath(), top = lk.top;
   // two tones: lit left, shade right (lit/shade ~ 1.6), soft terminator a little right of centre
-  const gr = g.createLinearGradient(-T_MAX, 0, T_MAX, 0);
+  const gr = linG(g, -T_MAX, 0, T_MAX, 0);
   gr.addColorStop(0, mix(top, "#ffffff", 0.08)); gr.addColorStop(0.45, top); gr.addColorStop(0.75, mul(top, 0.84)); gr.addColorStop(1, mul(top, 0.7));   // ref slope -27 L*/W (ours was -37)
   inkedVar(g, TORSO_PTS, gr, BODY_LIT, BODY_SHADE);
   g.save(); g.clip(path);
   { // 2.5D: a bean, not a flat strip - lit up-left of centre, darker toward the shoulders, the hem and the shade side
-    const H0 = T_BOT - T_TOP, cxT = -0.12 * T_MAX, cyT = T_TOP + 0.4 * H0;
+    const H0 = T_BOT - T_TOP, cxT = -LS * 0.12 * T_MAX, cyT = T_TOP + 0.4 * H0;
     g.save(); g.translate(cxT, cyT); g.scale(1, H0 / (2 * T_MAX));
-    const bean = g.createRadialGradient(-0.15 * T_MAX, -0.2 * T_MAX, 0.05 * T_MAX, 0, 0, 1.25 * T_MAX);
+    const bean = radG(g, -0.15 * T_MAX, -0.2 * T_MAX, 0.05 * T_MAX, 0, 0, 1.25 * T_MAX);
     bean.addColorStop(0, "rgba(255,255,255,0.16)"); bean.addColorStop(0.5, "rgba(255,255,255,0)"); bean.addColorStop(0.82, "rgba(40,28,60,0.08)"); bean.addColorStop(1, "rgba(40,28,60,0.24)");
     g.fillStyle = bean; g.fillRect(-3 * T_MAX, -3 * T_MAX, 6 * T_MAX, 6 * T_MAX); g.restore();
   }
@@ -322,7 +372,7 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
   }
   const SW = 0.016 * W;   // light line family: every line inside the clothes is 1-3 % W
   const across2 = (y: number, w: number, col: string) => { g.beginPath(); for (let i = 0; i <= 28; i++) { const u = -1.45 + (2.9 * i) / 28; const x = wrapX(y, u), yy = y + 0.035 * W * Math.cos(u); i ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
-  const knob = (x: number, y: number, r: number, c2: string) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c2; g.fill(); g.lineWidth = SW * 0.8; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, 7); g.fillStyle = "rgba(255,255,255,0.8)"; g.fill(); };
+  const knob = (x: number, y: number, r: number, c2: string) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c2; g.fill(); g.lineWidth = SW * 0.8; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(x - LS * r * 0.35, y - r * 0.35, r * 0.3, 0, 7); g.fillStyle = "rgba(255,255,255,0.8)"; g.fill(); };
   if (lk.hiVis && !back) {   // reflective silver bands (with a glint) across the body and up over the shoulders
     for (const u of [-0.55, 0.55]) seam(u, 0.06 * W, "#cfd3d8");
     for (const y of [T_TOP + 0.5 * H, T_TOP + 0.74 * H]) { across2(y, 0.065 * W, "#cfd3d8"); across2(y - 0.018 * W, 0.012 * W, "rgba(255,255,255,0.8)"); }
@@ -359,9 +409,15 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
   }
   if (lk.armor) {   // plate armour: overlapping bands down the bean, a centre ridge, rivets, and one hard white glint on the lit side
     for (let k = 1; k <= 4; k++) { const y = T_TOP + (0.18 + 0.18 * k) * H; across2(y, 0.02 * W, mul(top, 0.55)); across2(y - 0.015 * W, 0.01 * W, "rgba(255,255,255,0.45)"); }
-    if (!back) { seam(0, 0.03 * W, mul(top, 0.7)); seam(-0.06, 0.01 * W, "rgba(255,255,255,0.5)"); }
+    if (!back) { seam(0, 0.03 * W, mul(top, 0.7)); seam(-LS * 0.06, 0.01 * W, "rgba(255,255,255,0.5)"); }
     for (let k = 1; k <= 4; k++) for (const u of [-1.0, 1.0]) { const y = T_TOP + (0.18 + 0.18 * k) * H + 0.03 * W; knob(wrapX(y, u), y, 0.014 * W, mul(top, 0.9)); }
-    g.save(); g.filter = "blur(1px)"; seam(-0.95, 0.022 * W, "rgba(255,255,255,0.75)"); g.restore();
+    g.save(); g.filter = "blur(1px)"; seam(-LS * 0.95, 0.022 * W, "rgba(255,255,255,0.75)"); g.restore();
+  }
+  if (lk.crest && !back) {   // a small heraldic shield on the chest: field colour, a white diagonal band, gold rim
+    const y = T_TOP + 0.46 * H, x = wrapX(y, -0.25), w2 = 0.085 * W, h2 = 0.115 * W;   // below the gorget
+    const sh = new Path2D(); sh.moveTo(x - w2, y - h2 * 0.5); sh.lineTo(x + w2, y - h2 * 0.5); sh.lineTo(x + w2, y + h2 * 0.1); sh.quadraticCurveTo(x + w2, y + h2 * 0.5, x, y + h2 * 0.75); sh.quadraticCurveTo(x - w2, y + h2 * 0.5, x - w2, y + h2 * 0.1); sh.closePath();
+    g.fillStyle = lk.crest; g.fill(sh); g.save(); g.clip(sh); g.beginPath(); g.moveTo(x - w2, y - h2 * 0.3); g.lineTo(x + w2, y + h2 * 0.5); g.strokeStyle = "#f6f1e6"; g.lineWidth = 0.035 * W; g.stroke(); g.restore();
+    g.lineWidth = SW * 1.4; g.strokeStyle = "#e2b84a"; g.stroke(sh); g.lineWidth = SW * 0.6; g.strokeStyle = INK; g.stroke(sh);
   }
   if (lk.kimono && !back) {   // crossed collar (left over right) down to a wide sash with its knot line
     const ys = T_TOP + 0.58 * H;
@@ -398,7 +454,7 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     const ac = lk.apron, y0 = CHIN + 0.2 * W, y1 = T_BOT + 0.04 * W, hw0 = 0.2 * W, hw1 = T_MAX * 0.82;
     const ap = new Path2D(); ap.moveTo(-hw0, y0); ap.lineTo(hw0, y0); ap.lineTo(hw0, y0 + 0.18 * W); ap.quadraticCurveTo(hw1 * 1.05, y0 + 0.22 * W, hw1, y0 + 0.32 * W);
     ap.lineTo(hw1 * 0.96, y1 - 0.05 * W); ap.quadraticCurveTo(0, y1 + 0.04 * W, -hw1 * 0.96, y1 - 0.05 * W); ap.lineTo(-hw1, y0 + 0.32 * W); ap.quadraticCurveTo(-hw1 * 1.05, y0 + 0.22 * W, -hw0, y0 + 0.18 * W); ap.closePath();
-    const agr = g.createLinearGradient(-hw1, 0, hw1, 0); agr.addColorStop(0, mix(ac, "#ffffff", 0.1)); agr.addColorStop(0.55, ac); agr.addColorStop(1, mul(ac, 0.8));
+    const agr = linG(g, -hw1, 0, hw1, 0); agr.addColorStop(0, mix(ac, "#ffffff", 0.1)); agr.addColorStop(0.55, ac); agr.addColorStop(1, mul(ac, 0.8));
     g.fillStyle = agr; g.fill(ap); g.lineWidth = SW; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke(ap);
     g.save(); g.clip(ap); g.strokeStyle = mul(ac, 0.72); g.lineWidth = SW * 0.5; g.setLineDash([0.015 * W, 0.012 * W]);   // stitched hem inside the edge
     g.beginPath(); g.moveTo(-hw0 + 0.025 * W, y0 + 0.025 * W); g.lineTo(hw0 - 0.025 * W, y0 + 0.025 * W); g.stroke(); g.setLineDash([]);
@@ -429,8 +485,8 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lk.nameTag, x, y + 1); }
   // head shadow under the chin, glossy streak on the lit flank, rim on the shade edge
   // no shadow under the chin: the reference torso has no vertical gradient (slope -1.5 L*/W)
-  const sp = g.createLinearGradient(-T_MAX * 0.85, 0, -T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
-  g.filter = "blur(7px)"; g.fillStyle = sp; g.beginPath(); g.ellipse(-0.62 * T_MAX, (CHIN + T_BOT) / 2 + 10, 0.3 * T_MAX, (T_BOT - CHIN) * 0.36, 0, 0, Math.PI * 2); g.fill(); g.filter = "none";
+  const sp = linG(g, -LS * T_MAX * 0.85, 0, -LS * T_MAX * 0.4, 0); sp.addColorStop(0, "rgba(255,255,255,0)"); sp.addColorStop(0.5, "rgba(255,255,255,0.22)"); sp.addColorStop(1, "rgba(255,255,255,0)");
+  g.filter = "blur(7px)"; g.fillStyle = sp; g.beginPath(); g.ellipse(-LS * 0.62 * T_MAX, (CHIN + T_BOT) / 2 + 10, 0.3 * T_MAX, (T_BOT - CHIN) * 0.36, 0, 0, Math.PI * 2); g.fill(); g.filter = "none";
   g.restore();
 };
 
@@ -473,12 +529,12 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   g.fillStyle = sh; g.fill(shape);
   g.save(); g.clip(shape);
   const m = g.getTransform(), px = Math.hypot(m.a, m.b);   // canvas pixels per unit: blur is in pixels
-  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = lit; g.fill(shape);
+  g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-LS * 0.035 * W, -0.045 * W); g.fillStyle = lit; g.fill(shape);
   if (ANGER > 0) {   // purple rising from the chin (the same lit/shade split, in purple)
     g.restore(); g.save(); g.clip(shape); const top = RY + 0.05 * W - ANGER * 1.15 * W;
     g.beginPath(); g.rect(-W, top, 2 * W, 3 * W); g.clip();
     g.filter = "none"; g.fillStyle = "#7c3aa6"; g.fill(shape);
-    g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-0.035 * W, -0.045 * W); g.fillStyle = "#9d51c7"; g.fill(shape);
+    g.filter = `blur(${(0.018 * W * px).toFixed(1)}px)`; g.translate(-LS * 0.035 * W, -0.045 * W); g.fillStyle = "#9d51c7"; g.fill(shape);
   }   // bottom band: -10 at 0.085, -8.1 at 0.06 (ref -6.3); right edge -6.0 at 0.035 (ref -6.0)
   g.restore();
   if (ANGER > 0) return;
@@ -487,10 +543,10 @@ const headFill = (_g: CanvasRenderingContext2D, skin?: string) => (g: CanvasRend
   // lavender on the shade side, and a thin cool rim of light runs just inside the outline on that side
   g.save(); g.clip(shape);
   const m2 = g.getTransform(), px2 = Math.hypot(m2.a, m2.b), cx = SK_C[0], cy = SK_C[1];
-  const ball = g.createRadialGradient(cx - 0.15 * W, cy - 0.17 * W, 0.03 * W, cx - 0.05 * W, cy - 0.04 * W, 0.6 * W);
+  const ball = radG(g, cx - LS * 0.05 * W - 0.1 * W, cy - 0.17 * W, 0.03 * W, cx - LS * 0.05 * W, cy - 0.04 * W, 0.6 * W);
   ball.addColorStop(0, "rgba(255,255,255,0.32)"); ball.addColorStop(0.4, "rgba(255,255,255,0)"); ball.addColorStop(0.7, "rgba(150,132,176,0.14)"); ball.addColorStop(1, "rgba(112,94,146,0.4)");   // round 2: the first pass barely showed on the near-white face
   g.fillStyle = ball; g.fill(shape);
-  g.filter = `blur(${(0.012 * W * px2).toFixed(1)}px)`; g.translate(-0.03 * W, -0.03 * W);   // rim: a band of the outline shifted up-left falls inside the lower-right edge
+  g.filter = `blur(${(0.012 * W * px2).toFixed(1)}px)`; g.translate(-LS * 0.03 * W, -0.03 * W);   // rim: a band of the outline shifted up-left falls inside the lower-right edge
   g.strokeStyle = "rgba(236,240,255,0.55)"; g.lineWidth = 0.035 * W; g.stroke(shape);
   g.restore();
 };
@@ -539,7 +595,7 @@ const underHatHair = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn
     region.quadraticCurveTo(x1 + sgn * 0.08 * W, B0 + 0.12 * W, x0, B0 + (0.18 + 0.05 * k) * W); region.closePath();
   }
   g.save(); g.clip(inner);
-  const gr = g.createLinearGradient(-0.4 * W, B0 - 0.05 * W, 0.45 * W, B0 + 0.25 * W);
+  const gr = linG(g, -0.4 * W, B0 - 0.05 * W, 0.45 * W, B0 + 0.25 * W);
   gr.addColorStop(0, mix(col, "#ffffff", 0.14)); gr.addColorStop(0.55, col); gr.addColorStop(1, mul(col, 0.7));
   g.fillStyle = gr; g.fill(region);
   g.save(); g.clip(region); g.strokeStyle = mul(col, 0.68); g.lineWidth = 0.011 * W; g.lineCap = "round";
@@ -548,10 +604,11 @@ const underHatHair = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn
   g.strokeStyle = INK; g.lineWidth = 0.026 * W * Math.min(INKK, 1.15); g.lineJoin = "round"; g.stroke(region);
   g.restore();
 };
+// the measured ring (tk) is heavy on its left (its source was lit from the right), so it is mirrored for light from the left
 const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number, turn = 0, back = false) => {
   const { n, ri, tk, S, cy } = BALD_GEO, inner = new Path2D(), outer = new Path2D();
   for (let i = 0; i < n; i++) {
-    const a = (i * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), r1 = ri[i] * S, r2 = r1 + tk[i] * S * INKK;
+    const a = (i * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), r1 = ri[i] * S, r2 = r1 + tk[LS < 0 ? i : (540 - i) % 360] * S * INKK;
     const pi: P = [dx + r1 * c * sq, cy + r1 * s], po: P = [dx + r2 * c * sq, cy + r2 * s];
     i ? inner.lineTo(...pi) : inner.moveTo(...pi); i ? outer.lineTo(...po) : outer.moveTo(...po);
   }
@@ -573,7 +630,7 @@ const drawLongHair = (g: CanvasRenderingContext2D, lk: Look, turn: number, back:
   pts.push([off + hw * 1.02, (yTop + yBot) / 2], [off + hw * 0.92, yBot - 0.08 * H], [off + hw * 0.72, yBot]);
   for (let i = 1; i < 6; i++) { const u = 0.72 - (1.44 * i) / 6; pts.push([off + u * hw, yBot + 0.025 * H * (1 - Math.abs(Math.sin(i * 1.9)))]); }
   pts.push([off - hw * 0.72, yBot], [off - hw * 0.92, yBot - 0.08 * H], [off - hw * 1.02, (yTop + yBot) / 2]);
-  const gr = g.createLinearGradient(-hw, yTop, hw, yBot); gr.addColorStop(0, mix(col, "#ffffff", 0.1)); gr.addColorStop(0.5, mul(col, 0.92)); gr.addColorStop(1, mul(col, 0.62));
+  const gr = linG(g, -hw, yTop, hw, yBot); gr.addColorStop(0, mix(col, "#ffffff", 0.1)); gr.addColorStop(0.5, mul(col, 0.92)); gr.addColorStop(1, mul(col, 0.62));
   const path = inkedVar(g, pts, gr, HEAD_LIT, HEAD_SHADE);
   g.save(); g.clip(path); g.strokeStyle = mul(col, 0.62); g.lineWidth = 0.012 * W; g.lineCap = "round";
   for (const u of [-0.8, -0.55, 0.55, 0.8]) { g.beginPath(); g.moveTo(off + u * hw, yTop + 0.35 * H); g.quadraticCurveTo(off + u * hw * 1.08, (yTop + yBot) / 2, off + u * hw * 0.92, yBot - 0.05 * H); g.stroke(); }
@@ -598,6 +655,20 @@ const drawShoe = (g: CanvasRenderingContext2D, sh: NonNullable<Look["shoes"]>, H
   g.beginPath(); g.moveTo(...at(0.25 * L, toeUp * 0.9)); g.quadraticCurveTo(...at(0.6 * L, toeUp * 1.1), ...at(L * 0.95, toeUp * 0.6)); g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 0.012 * W; g.stroke();   // the glint along the toe
   if (sh.kind === "sneakers") { g.beginPath(); g.moveTo(...at(0.15 * L, 0.035 * W)); g.lineTo(...at(0.55 * L, 0.05 * W)); g.strokeStyle = "#f4f1ec"; g.lineWidth = 0.014 * W; g.stroke(); }
   g.restore();
+};
+/** a cape hanging from the shoulders to the knees, widening, with a gold scalloped hem; seen from behind it covers the back */
+const drawCape = (g: CanvasRenderingContext2D, col: string, turn: number, bob: number, back: boolean) => {
+  const top = CHIN + 0.05 * W + bob, bot = -0.32 * W, cx = -turn * 0.12 * W, wTop = 0.3 * W, wBot = 0.5 * W;
+  const pts: P[] = [[cx - wTop, top], [cx + wTop, top], [cx + wBot, bot]];
+  for (let i = 1; i < 12; i++) { const u = 1 - (2 * i) / 12; pts.push([cx + u * wBot, bot + 0.035 * W * Math.abs(Math.sin(i * Math.PI / 2))]); }
+  pts.push([cx - wBot, bot]);
+  const gr = linG(g, cx - wBot, 0, cx + wBot, 0); gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
+  const path = inkedVar(g, pts, gr, HEAD_LIT, HEAD_SHADE);
+  g.save(); g.clip(path);
+  g.beginPath(); for (let i = 0; i <= 24; i++) { const u = -1 + (2 * i) / 24, x = cx + u * wBot, y = bot - 0.05 * W + 0.03 * W * Math.abs(Math.sin(i * Math.PI / 2)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = "#e2b84a"; g.lineWidth = 0.035 * W; g.stroke();   // the scalloped gold trim
+  for (const u of [-0.45, 0.1, 0.55]) { g.beginPath(); g.moveTo(cx + u * wTop, top + 0.1 * W); g.quadraticCurveTo(cx + u * (wTop + wBot) / 2, (top + bot) / 2, cx + u * wBot, bot - 0.08 * W); g.strokeStyle = mul(col, 0.72); g.lineWidth = 0.014 * W; g.stroke(); }   // folds
+  g.restore(); void back;
 };
 const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** a haircut: hairline y (0 = head top, 1 = chin) as a function of u (-1 left edge .. 1 right edge, in face space) */
@@ -662,7 +733,7 @@ const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: num
   }
   g.save(); g.clip(vol > 0 && !patchy ? grown(vol) : inner);
   // shading as in the hair sheet the user picked (study/work/hair_before.png): one diagonal ramp, light upper left
-  const gr = g.createLinearGradient(-0.4 * W, top, 0.45 * W, top + 0.5 * H);
+  const gr = linG(g, -0.4 * W, top, 0.45 * W, top + 0.5 * H);
   // the colouring the user confirmed twice (hair_before.png): this ramp plus one soft white sheen
   gr.addColorStop(0, mix(col, "#ffffff", 0.14)); gr.addColorStop(0.55, col); gr.addColorStop(1, mul(col, 0.7));
   g.fillStyle = gr; g.fill(region);
@@ -694,7 +765,8 @@ const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: num
       for (let i = N; i >= 0; i--) q.lineTo(...pt(a0 + ((a1 - a0) * i) / N, r0));
       q.closePath(); g.save(); g.filter = `blur(${(0.006 * W).toFixed(1)}px)`; g.fillStyle = `rgba(255,255,255,${alpha})`; g.fill(q); g.restore();
     };
-    crescent(Math.PI * 1.1, ap - 0.06, R0 - 0.028 * W, R0 - 0.105 * W, 0.28); crescent(ap + 0.06, Math.PI * 1.74, R0 - 0.028 * W, R0 - 0.085 * W, 0.17);
+    if (LS > 0) { crescent(Math.PI * 1.1, ap - 0.06, R0 - 0.028 * W, R0 - 0.105 * W, 0.28); crescent(ap + 0.06, Math.PI * 1.74, R0 - 0.028 * W, R0 - 0.085 * W, 0.17); }
+    else { crescent(Math.PI * 1.26, ap - 0.06, R0 - 0.028 * W, R0 - 0.085 * W, 0.17); crescent(ap + 0.06, Math.PI * 1.9, R0 - 0.028 * W, R0 - 0.105 * W, 0.28); }
     // strand lines (reference c14/c13): long, darker hair tone, about 0.01 W, following the crown on both sides of
     // the part, one between and one under the highlight streaks; crisp, not blurred
     if (!back) { g.save(); g.lineCap = "round"; g.strokeStyle = mul(col, 0.68); g.lineWidth = 0.013 * W;   // each about 0.4 W long, as on c14; none from behind
@@ -716,12 +788,12 @@ const drawCut = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn: num
   if (cut === "afro") { g.strokeStyle = mul(col, 0.6); g.lineWidth = 0.014 * W; g.lineCap = "round";   // curl marks all over the mass
     for (let i = 0; i < 26; i++) { const x = off + (rnd(lk.seed ?? 1, i) - 0.5) * 1.1 * W, y = top - vol * 0.7 + (rnd(lk.seed ?? 1, i + 40) * 0.55) * H; g.beginPath(); g.arc(x, y, 0.03 * W, 0.3, Math.PI * 1.4); g.stroke(); }
     g.strokeStyle = "rgba(228,238,255,0.75)"; g.lineWidth = 0.008 * W;
-    for (let i = 0; i < 12; i++) { const x = off - 0.35 * W + (rnd(lk.seed ?? 1, i + 80)) * 0.45 * W, y = top - vol * 0.6 + rnd(lk.seed ?? 1, i + 90) * 0.25 * H; g.beginPath(); g.arc(x, y, 0.025 * W, Math.PI * 1.1, Math.PI * 1.55); g.stroke(); }
+    for (let i = 0; i < 12; i++) { const x = off - LS * (0.35 - rnd(lk.seed ?? 1, i + 80) * 0.45) * W, y = top - vol * 0.6 + rnd(lk.seed ?? 1, i + 90) * 0.25 * H; g.beginPath(); g.arc(x, y, 0.025 * W, Math.PI * (LS > 0 ? 1.1 : 1.45), Math.PI * (LS > 0 ? 1.55 : 1.9)); g.stroke(); }
   }
   if (cut === "curly") { g.strokeStyle = mul(col, 0.55); g.lineWidth = 0.016 * W; g.lineCap = "round";
     for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)); g.beginPath(); g.arc(x, y, 0.035 * W, 0.2, Math.PI * 1.3); g.stroke(); }
     g.strokeStyle = "rgba(228,238,255,0.9)"; g.lineWidth = 0.008 * W;   // thin white crescents on the curl tops
-    for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)) - 0.012 * W; g.beginPath(); g.arc(x, y, 0.028 * W, Math.PI * 1.1, Math.PI * 1.55); g.stroke(); } }
+    for (let i = 0; i < 9; i++) { const x = off - 0.36 * W + i * 0.09 * W, y = top + H * (0.1 + 0.11 * (i % 3)) - 0.012 * W; g.beginPath(); g.arc(x, y, 0.028 * W, Math.PI * (LS > 0 ? 1.1 : 1.45), Math.PI * (LS > 0 ? 1.55 : 1.9)); g.stroke(); } }
   g.restore();
   // the hairline: measured ~0.04 W on the reference brown head (ours was 0.027), heavier than the outline over the hair
   g.strokeStyle = INK; g.lineWidth = 0.034 * W * Math.min(INKK, 1.15); g.lineJoin = "round"; g.lineCap = "round";
@@ -794,7 +866,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   }
   if (lk.hairStyle === "bald") return;
   g.save(); g.clip(skull); g.clip(capArea);
-  const gr = g.createLinearGradient(-RX * 0.6, CAP_TOP, RX * 0.7, napeY);
+  const gr = linG(g, -RX * 0.6, CAP_TOP, RX * 0.7, napeY);
   gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
   g.fillStyle = gr; g.fillRect(-W, -2 * W, 2 * W, 4 * W);
   // brush texture following the dome: darker strand strokes, broad lighter bands on the lit side
@@ -807,7 +879,7 @@ const drawHead = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number)
   }
   g.strokeStyle = mix(col, "#fff2e0", 0.5);
   for (const [a0, a1, r, w, al] of [[1.12, 1.32, 0.88, 14, 0.45], [1.34, 1.5, 0.93, 10, 0.38], [1.18, 1.27, 0.76, 8, 0.3]]) {
-    g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * a0, Math.PI * a1); g.stroke();
+    g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.95, 0, Math.PI * (LS > 0 ? a0 : 3 - a1), Math.PI * (LS > 0 ? a1 : 3 - a0)); g.stroke();
   }
   g.globalAlpha = 1;
   hairCurls(g, col, -0.6 * W, CAP_TOP, 0.6 * W, napeY, sd);
@@ -825,7 +897,7 @@ const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   const t = TMPL[tmplOf(lk)], dx = turn * 0.06 * W, sd = lk.seed ?? 1, top = RY - 1.06 * W;
   if (lk.hairStyle !== "bald") {
     const col = lk.hair ?? "#7c4821", capPts = toLocal(t.cap, dx);
-    const gr = g.createLinearGradient(-RX * 0.6, top, RX * 0.7, 0);
+    const gr = linG(g, -RX * 0.6, top, RX * 0.7, 0);
     gr.addColorStop(0, mix(col, "#ffffff", 0.12)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.62));
     const path = inkedVar(g, capPts, gr, HEAD_LIT, HEAD_SHADE);
     g.save(); g.clip(path);
@@ -838,7 +910,7 @@ const drawHairFront = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
     }
     g.strokeStyle = mix(col, "#fff2e0", 0.5);
     for (const [a0, a1, r, w, al] of [[1.12, 1.32, 0.9, 14, 0.45], [1.34, 1.5, 0.95, 10, 0.38], [1.18, 1.27, 0.78, 8, 0.3]]) {
-      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.92, 0, Math.PI * a0, Math.PI * a1); g.stroke();
+      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.92, 0, Math.PI * (LS > 0 ? a0 : 3 - a1), Math.PI * (LS > 0 ? a1 : 3 - a0)); g.stroke();
     }
     g.globalAlpha = 1;
     hairCurls(g, col, -0.55 * W + dx, top, 0.55 * W + dx, RY - 0.5 * W, sd);
@@ -869,7 +941,7 @@ const hairCurls = (g: CanvasRenderingContext2D, col: string, x0: number, y0: num
 };const drawBun = (g: CanvasRenderingContext2D, lk: Look, turn: number) => {
   if (lk.hairStyle !== "bun") return;
   const col = lk.hair ?? "#7c4821", bun: P[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; bun.push([-turn * 0.18 * W + 52 * Math.cos(a), RY - 1.02 * W - 20 + 46 * Math.sin(a)]); }
-  const gr = g.createRadialGradient(-turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
+  const gr = radG(g, -turn * 0.18 * W - 15, RY - 1.02 * W - 36, 4, -turn * 0.18 * W, RY - 1.02 * W - 20, 60); gr.addColorStop(0, mix(col, "#ffffff", 0.15)); gr.addColorStop(1, mul(col, 0.7));
   inkedVar(g, bun, gr, HEAD_LIT, HEAD_SHADE);
 };
 
@@ -1018,7 +1090,7 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
   }
   // a soft blush under the eyes when happy (seen on smiling reference faces)
   if (face === "happy" || face === "grin") for (const side of [-1, 1]) {
-    const x = sx + side * dx * 1.15, y = EY + 0.1 * W, gr = g.createRadialGradient(x, y, 0, x, y, 0.07 * W);
+    const x = sx + side * dx * 1.15, y = EY + 0.1 * W, gr = radG(g, x, y, 0, x, y, 0.07 * W);
     gr.addColorStop(0, "rgba(240,120,140,0.32)"); gr.addColorStop(1, "rgba(240,120,140,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, 0.08 * W, 0.05 * W, 0, 0, Math.PI * 2); g.fill();
   }
   g.fillStyle = INK;
@@ -1137,6 +1209,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   setBuild(lk.build); try { drawRickB(g, lk, po, inkK); } finally { setBuild(); }
 };
 const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
+  setLight(po.light ?? lk.light);
   INKK = inkK; FL = 0.03 * W * Math.min(inkK, 1.15);   // face marks grow less than the contour, or brows and lids merge on small heads
   ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
   if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
@@ -1154,6 +1227,7 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const kneeHand = (s: number): P => side ? [d * (0.28 * W + reach * 0.35) + s * 0.03 * W, -po.sit! - 0.12 * W] : [s * 0.42 * W + turn * 0.15 * W, -po.sit! - 0.08 * W];
     po = { ...po, footL: po.footL ?? ft(-1), footR: po.footR ?? ft(1), handL: po.handL === undefined ? kneeHand(-1) : po.handL, handR: po.handR === undefined ? kneeHand(1) : po.handR };
   }
+  if (lk.cape && !po.back) drawCape(g, lk.cape, turn, bob, false);
   // legs first (behind the torso), hips ride the bob; the far leg is drawn first
   const hip = (s: number): P => [s * HIP_X * (1 - 0.45 * Math.abs(turn)), HIP_Y + bob];
   const footDef = (s: number): P => [s * (Math.abs(turn) > 0.5 ? 0.07 : 0.15 * (1 - 0.4 * Math.abs(turn))) * W + turn * 10, 0];   // references: the legs drop almost parallel, ankles about a third of a head apart
@@ -1172,9 +1246,11 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const tq = Math.abs(turn) > 0.15 && Math.abs(turn) <= 0.4, near = s === Math.sign(turn);
     const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : tq ? (near ? Math.sign(turn) : Math.sign(turn) * 0.35) : s * 0.85, fl = tq && !near ? FOOT * 0.6 : FOOT, tilt = (8 + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
-    limb(g, [H, E, F], LW * INKK);
+    if (lk.suit) suitLimb(g, [H, E, F], 0.13 * W, lk.suit.color, lk.suit.kind); else limb(g, [H, E, F], LW * INKK);
     g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
-    if (lk.shoes) drawShoe(g, lk.shoes, H, F, toe);
+    const shoe = lk.shoes ?? (lk.suit ? { kind: "boots" as const, color: lk.suit.color } : undefined);
+    if (shoe) drawShoe(g, shoe, H, F, toe);
+    if (lk.suit?.kind === "plate") metalDisc(g, E, 0.085 * W, lk.suit.color);   // the knee cop
   }
   // body group: lean about the hips
   g.save(); g.translate(0, bob); g.translate(0, HIP_Y); g.rotate(lean); g.translate(0, -HIP_Y);
@@ -1183,11 +1259,15 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
     const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + 0.5 : ARM / 2;   // a hanging arm is a straight line
     const E = joint(S, Hd, LA, LA, Math.abs(turn) > 0.5 ? (j) => -j[0] * Math.sign(turn) : (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down; in profile it points back
-    limb(g, [S, E, Hd], AW * INKK);
+    if (lk.suit) { suitLimb(g, [S, E, Hd], 0.12 * W, lk.suit.color, lk.suit.kind); if (lk.suit.kind === "plate") { metalDisc(g, E, 0.075 * W, lk.suit.color); metalDisc(g, [S[0], S[1] + 0.03 * W], 0.1 * W, lk.suit.color); } }   // elbow and shoulder cops
+    else limb(g, [S, E, Hd], AW * INKK);
     const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
     if (one && grip === "fist") drawProp(g, one, Hd, s);   // the handle goes under the hand ball: it passes through the fist
+    if (lk.suit) metalDisc(g, Hd, HAND * 1.35, lk.suit.kind === "plate" ? lk.suit.color : mul(lk.suit.color, 0.92));   // gauntlet / glove
+    else {
     g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
-    g.beginPath(); g.ellipse(Hd[0] - 0.28 * HAND, Hd[1] - 0.3 * HAND, 0.24 * HAND, 0.17 * HAND, -0.6, 0, Math.PI * 2); g.fillStyle = "rgba(236,226,232,0.75)"; g.fill();   // the light spot on the reference hand balls
+    g.beginPath(); g.ellipse(Hd[0] - LS * 0.28 * HAND, Hd[1] - 0.3 * HAND, 0.24 * HAND, 0.17 * HAND, -LS * 0.6, 0, Math.PI * 2); g.fillStyle = "rgba(236,226,232,0.75)"; g.fill();   // the light spot on the reference hand balls
+    }
     if (one && grip !== "fist") drawProp(g, one, Hd, s);   // flat things are drawn over the hand (it holds them from behind)
     hdAt[s] = Hd;
     
@@ -1206,6 +1286,14 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   if (farSide) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
   for (const s of [-1, 1]) if (s !== farSide && !overFace(s)) arm(s, hands[s]);
+  if (lk.sword && !po.back) {   // a sword at the hip: scabbard slanting forward across the leg, gold guard and pommel
+    const sx = (turn >= 0 ? -1 : 1) * 0.34 * W, top = T_BOT - 0.28 * W, d = turn >= 0 ? 1 : -1;
+    const a: P = [sx, top], b: P = [sx + d * 0.32 * W, top + 0.95 * W];
+    g.lineCap = "round"; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = INK; g.lineWidth = 0.075 * W; g.stroke(); g.strokeStyle = "#7a4e2a"; g.lineWidth = 0.05 * W; g.stroke();
+    g.beginPath(); g.moveTo(a[0] - d * 0.03 * W, a[1] - 0.02 * W); g.lineTo(a[0] - d * 0.08 * W, a[1] - 0.2 * W); g.strokeStyle = INK; g.lineWidth = 0.05 * W; g.stroke(); g.strokeStyle = "#5a3a22"; g.lineWidth = 0.03 * W; g.stroke();   // the grip
+    g.beginPath(); g.moveTo(a[0] - 0.09 * W, a[1] + 0.03 * W * d); g.lineTo(a[0] + 0.09 * W, a[1] - 0.03 * W * d); g.strokeStyle = INK; g.lineWidth = 0.045 * W; g.stroke(); g.strokeStyle = "#e2b84a"; g.lineWidth = 0.028 * W; g.stroke();   // the guard
+    metalDisc(g, [a[0] - d * 0.085 * W, a[1] - 0.22 * W], 0.035 * W, "#e2b84a"); metalDisc(g, b, 0.03 * W, "#b0b8c2");
+  }
   // head: tilt about the chin, startle throws it back
   g.save(); g.translate(0, HEAD_CY); g.translate(0, RY); g.rotate(((po.headTilt ?? 0) - (po.headBack ?? 0) * 15 * Math.sign(turn || 1)) * DEG); g.translate(0, -RY - (po.headBack ?? 0) * 10);
   if (lk.hat) drawHatBack(g, lk, po, turn);
@@ -1221,6 +1309,14 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   if (!po.back) drawFace(g, lk, po);
   if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
+  if (lk.gorget && !po.back) for (let k = 2; k >= 0; k--) {   // stacked rings under the chin, the lowest widest
+    const y = CHIN + 0.0 * W + k * 0.07 * W, rx = (0.25 + 0.045 * k) * W, ry = 0.07 * W, cx = turn * 0.08 * W, col = lk.suit?.color ?? "#b4bcc6";   // narrow bulbous rings (reference c26)
+    g.beginPath(); g.ellipse(cx, y, rx + HEAD_LIT * INKK, ry + HEAD_LIT * INKK, 0, 0, 7); g.fillStyle = INK; g.fill();
+    const gr = linG(g, cx - rx, y - ry, cx + rx, y + ry); gr.addColorStop(0, mix(col, "#ffffff", 0.5)); gr.addColorStop(0.45, col); gr.addColorStop(1, mul(col, 0.55));
+    g.beginPath(); g.ellipse(cx, y, rx, ry, 0, 0, 7); g.fillStyle = gr; g.fill();
+    g.beginPath(); g.ellipse(cx - LS * rx * 0.25, y - ry * 0.45, rx * 0.45, ry * 0.22, 0, 0, 7); g.fillStyle = "rgba(255,255,255,0.7)"; g.fill();
+  }
+
   if (po.shakeLines && !po.back) {   // two short curved strokes each side of the head (V10)
     g.save(); g.translate(0, HEAD_CY); g.strokeStyle = INK; g.lineCap = "round"; g.lineWidth = 0.022 * W * INKK;
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const x = s * (0.6 + i * 0.09) * W; g.beginPath(); g.arc(x - s * 0.25 * W, -0.05 * W, 0.25 * W, s > 0 ? -0.35 : Math.PI - 0.35, s > 0 ? 0.35 : Math.PI + 0.35); g.stroke(); }
@@ -1357,7 +1453,7 @@ export const talkMouth = (f: number, seed: number) => {
 // ~third of the head (anatomy_report: hats cover the top 25-35 %, 1.05-1.2 head widths wide). Shapes read off the
 // originals: beanie with a ribbed cuff, baseball cap front and backwards, bowler, striped flat cap, peaked cap with a
 // badge, top hat, cowboy hat, green visor.
-export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor" | "nightcap" | "toque" | "hardhat" | "fedora" | "boater" | "beret" | "bucket" | "knight" | "crown" | "tricorn" | "bandana";
+export type HatKind = "beanie" | "cap" | "capBack" | "bowler" | "flatcap" | "peaked" | "tophat" | "cowboy" | "visor" | "nightcap" | "toque" | "hardhat" | "fedora" | "boater" | "beret" | "bucket" | "knight" | "crown" | "tricorn" | "bandana" | "space";
 const BRIM_Y = RY - 0.67 * W;
 const dome = (cx: number, base: number, rx: number, ry: number, sag = 0.03 * W): P[] => {
   const p: P[] = [];
@@ -1387,14 +1483,14 @@ const lowerArc = (cx: number, y: number, rx: number, ry: number, n = 16): P[] =>
 const upperArc = (cx: number, y: number, rx: number, ry: number, n = 16): P[] => { const o: P[] = []; for (let i = 0; i <= n; i++) { const a = Math.PI + (Math.PI * i) / n; o.push([cx + rx * Math.cos(a), y + ry * Math.sin(a)]); } return o; };   // left to right, over the back
 const hatVolume = (g: CanvasRenderingContext2D, path: Path2D, x0: number, y0: number, x1: number, y1: number, kind: "cyl" | "dome" | "flat", tex: "felt" | "cloth" | "knit" | "none") => {
   g.save(); g.clip(path);
-  if (kind === "cyl") { const gr = g.createLinearGradient(x0, 0, x1, 0);
+  if (kind === "cyl") { const gr = linG(g, x0, 0, x1, 0);
     gr.addColorStop(0, "rgba(255,255,255,0.05)"); gr.addColorStop(0.2, "rgba(255,255,255,0.3)"); gr.addColorStop(0.38, "rgba(255,255,255,0)");
     gr.addColorStop(0.78, "rgba(15,8,25,0.22)"); gr.addColorStop(0.93, "rgba(15,8,25,0.32)"); gr.addColorStop(1, "rgba(255,240,220,0.2)");
     g.fillStyle = gr; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2); }
-  else if (kind === "dome") { const w = x1 - x0, h = y1 - y0, gr = g.createRadialGradient(x0 + 0.33 * w, y0 + 0.28 * h, 0, x0 + 0.33 * w, y0 + 0.28 * h, Math.max(w, h) * 0.85);
+  else if (kind === "dome") { const w = x1 - x0, h = y1 - y0, gr = radG(g, x0 + (0.5 - LS * 0.17) * w, y0 + 0.28 * h, 0, x0 + (0.5 - LS * 0.17) * w, y0 + 0.28 * h, Math.max(w, h) * 0.85);
     gr.addColorStop(0, "rgba(255,255,255,0.28)"); gr.addColorStop(0.4, "rgba(255,255,255,0)"); gr.addColorStop(0.85, "rgba(15,8,25,0.25)"); gr.addColorStop(1, "rgba(15,8,25,0.35)");
     g.fillStyle = gr; g.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); }
-  else { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, "rgba(255,255,255,0.2)"); gr.addColorStop(1, "rgba(15,8,25,0.18)"); g.fillStyle = gr; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2); }
+  else { const gr = linG(g, x0, y0, x1, y1); gr.addColorStop(0, "rgba(255,255,255,0.2)"); gr.addColorStop(1, "rgba(15,8,25,0.18)"); g.fillStyle = gr; g.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2); }
   // material
   if (tex === "felt") { g.fillStyle = "rgba(255,255,255,0.06)"; for (let i = 0; i < 90; i++) { const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 12345.678; g.fillRect(x0 + (a - Math.floor(a)) * (x1 - x0), y0 + (b - Math.floor(b)) * (y1 - y0), 0.006 * W, 0.006 * W); } }
   if (tex === "cloth") { g.strokeStyle = "rgba(0,0,0,0.06)"; g.lineWidth = 0.004 * W; for (let x = x0 - (y1 - y0); x < x1; x += 0.02 * W) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + (y1 - y0), y0); g.stroke(); } }
@@ -1417,7 +1513,7 @@ const drawHatBack = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: numb
 };
 const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
   const h = lk.hat!, col = h.color, acc = h.accent ?? mul(col, 0.7), back = !!po.back, cx = turn * 0.05 * W, fx = back ? cx : turn * 0.16 * W;
-  const shade = (y0: number, y1: number) => { const gr = g.createLinearGradient(-0.4 * W, y0, 0.45 * W, y1); gr.addColorStop(0, mix(col, "#ffffff", 0.18)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.66)); return gr; };
+  const shade = (y0: number, y1: number) => { const gr = linG(g, -0.4 * W, y0, 0.45 * W, y1); gr.addColorStop(0, mix(col, "#ffffff", 0.18)); gr.addColorStop(0.5, col); gr.addColorStop(1, mul(col, 0.66)); return gr; };
   const ink = (p: P[], fill: Fill) => inkedVar(g, p, fill, HEAD_LIT * 0.9, HEAD_SHADE * 0.9);
   const line = (pts: P[], w: number, c2: string) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.lineWidth = w; g.strokeStyle = c2; g.lineCap = "round"; g.stroke(); };
   const B = BRIM_Y;
@@ -1426,12 +1522,12 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
   const hl = (pts: P[], w = 0.02 * W, a = 0.35) => line(pts, w, `rgba(255,255,255,${a})`);
   const stitch = (pts: P[], c2 = "rgba(255,255,255,0.45)") => { g.setLineDash([0.018 * W, 0.014 * W]); line(pts, 0.008 * W, c2); g.setLineDash([]); };
   const crownSheen = (clip: Path2D, x0: number, y0: number, y1: number) => {   // soft vertical light stripe on the lit side
-    g.save(); g.clip(clip); const gr = g.createLinearGradient(x0 - 0.08 * W, 0, x0 + 0.08 * W, 0);
+    g.save(); g.clip(clip); const gr = linG(g, x0 - 0.08 * W, 0, x0 + 0.08 * W, 0);
     gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, "rgba(255,255,255,0.22)"); gr.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gr; g.fillRect(x0 - 0.1 * W, y0, 0.2 * W, y1 - y0); g.restore(); };
   const rim = (clip: Path2D, xs: number) => { g.save(); g.clip(clip); g.strokeStyle = "rgba(255,240,220,0.35)"; g.lineWidth = 0.016 * W; g.stroke(clip); g.restore(); void xs; };
   const button = (x: number, y: number, r: number, c2: string) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c2; g.fill(); g.lineWidth = 0.012 * W; g.strokeStyle = INK; g.stroke();
-    g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.32, 0, 7); g.fillStyle = "rgba(255,255,255,0.8)"; g.fill(); };
+    g.beginPath(); g.arc(x - LS * r * 0.35, y - r * 0.35, r * 0.32, 0, 7); g.fillStyle = "rgba(255,255,255,0.8)"; g.fill(); };
   const arcPts = (x: number, y: number, hw: number, sag: number, n = 16): P[] => { const o: P[] = []; for (let i = 0; i <= n; i++) { const u = -1 + (2 * i) / n; o.push([x + u * hw, y + sag * (1 - u * u)]); } return o; };
   const frontBrim = (y: number, rx: number, ry: number, curl: number, fill: Fill) => {
     const clip = new Path2D(); clip.moveTo(cx - rx - W, y + 2 * W); for (let i = 0; i <= 40; i++) { const u = -1 + (2 * i) / 40; clip.lineTo(cx + u * (rx + 2), y - curl * Math.abs(u) ** 2.5); } clip.lineTo(cx + rx + W, y + 2 * W); clip.closePath();
@@ -1440,7 +1536,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
     const top = inkedVar(g, brimPts(cx, y, rx, ry, curl), fill, HEAD_LIT * 0.8, HEAD_SHADE * 0.8);
     hatVolume(g, top, cx - rx, y - curl, cx + rx, y + ry, "flat", "felt");
     g.restore();
-    streak(g, lowerArc(cx - 0.05 * rx, y + 0.015 * W, rx * 0.8, ry * 0.85, 14).slice(3, 10), 0.012 * W, 0.45);
+    streak(g, litX(cx, lowerArc(cx - 0.05 * rx, y + 0.015 * W, rx * 0.8, ry * 0.85, 14).slice(3, 10)), 0.012 * W, 0.45);
   };
   // a cylinder crown from a band line yb up to yt, its top an ellipse seen from above
   const cylinder = (yb: number, yt: number, rb: number, rt: number, ryE: number, fill: Fill, topFill: Fill | null, tex: "felt" | "cloth") => {
@@ -1453,7 +1549,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
   const band = (yb: number, hgt: number, r: number, ryE: number, fill: Fill) => {   // a band hugging the crown: two front arcs
     const lo = lowerArc(cx, yb, r, ryE), up = lowerArc(cx, yb - hgt, r, ryE).reverse();
     inkedVar(g, [...lo, ...up], fill, HEAD_LIT * 0.6, HEAD_SHADE * 0.6);
-    streak(g, lowerArc(cx, yb - hgt * 0.72, r * 0.92, ryE).slice(2, 10), 0.008 * W, 0.5);
+    streak(g, litX(cx, lowerArc(cx, yb - hgt * 0.72, r * 0.92, ryE).slice(2, 10)), 0.008 * W, 0.5);
   };
   switch (h.kind) {
     case "nightcap": {   // a soft striped cone flopping over to one side, a pom-pom at the tip, a rolled cuff
@@ -1465,16 +1561,16 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       hatVolume(g, cone, cx - 0.46 * W, B - 0.56 * W, cx + 0.5 * W, B - 0.1 * W, "dome", "cloth"); rim(cone, 1);
       ink(ellPts(tipX + 0.02 * W, tipY + 0.05 * W, 0.075 * W, 0.075 * W), "#fbf7ef");
       const cuff = ink(rrect(cx - 0.5 * W, B - 0.15 * W, cx + 0.5 * W, B - 0.03 * W, 0.045 * W), mix(col, "#ffffff", 0.55));
-      hl([[cx - 0.42 * W, B - 0.13 * W], [cx + 0.25 * W, B - 0.13 * W]], 0.012 * W, 0.35); void cuff;
+      hl(litX(cx, [[cx - 0.42 * W, B - 0.13 * W], [cx + 0.25 * W, B - 0.13 * W]]), 0.012 * W, 0.35); void cuff;
       break;
     }
     case "beanie": {
       const crown = ink(dome(cx, B - 0.1 * W, 0.46 * W, 0.3 * W), shade(B - 0.4 * W, B - 0.06 * W));
       g.save(); g.clip(crown); for (let x = -0.46 * W; x < 0.46 * W; x += 0.05 * W) line([[cx + x * 0.6, B - 0.42 * W], [cx + x, B - 0.1 * W]], 0.008 * W, mul(col, 0.8)); g.restore();   // knit ribs gathering to the top
-      crownSheen(crown, cx - 0.2 * W, B - 0.42 * W, B - 0.1 * W); rim(crown, 1); hatVolume(g, crown, cx - 0.46 * W, B - 0.4 * W, cx + 0.46 * W, B - 0.1 * W, "dome", "knit");
+      crownSheen(crown, cx - LS * 0.2 * W, B - 0.42 * W, B - 0.1 * W); rim(crown, 1); hatVolume(g, crown, cx - 0.46 * W, B - 0.4 * W, cx + 0.46 * W, B - 0.1 * W, "dome", "knit");
       const cuff = ink(rrect(cx - 0.5 * W, B - 0.16 * W, cx + 0.5 * W, B - 0.03 * W, 0.045 * W), acc);
       g.save(); g.clip(cuff); for (let x = -0.5 * W; x < 0.5 * W; x += 0.06 * W) line([[cx + x, B - 0.17 * W], [cx + x, B - 0.02 * W]], 3, mul(acc, 0.7)); g.restore();
-      hl([[cx - 0.42 * W, B - 0.145 * W], [cx + 0.2 * W, B - 0.145 * W]], 0.012 * W, 0.3);   // light along the cuff fold
+      hl(litX(cx, [[cx - 0.42 * W, B - 0.145 * W], [cx + 0.2 * W, B - 0.145 * W]]), 0.012 * W, 0.3);   // light along the cuff fold
       break;
     }
     case "cap": case "capBack": {
@@ -1483,7 +1579,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       for (const k of [-0.22, 0.22]) line([[cx, B - 0.36 * W], [cx + k * 0.6 * W, B - 0.2 * W], [cx + k * W, B]], 4, mul(col, 0.65));
       for (const k of [-0.62, 0.62]) for (const v of [0.24, 0.16]) { g.beginPath(); g.arc(cx + k * 0.5 * W * (0.6 + v), B - v * W - 0.06 * W, 0.012 * W, 0, 7); g.fillStyle = mul(col, 0.55); g.fill(); }   // vent eyelets
       g.restore();
-      crownSheen(d, cx - 0.22 * W, B - 0.36 * W, B); rim(d, 1); hatVolume(g, d, cx - 0.52 * W, B - 0.36 * W, cx + 0.52 * W, B, "dome", "cloth");
+      crownSheen(d, cx - LS * 0.22 * W, B - 0.36 * W, B); rim(d, 1); hatVolume(g, d, cx - 0.52 * W, B - 0.36 * W, cx + 0.52 * W, B, "dome", "cloth");
       button(cx, B - 0.36 * W, 0.03 * W, mul(col, 0.85));
       if (h.kind === "cap" && !back) { const v = crescent(fx, B - 0.02 * W, 0.48 * W, 0.11 * W, 0.08 * W); ink(v, acc); stitch(arcPts(fx, B + 0.005 * W, 0.4 * W, 0.075 * W), mul(acc, 0.65)); stitch(arcPts(fx, B + 0.03 * W, 0.34 * W, 0.06 * W), mul(acc, 0.65)); hl(arcPts(fx, B + 0.075 * W, 0.42 * W, 0.02 * W), 0.012 * W, 0.4); }
       if (h.kind === "capBack" && !back) { const hole: P[] = []; for (let i = 0; i <= 12; i++) { const a = Math.PI + (Math.PI * i) / 12; hole.push([fx + 0.12 * W * Math.cos(a), B + 0.02 * W + 0.12 * W * Math.sin(a)]); } ink(hole, mix(lk.skin ?? "#fcf6f1", "#e1d9d0", 0.5));
@@ -1498,13 +1594,13 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       hatVolume(g, d, cx - 0.34 * W, y - 0.32 * W, cx + 0.34 * W, y + 0.05 * W, "dome", "felt");
       band(y - 0.005 * W, 0.065 * W, 0.335 * W, 0.05 * W, mul(col, 0.55));
       if (!back) { const bx = cx + 0.22 * W; inkedVar(g, ellPts(bx, y - 0.0 * W, 0.04 * W, 0.022 * W), mul(col, 0.45), 0.008 * W, 0.01 * W); }   // a small bow on the band
-      streak(g, upperArc(cx - 0.05 * W, y - 0.12 * W, 0.24 * W, 0.17 * W, 12).slice(1, 6), 0.02 * W, 0.55);   // the glossy curve over the dome
+      streak(g, litX(cx, upperArc(cx - 0.05 * W, y - 0.12 * W, 0.24 * W, 0.17 * W, 12).slice(1, 6)), 0.02 * W, 0.55);   // the glossy curve over the dome
       break;
     }
     case "flatcap": {
       const d = ink(dome(cx, B, 0.53 * W, 0.3 * W), col);
       g.save(); g.clip(d); for (let x = -0.53 * W; x < 0.53 * W; x += 0.11 * W) { g.fillStyle = acc; g.beginPath(); g.ellipse(cx + x, B, 0.026 * W, 0.36 * W, x / W * 0.6, 0, 7); g.fill(); }
-      const sh = g.createLinearGradient(-0.5 * W, 0, 0.6 * W, 0); sh.addColorStop(0, "rgba(255,255,255,0.15)"); sh.addColorStop(1, "rgba(20,10,30,0.3)"); g.fillStyle = sh; g.fill(d);
+      const sh = linG(g, -0.5 * W, 0, 0.6 * W, 0); sh.addColorStop(0, "rgba(255,255,255,0.15)"); sh.addColorStop(1, "rgba(20,10,30,0.3)"); g.fillStyle = sh; g.fill(d);
       for (const k of [-0.5, 0, 0.5]) line([[cx, B - 0.3 * W], [cx + k * 0.6 * W, B - 0.12 * W], [cx + k * W, B]], 0.009 * W, mul(col, 0.55));   // panel seams
       g.restore(); rim(d, 1); hatVolume(g, d, cx - 0.53 * W, B - 0.3 * W, cx + 0.53 * W, B, "dome", "cloth");
       if (!back) { const v = crescent(fx, B - 0.01 * W, 0.4 * W, 0.08 * W, 0.06 * W); ink(v, mul(col, 0.6)); stitch(arcPts(fx, B + 0.02 * W, 0.32 * W, 0.045 * W)); }
@@ -1526,7 +1622,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
         g.save(); g.translate(0, 0.022 * W); ink(crescent(fx, B + 0.005 * W, 0.42 * W, 0.07 * W, 0.05 * W), "#0e0d12"); g.restore();   // the peak's edge
         const v = ink(crescent(fx, B + 0.005 * W, 0.42 * W, 0.07 * W, 0.05 * W), "#1e1c24");
         hatVolume(g, v, fx - 0.42 * W, B - 0.05 * W, fx + 0.42 * W, B + 0.08 * W, "flat", "none");
-        streak(g, arcPts(fx - 0.1 * W, B + 0.04 * W, 0.18 * W, 0.015 * W), 0.014 * W, 0.6);   // gloss on the peak
+        streak(g, litX(fx, arcPts(fx - 0.1 * W, B + 0.04 * W, 0.18 * W, 0.015 * W)), 0.014 * W, 0.6);   // gloss on the peak
         const s2: P[] = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.022 * W : 0.052 * W, a = -Math.PI / 2 + (i * Math.PI) / 5; s2.push([fx + r * Math.cos(a), B - 0.21 * W + r * Math.sin(a)]); }
         inkedVar(g, s2, "#f2c230", 0.008 * W, 0.012 * W); g.beginPath(); g.arc(fx - 0.012 * W, B - 0.225 * W, 0.009 * W, 0, 7); g.fillStyle = "rgba(255,255,255,0.8)"; g.fill();
       }
@@ -1537,7 +1633,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       frontBrim(y, 0.56 * W, 0.1 * W, 0.05 * W, shade(y - 0.05 * W, y + 0.1 * W));
       cylinder(y - 0.01 * W, y - 0.58 * W, 0.3 * W, 0.31 * W, 0.055 * W, shade(y - 0.58 * W, y), mul(col, 1.3), "felt");
       band(y - 0.02 * W, 0.11 * W, 0.3 * W, 0.055 * W, acc);
-      streak(g, [[cx - 0.2 * W, y - 0.52 * W], [cx - 0.21 * W, y - 0.18 * W]], 0.022 * W, 0.5);   // the crisp highlight down the crown
+      streak(g, litX(cx, [[cx - 0.2 * W, y - 0.52 * W], [cx - 0.21 * W, y - 0.18 * W]]), 0.022 * W, 0.5);   // the crisp highlight down the crown
       break;
     }
     case "cowboy": {
@@ -1551,7 +1647,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       line([[cx - 0.12 * W, yt + 0.06 * W], [cx - 0.05 * W, yt + 0.24 * W]], 0.012 * W, mul(col, 0.62)); line([[cx + 0.12 * W, yt + 0.06 * W], [cx + 0.05 * W, yt + 0.24 * W]], 0.012 * W, mul(col, 0.62));   // the pinches
       band(yb - 0.005 * W, 0.08 * W, 0.35 * W, 0.06 * W, acc);
       if (!back) inkedVar(g, rrect(cx + 0.2 * W, yb - 0.075 * W, cx + 0.28 * W, yb + 0.005 * W, 0.01 * W), "#d9c27a", 0.008 * W, 0.01 * W);   // a small band ornament
-      streak(g, [[cx - 0.2 * W, yt + 0.08 * W], [cx - 0.24 * W, yb - 0.12 * W]], 0.018 * W, 0.45);
+      streak(g, litX(cx, [[cx - 0.2 * W, yt + 0.08 * W], [cx - 0.24 * W, yb - 0.12 * W]]), 0.018 * W, 0.45);
       break;
     }
     case "toque": {   // chef's hat: a pleated white band and a tall soft puff above it
@@ -1570,7 +1666,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       hatVolume(g, d, cx - 0.5 * W, B - 0.4 * W, cx + 0.5 * W, B, "dome", "none");
       g.save(); g.clip(d); line([[cx - 0.05 * W, B - 0.4 * W], [cx - 0.03 * W, B]], 0.06 * W, mul(col, 0.85)); line([[cx - 0.08 * W, B - 0.38 * W], [cx - 0.07 * W, B - 0.02 * W]], 0.012 * W, "rgba(255,255,255,0.5)"); g.restore();   // the ridge
       if (!back) frontBrim(B + 0.01 * W, 0.6 * W, 0.08 * W, 0.02 * W, shade(B - 0.02 * W, B + 0.08 * W));
-      streak(g, upperArc(cx - 0.08 * W, B - 0.1 * W, 0.34 * W, 0.24 * W, 12).slice(1, 6), 0.022 * W, 0.6);   // gloss
+      streak(g, litX(cx, upperArc(cx - 0.08 * W, B - 0.1 * W, 0.34 * W, 0.24 * W, 12).slice(1, 6)), 0.022 * W, 0.6);   // gloss
       break;
     }
     case "fedora": {   // a pinched crown with a centre dent, a band, a medium brim turned up a little at the sides
@@ -1582,7 +1678,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       hatVolume(g, crown, cx - 0.36 * W, yt, cx + 0.36 * W, yb + 0.06 * W, "cyl", "felt");
       line([[cx - 0.14 * W, yt + 0.07 * W], [cx - 0.08 * W, yt + 0.22 * W]], 0.012 * W, mul(col, 0.6)); line([[cx + 0.14 * W, yt + 0.07 * W], [cx + 0.08 * W, yt + 0.22 * W]], 0.012 * W, mul(col, 0.6));   // front pinches
       band(yb - 0.005 * W, 0.08 * W, 0.36 * W, 0.06 * W, acc);
-      streak(g, [[cx - 0.22 * W, yt + 0.1 * W], [cx - 0.25 * W, yb - 0.1 * W]], 0.016 * W, 0.45);
+      streak(g, litX(cx, [[cx - 0.22 * W, yt + 0.1 * W], [cx - 0.25 * W, yb - 0.1 * W]]), 0.016 * W, 0.45);
       break;
     }
     case "boater": {   // straw: a flat brim, a flat-topped low crown, a striped band
@@ -1609,15 +1705,40 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       stitch(lowerArc(cx, yb - 0.08 * W, 0.4 * W, 0.05 * W));
       break;
     }
-    case "knight": {   // a steel helmet round the face: a dome, cheek plates, a raised visor, a ridge, rivets; an optional plume (accent)
-      const steel = shade(B - 0.5 * W, B + 0.3 * W);
-      if (h.accent && !back) { const pl: P[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pl.push([cx + 0.05 * W + t * 0.5 * W, B - 0.48 * W - Math.sin(t * Math.PI) * 0.22 * W]); } for (let i = 12; i >= 0; i--) { const t = i / 12; pl.push([cx + 0.05 * W + t * 0.42 * W, B - 0.42 * W - Math.sin(t * Math.PI) * 0.12 * W]); } ink(pl, h.accent); }
-      const d = ink([...dome(cx, B + 0.02 * W, 0.53 * W, 0.5 * W, 0)], steel); hatVolume(g, d, cx - 0.53 * W, B - 0.48 * W, cx + 0.53 * W, B, "dome", "none");
-      g.save(); g.clip(d); line([[cx - 0.02 * W, B - 0.5 * W], [cx - 0.02 * W, B]], 0.03 * W, mul(col, 0.8)); g.restore();
-      if (!back) for (const sgn of [-1, 1]) { const ch = ink([[fx + sgn * 0.5 * W, B - 0.02 * W], [fx + sgn * 0.53 * W, B + 0.32 * W], [fx + sgn * 0.4 * W, B + 0.5 * W], [fx + sgn * 0.36 * W, B + 0.3 * W], [fx + sgn * 0.4 * W, B]], steel); hatVolume(g, ch, fx + Math.min(0, sgn) * 0.53 * W, B, fx + Math.max(0, sgn) * 0.53 * W, B + 0.5 * W, "flat", "none"); button(fx + sgn * 0.46 * W, B + 0.1 * W, 0.018 * W, mul(col, 0.9)); }
-      else ink(rrect(cx - 0.53 * W, B - 0.02 * W, cx + 0.53 * W, B + 0.4 * W, 0.1 * W), steel);
-      if (!back) { const v = ink(crescent(fx, B - 0.1 * W, 0.46 * W, 0.1 * W, 0.08 * W), mul(col, 0.85)); for (let k = -3; k <= 3; k++) line([[fx + k * 0.1 * W, B - 0.06 * W], [fx + k * 0.1 * W, B - 0.02 * W]], 0.012 * W, INK); void v; }   // the raised visor with breathing slots
-      streak(g, upperArc(cx - 0.12 * W, B - 0.12 * W, 0.3 * W, 0.28 * W, 12).slice(1, 6), 0.025 * W, 0.7);   // the hard steel glint
+    case "knight": {   // (study/knight, reference c26) a round helmet enclosing the whole head, the face showing through an oval
+      // opening, a flat visor raised on top with breathing slits and a gold hinge, rivets round the opening, polished
+      // steel (light band upper left, dark lower right, a hard white glint); optional plume (accent)
+      const hc = BALD_GEO.cy + 0.02 * W, rx = 0.56 * W, ry = 0.6 * W, ox = fx * 0.9, oy = BALD_GEO.cy + 0.06 * W, orx = 0.43 * W * (1 - 0.22 * Math.abs(turn)), ory = 0.46 * W;   // hugs the head; a big face opening
+      if (h.accent) { const pl: P[] = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pl.push([cx - 0.05 * W + t * 0.55 * W, hc - ry - 0.02 * W - Math.sin(t * Math.PI) * 0.22 * W]); } for (let i = 12; i >= 0; i--) { const t = i / 12; pl.push([cx - 0.02 * W + t * 0.45 * W, hc - ry + 0.06 * W - Math.sin(t * Math.PI) * 0.12 * W]); } ink(pl, h.accent); }
+      const shell = new Path2D(); shell.ellipse(cx, hc, rx, ry, 0, 0, Math.PI * 2);
+      if (!back) shell.ellipse(ox, oy, orx, ory, 0, Math.PI * 2, 0, true);
+      const rim = new Path2D(); rim.ellipse(cx, hc, rx + HEAD_SHADE * 0.9 * INKK, ry + HEAD_SHADE * 0.9 * INKK, 0, 0, Math.PI * 2); if (!back) rim.ellipse(ox, oy, orx - HEAD_LIT * INKK, ory - HEAD_LIT * INKK, 0, Math.PI * 2, 0, true);
+      g.fillStyle = INK; g.fill(rim, "evenodd");
+      const gr = linG(g, cx - rx, hc - ry, cx + rx, hc + ry);
+      gr.addColorStop(0, mix(col, "#ffffff", 0.55)); gr.addColorStop(0.3, mix(col, "#ffffff", 0.15)); gr.addColorStop(0.55, col); gr.addColorStop(0.8, mul(col, 0.7)); gr.addColorStop(1, mul(col, 0.55));
+      g.fillStyle = gr; g.fill(shell, "evenodd");
+      g.save(); g.clip(shell, "evenodd");
+      g.beginPath(); g.ellipse(cx - LS * 0.12 * W, hc - 0.12 * W, rx * 0.95, ry * 0.95, 0, Math.PI * (LS > 0 ? 1.05 : 1.45), Math.PI * (LS > 0 ? 1.55 : 1.95)); g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 0.03 * W; g.stroke();   // the hard glint
+      g.beginPath(); g.ellipse(cx, hc, rx - 0.03 * W, ry - 0.03 * W, 0, Math.PI * (LS > 0 ? 0.05 : 0.55), Math.PI * (LS > 0 ? 0.45 : 0.95)); g.strokeStyle = "rgba(170,200,235,0.45)"; g.lineWidth = 0.04 * W; g.stroke();   // a cool reflection low right
+      if (back) { g.beginPath(); g.moveTo(cx, hc - ry); g.lineTo(cx, hc + ry); g.strokeStyle = mul(col, 0.7); g.lineWidth = 0.035 * W; g.stroke(); }
+      g.restore();
+      if (!back) {
+        for (const a of [-2.5, -2.0, 0.55, 1.0, 2.6]) { const x = ox + Math.cos(a) * (orx + 0.06 * W), y = oy + Math.sin(a) * (ory + 0.06 * W); g.beginPath(); g.arc(x, y, 0.022 * W, 0, 7); g.fillStyle = "#f4f6f8"; g.fill(); g.lineWidth = 0.01 * W; g.strokeStyle = INK; g.stroke(); }   // rivets
+        const vy = oy - ory + 0.0 * W, vis: P[] = [[ox - 0.34 * W, vy + 0.02 * W], [ox - 0.26 * W, vy - 0.1 * W], [ox + 0.36 * W, vy - 0.2 * W], [ox + 0.37 * W, vy - 0.05 * W]];   // raised and tipped forward
+        const v = inkedVar(g, vis, mix(col, "#ffffff", 0.25), HEAD_LIT * 0.9, HEAD_SHADE * 0.9); hatVolume(g, v, ox - 0.36 * W, vy - 0.17 * W, ox + 0.4 * W, vy, "flat", "none");
+        for (let k = 0; k < 3; k++) line([[ox - 0.18 * W + k * 0.13 * W, vy - 0.06 * W - k * 0.01 * W], [ox - 0.11 * W + k * 0.13 * W, vy - 0.075 * W - k * 0.01 * W]], 0.018 * W, INK);   // slits
+        button(ox + 0.34 * W, vy - 0.06 * W, 0.028 * W, "#e2b84a");   // the gold hinge
+      }
+      break;
+    }
+    case "space": {   // an astronaut's glass bubble round the whole head: faint blue glass, ink rim, two white glints, a metal neck ring
+      const hc = BALD_GEO.cy + 0.03 * W, rx = 0.62 * W, ry = 0.64 * W;
+      g.beginPath(); g.ellipse(cx, hc, rx, ry, 0, 0, 7); g.fillStyle = "rgba(190,225,255,0.22)"; g.fill(); g.lineWidth = HEAD_LIT * 1.2 * INKK; g.strokeStyle = INK; g.stroke();
+      g.beginPath(); g.ellipse(cx - LS * 0.05 * W, hc - 0.05 * W, rx * 0.86, ry * 0.86, 0, Math.PI * (LS > 0 ? 1.08 : 1.5), Math.PI * (LS > 0 ? 1.5 : 1.92)); g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 0.035 * W; g.lineCap = "round"; g.stroke();
+      g.beginPath(); g.ellipse(cx, hc, rx * 0.86, ry * 0.86, 0, Math.PI * (LS > 0 ? 0.12 : 0.7), Math.PI * (LS > 0 ? 0.3 : 0.88)); g.strokeStyle = "rgba(255,255,255,0.6)"; g.lineWidth = 0.02 * W; g.stroke();
+      const ny2 = hc + ry - 0.1 * W, nr = 0.46 * W; g.beginPath(); g.ellipse(cx, ny2, nr + HEAD_LIT * INKK, 0.07 * W + HEAD_LIT * INKK, 0, 0, 7); g.fillStyle = INK; g.fill();   // a neck ring just under the chin
+      const gr2 = linG(g, cx - nr, ny2, cx + nr, ny2); gr2.addColorStop(0, mix(col, "#ffffff", 0.5)); gr2.addColorStop(0.5, col); gr2.addColorStop(1, mul(col, 0.55));
+      g.beginPath(); g.ellipse(cx, ny2, nr, 0.07 * W, 0, 0, 7); g.fillStyle = gr2; g.fill();
       break;
     }
     case "crown": {   // a gold band with five points, a jewel on each, sitting on the head top
@@ -1626,7 +1747,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
       pts.push([cx + rb, yb], ...lowerArc(cx, yb, rb, 0.05 * W).reverse().slice(1, -1));
       const c3 = inkedVar(g, pts, shade(yt - 0.22 * W, yb), HEAD_LIT * 0.8, HEAD_SHADE * 0.8); hatVolume(g, c3, cx - rb, yt - 0.12 * W, cx + rb, yb + 0.05 * W, "cyl", "none");
       if (!back) { for (let i = 0; i <= 10; i += 2) { const u = -1 + (2 * i) / 10; button(cx + u * rb * 0.9, yt - 0.08 * W, 0.022 * W, i % 4 ? "#3a7ad9" : "#d63a3a"); } button(cx, yb - 0.05 * W, 0.03 * W, "#d63a3a"); }
-      streak(g, [[cx - 0.2 * W, yb - 0.04 * W], [cx + 0.1 * W, yb - 0.03 * W]], 0.012 * W, 0.7);
+      streak(g, litX(cx, [[cx - 0.2 * W, yb - 0.04 * W], [cx + 0.1 * W, yb - 0.03 * W]]), 0.012 * W, 0.7);
       break;
     }
     case "tricorn": {   // a pirate's three-cornered felt hat: wings turned up left and right, a point at the front; a white emblem (accent)
@@ -1646,15 +1767,15 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
     }
     case "visor": {
       const band = ink(rrect(cx - 0.5 * W, B - 0.05 * W, cx + 0.5 * W, B + 0.03 * W, 0.03 * W), acc);
-      hl([[cx - 0.44 * W, B - 0.035 * W], [cx + 0.2 * W, B - 0.035 * W]], 0.008 * W, 0.45); void band;
-      if (!back) { const v = crescent(fx, B - 0.01 * W, 0.44 * W, 0.075 * W, 0.06 * W); inkedVar(g, v, "rgba(60,190,110,0.72)", HEAD_LIT * 0.6, HEAD_SHADE * 0.6); hl(arcPts(fx - 0.08 * W, B + 0.03 * W, 0.22 * W, 0.02 * W), 0.012 * W, 0.5); }
+      hl(litX(cx, [[cx - 0.44 * W, B - 0.035 * W], [cx + 0.2 * W, B - 0.035 * W]]), 0.008 * W, 0.45); void band;
+      if (!back) { const v = crescent(fx, B - 0.01 * W, 0.44 * W, 0.075 * W, 0.06 * W); inkedVar(g, v, "rgba(60,190,110,0.72)", HEAD_LIT * 0.6, HEAD_SHADE * 0.6); hl(litX(fx, arcPts(fx - 0.08 * W, B + 0.03 * W, 0.22 * W, 0.02 * W)), 0.012 * W, 0.5); }
       break;
     }
   }
   // the hat throws a soft shadow onto the forehead just under it (kept inside the head)
-  if (!back && h.kind !== "visor") { g.save(); g.beginPath(); g.ellipse(0, BALD_GEO.cy, 0.48 * W, 0.47 * W, 0, 0, Math.PI * 2); g.clip();
+  if (!back && h.kind !== "visor" && h.kind !== "knight" && h.kind !== "space") { g.save(); g.beginPath(); g.ellipse(0, BALD_GEO.cy, 0.48 * W, 0.47 * W, 0, 0, Math.PI * 2); g.clip();
     const yb = (h.kind === "bowler" ? RY - 0.84 * W : h.kind === "tophat" ? RY - 0.8 * W : h.kind === "beret" || h.kind === "crown" ? B - 0.12 * W : B) + 0.04 * W;
-    const gr = g.createLinearGradient(0, yb, 0, yb + 0.1 * W); gr.addColorStop(0, "rgba(70,40,80,0.16)"); gr.addColorStop(1, "rgba(70,40,80,0)"); g.fillStyle = gr; g.fillRect(-W, yb, 2 * W, 0.1 * W); g.restore(); }
+    const gr = linG(g, 0, yb, 0, yb + 0.1 * W); gr.addColorStop(0, "rgba(70,40,80,0.16)"); gr.addColorStop(1, "rgba(70,40,80,0)"); g.fillStyle = gr; g.fillRect(-W, yb, 2 * W, 0.1 * W); g.restore(); }
 };
 // ---- props held in the hand (research P072/P176; grips read off the originals, study/props/grips.jpg + holds.jpg).
 // Drawn in the figure style: ink outline, painted 2-tone shading. Sizes (in head widths W) from hand-held specimens:
@@ -1685,7 +1806,7 @@ export const propHands = (kind: PropKind, s: 1 | -1 = 1): { handL?: P; handR?: P
 const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at: P, s: number) => {
   const ang = ((pr.angle ?? (PROP_GRIP[pr.kind] === "both" ? 0 : -5 * s)) * Math.PI) / 180, L = HEAD_LIT * 0.55 * INKK, D = HEAD_SHADE * 0.55 * INKK;
   g.save(); g.translate(at[0], at[1]); g.rotate(ang);
-  const paint = (c0: string, w = 0.5) => { const gr = g.createLinearGradient(-w * W, -w * W, w * W, w * W); gr.addColorStop(0, mix(c0, "#ffffff", 0.2)); gr.addColorStop(0.5, c0); gr.addColorStop(1, mul(c0, 0.74)); return gr; };
+  const paint = (c0: string, w = 0.5) => { const gr = linG(g, -w * W, -w * W, w * W, w * W); gr.addColorStop(0, mix(c0, "#ffffff", 0.2)); gr.addColorStop(0.5, c0); gr.addColorStop(1, mul(c0, 0.74)); return gr; };
   // a box in W units; for "front" grips x runs inward (toward the body centre) from the hand: ix(x) flips with the hand
   const ix = (x: number) => -s * x * W;
   const box = (x0: number, y0: number, x1: number, y1: number, r: number, fill: Fill, k = 1) =>
@@ -1726,7 +1847,7 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
         g.save(); g.clip(can);
         g.fillStyle = R; g.beginPath(); g.ellipse(0, top + ry, rx * 1.02, ry * 0.55, 0, Math.PI, 0); g.ellipse(0, top + ry, rx * 0.86, ry * 0.34, 0, 0, Math.PI, true); g.fill();   // the red band near the hem
         for (let i = 1; i < n; i++) { const x = edge[i][0]; g.beginPath(); g.moveTo(0, top); g.quadraticCurveTo(x * 0.55, top + ry * 0.1, x, top + ry); g.strokeStyle = mul(Y, 0.62); g.lineWidth = 0.01 * W; g.stroke(); }   // ribs
-        const sh = g.createRadialGradient(-0.3 * W, top + 0.12 * W, 0.02 * W, 0, top + 0.3 * W, rx); sh.addColorStop(0, "rgba(255,255,255,0.45)"); sh.addColorStop(0.45, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(80,40,10,0.25)");
+        const sh = radG(g, -0.3 * W, top + 0.12 * W, 0.02 * W, 0, top + 0.3 * W, rx); sh.addColorStop(0, "rgba(255,255,255,0.45)"); sh.addColorStop(0.45, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(80,40,10,0.25)");
         g.fillStyle = sh; g.fillRect(-rx, top - 0.1 * W, 2 * rx, ry * 1.4);
         g.restore();
         ell(0, top / W - 0.03, 0.03, 0.04, "#3a3436", 0.6);   // the finial
@@ -1804,7 +1925,7 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
   }
   g.restore();
 };/** a prop drawn on its own (dropped, thrown, lying on a table): origin at its grip / hands point, units as the figure */
-export const drawLooseProp = (g: CanvasRenderingContext2D, pr: { kind: PropKind; color?: string; angle?: number }) => { INKK = 1; drawProp(g, { hand: 0, ...pr }, [0, 0], 1); };
+export const drawLooseProp = (g: CanvasRenderingContext2D, pr: { kind: PropKind; color?: string; angle?: number }) => { INKK = 1; setLight(); drawProp(g, { hand: 0, ...pr }, [0, 0], 1); };
 /** figure dimensions in drawing units (1 unit = SU metres): head width, chin and head-centre heights (y up is negative) */
 export const RICK_DIMS = { W, HH, CHIN, HEAD_CY };
 /** research P093: a shocked, angry or straining figure vibrates in place by a few pixels per frame (2-4 px on a ~450 px
@@ -1862,7 +1983,7 @@ export class RickCard {
     this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.tex, alphaTest: 0.5, side: THREE.DoubleSide });
     if (!blobTex) {
       const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d")!;
-      const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(0,0,0,1)"); r.addColorStop(0.55, "rgba(0,0,0,0.55)"); r.addColorStop(1, "rgba(0,0,0,0)");
+      const r = radG(g, 32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(0,0,0,1)"); r.addColorStop(0.55, "rgba(0,0,0,0.55)"); r.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c);
     }
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.26), new THREE.MeshBasicMaterial({ color: "#2a1c30", alphaMap: blobTex, transparent: true, opacity: 0.4, depthWrite: false }));
