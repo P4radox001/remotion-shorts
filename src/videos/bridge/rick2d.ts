@@ -24,7 +24,7 @@ export type Look = {
   mustache?: string;
   // costume details (reference: Kyle's KYLE tag + fish patch, the lottery man's ID card on a red lanyard and tie, quilted
   // armour, belts): one or two per character, drawn in the light line family
-  nameTag?: string; patch?: string; lanyard?: string; tie?: string; quilt?: boolean; belt?: string;
+  nameTag?: string; patch?: string; lanyard?: string; cardDrop?: number; tie?: string; quilt?: boolean; belt?: string;
   apron?: string;   // a shop apron over the top (our umbrella story: Mr. Hollis)
   // a fabric pattern on the torso garment (HAIR_CLOTHES_ERAS_REFERENCE.md): lines bend round the bean, drawn in
   // patternColor (default: the accent colour)
@@ -58,6 +58,7 @@ export type Look = {
 export type Pose = {
   farLeg?: 1 | -1;   // which leg is the far one, when a crossing step has swapped the sides
   kneeIK?: boolean;   // always solve the knee from the leg length (stepping), never snap a nearly stretched leg straight
+  armsFront?: boolean;   // both raised arms are drawn over the head (cheering); by default a hand above the head passes behind it
   frontArm?: 1 | -1;   // turned figures: which arm is in front of the body (default: the one opposite the facing side; c28 and c17 sometimes use the other)
   elbowL?: P; elbowR?: P;   // place an elbow by hand (the arm may be foreshortened, as in the references: elbow low by the side, forearm folded in)
   light?: "left" | "right";   // where the light comes from in this frame; overrides look.light, so a scene can move it
@@ -73,7 +74,7 @@ export type Pose = {
   mark?: "blush" | "question" | "vein" | "sparkle";   // face style d extras
   mouth?: number;
   tint?: Tint;          // a state recolour of the face or the whole figure (research P146/P155); none in daylight (P179)       // a talking mouth shape 0-5 (talkMouth), drawn instead of the face's own mouth: only for quoted lines
-  prop?: { kind: PropKind; hand: -1 | 1 | 0; angle?: number; color?: string };   // hand 0: both hands   // something held, drawn with the figure (P072/P176)
+  prop?: { kind: PropKind; hand: -1 | 1 | 0; angle?: number; color?: string; size?: number };   // hand 0: both hands   // something held, drawn with the figure (P072/P176)
   jitter?: P;           // whole-figure shake offset for this frame (shakeAt; research P093)
   shakeLines?: boolean; // thin curved shake lines beside the head (V10)
   hatOff?: { t: number; dir?: 1 | -1 };   // the hat was knocked off t frames ago: it lifts, spins and lands (research P085)
@@ -476,7 +477,7 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     g.beginPath(); g.moveTo(px0 + pw / 2, py0); g.lineTo(px0 + pw / 2, py0 + ph); g.strokeStyle = mul(ac, 0.7); g.lineWidth = SW * 0.5; g.stroke();
   }
   if (lk.lanyard && !back) {   // an ID card on a lanyard: two straps from the neck to a white card with a photo
-    const cy = CHIN + 0.5 * W, cx = wrapX(cy, -0.1);
+    const cy = CHIN + (lk.cardDrop ?? 0.5) * W, cx = wrapX(cy, -0.1);
     g.strokeStyle = lk.lanyard; g.lineWidth = 0.03 * W; g.lineCap = "round";
     for (const s of [-1, 1]) { g.beginPath(); g.moveTo(wrapX(CHIN + 4, s * 0.55), CHIN + 4); g.quadraticCurveTo(wrapX(CHIN + 0.25 * W, s * 0.35), CHIN + 0.25 * W, cx + s * 0.03 * W, cy - 0.11 * W); g.stroke(); }
     const cw = 0.17 * W, ch = 0.22 * W; g.fillStyle = "#ffffff"; g.fillRect(cx - cw / 2, cy - ch / 2, cw, ch); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
@@ -1297,8 +1298,8 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   // (between the chin and the middle of the head: beside the cheek, at the chin); held higher (above the head, behind
   // it) the arm passes behind the head instead of across the face
   // the far arm is behind the body, unless it holds a prop or its hand rests on the front of the torso
-  const behind = (s: number) => { const h = hands[s]; return s === farSide && !(h && (po.prop?.hand === s || (!po.frontArm && Math.abs(turn) <= 0.5 && Math.abs(h[0]) < 0.34 * W * Math.max(1, BW) && h[1] > CHIN + 0.1 * W))); };
-  const overFace = (s: number) => { const h = hands[s]; return !!h && !behind(s) && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY; };
+  const behind = (s: number) => { const h = hands[s]; return s === farSide && !po.armsFront && !(h && (po.prop?.hand === s || (!po.frontArm && Math.abs(turn) <= 0.5 && Math.abs(h[0]) < 0.34 * W * Math.max(1, BW) && h[1] > CHIN + 0.1 * W))); };
+  const overFace = (s: number) => { const h = hands[s]; return !!h && (po.armsFront || !behind(s) && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY); };
   if (farSide && behind(farSide)) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
   for (const s of [-1, 1]) if (!behind(s) && !overFace(s)) arm(s, hands[s]);
@@ -1821,7 +1822,7 @@ export const propHands = (kind: PropKind, s: 1 | -1 = 1): { handL?: P; handR?: P
 };
 const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at: P, s: number) => {
   const ang = ((pr.angle ?? (PROP_GRIP[pr.kind] === "both" ? 0 : -5 * s)) * Math.PI) / 180, L = HEAD_LIT * 0.55 * INKK, D = HEAD_SHADE * 0.55 * INKK;
-  g.save(); g.translate(at[0], at[1]); g.rotate(ang);
+  g.save(); g.translate(at[0], at[1]); if (pr.size) g.scale(pr.size, pr.size); g.rotate(ang);
   const paint = (c0: string, w = 0.5) => { const gr = linG(g, -w * W, -w * W, w * W, w * W); gr.addColorStop(0, mix(c0, "#ffffff", 0.2)); gr.addColorStop(0.5, c0); gr.addColorStop(1, mul(c0, 0.74)); return gr; };
   // a box in W units; for "front" grips x runs inward (toward the body centre) from the hand: ix(x) flips with the hand
   const ix = (x: number) => -s * x * W;
