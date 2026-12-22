@@ -13,6 +13,9 @@ export const FACES: Face[] = ["deadpan", "smug", "dots", "shock", "worried", "cl
  *  it, painted inside the head outline (hair never pokes out past the head) */
 export type Cut = "crop" | "fringe" | "swoop" | "curly" | "sides" | "part" | "bowl" | "quiff" | "spiky" | "combover" | "tufts" | "pompadour" | "afro" | "long" | "mullet" | "topknot";
 export type Look = {
+  plainCloth?: boolean;   // no seams, folds or hem: only the round shading (most reference tops)
+  farLegInk?: string;   // paler ink for the far leg of a turned figure
+  bodyInk?: [lit: number, shade: number];   // torso outline in W, for heads wider than the plain one
   top: string; topStyle?: "zip" | "vest" | "shirt" | "stripes" | "plain"; accent?: string; buttons?: number; badge?: string;
   hair?: string; hairStyle?: "short" | "side" | "bun" | "bob" | "bald"; glasses?: "cat" | "round" | "shades"; skin?: string;
   // head markers (research P063: 67 of 72 characters wear headwear; moustache/beard 33 of 72 and glasses 35 of 72 are
@@ -53,6 +56,8 @@ export type Look = {
   build?: Build | "average" | "slim" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
 export type Pose = {
+  farLeg?: 1 | -1;   // which leg is the far one, when a crossing step has swapped the sides
+  kneeIK?: boolean;   // always solve the knee from the leg length (stepping), never snap a nearly stretched leg straight
   frontArm?: 1 | -1;   // turned figures: which arm is in front of the body (default: the one opposite the facing side; c28 and c17 sometimes use the other)
   elbowL?: P; elbowR?: P;   // place an elbow by hand (the arm may be foreshortened, as in the references: elbow low by the side, forearm folded in)
   light?: "left" | "right";   // where the light comes from in this frame; overrides look.light, so a scene can move it
@@ -101,7 +106,7 @@ let SH_Y = CHIN - 0.01 * W;   // arms leave the body right where it comes out fr
 let ARM = HH * 1.0, LEG = -HIP_Y;
 // limbs measured on four full-body references (study/limbs_compare.jpg): arms 0.035-0.04 W, legs 0.04-0.05 W (a heavy
 // build 0.06), hand balls 0.10-0.12 W across with a small light spot, L feet about 0.19 W long
-let LW = 0.048 * W; const AW = 0.04 * W, HAND = 0.055 * W, FOOT = 0.19 * W;
+let LW = 0.052 * W; const AW = 0.053 * W, HAND = 0.055 * W, FOOT = 0.19 * W;
 // outline measured on 60 reference heads: 5.0 % W on the lit side, 6.8 % on the shade side (line_shape_report.md)
 const OUT_THIN = 0.15 * W, OUT_SHADE = 0.095 * W;   // traced frames: lower-head ink 6.8-7.4 % W (0.12 measured only 4.5 % in a close-up render)   // stroke (half outside = 0.048 W) + ink copy offset toward the shade
 const LIGHT: P = [-0.6, -0.8];   // painted key from the upper left
@@ -182,7 +187,7 @@ const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number
 };
 // re-measured 2026-12-21 on c17 (kitchen, lounge), c01 and c20 at equal head width: the torso line is thin on the lit side
 // (~1.5-2 % W) and grows smoothly to ~6-7 % on the shade side and bottom; heads of ~200 px: lit ~2.5-3 %, shade ~7.5 %
-const HEAD_LIT = 0.026 * W, HEAD_SHADE = 0.06 * W, BODY_LIT = 0.017 * W, BODY_SHADE = 0.055 * W;
+const HEAD_LIT = 0.026 * W, HEAD_SHADE = 0.06 * W, BODY_LIT = 0.022 * W, BODY_SHADE = 0.056 * W;   // body lines measured on 27 bodies, in FACE widths (the plain head's face is 0.89 W wide): lit side 0.025, shade side and hem 0.063, arms 0.061, legs 0.060, lines inside the clothes 0.018
 /** a limb: ink tube with a thin lighter rim stripe on the lit side (the reference's 3D rim light) */
 /** polished metal / padded cloth tube along a limb (same rubber-hose path as limb): ink rim, a dark base, a lighter
  *  body shifted toward the light (upper left), a hard light band and a thin white glint; plate tubes are cut into
@@ -213,11 +218,11 @@ const metalDisc = (g: CanvasRenderingContext2D, c: P, r: number, col: string) =>
   g.beginPath(); g.arc(c[0], c[1], r * 0.55, 0, 7); g.lineWidth = r * 0.12; g.strokeStyle = mul(col, 0.55); g.stroke();
   g.beginPath(); g.arc(c[0] - LS * r * 0.3, c[1] - r * 0.3, r * 0.22, 0, 7); g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
 };
-const limb = (g: CanvasRenderingContext2D, pts: P[], w: number) => {
+const limb = (g: CanvasRenderingContext2D, pts: P[], w: number, col: string = INK) => {
   // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
   const path = () => { g.beginPath(); g.moveTo(...pts[0]); if (pts.length === 3) { const [a, e, b] = pts, k = 0.85; g.bezierCurveTo(a[0] + (e[0] - a[0]) * k, a[1] + (e[1] - a[1]) * k, b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, b[0], b[1]); } else pts.slice(1).forEach((p) => g.lineTo(...p)); };
   g.lineCap = "round"; g.lineJoin = "round";
-  path(); g.strokeStyle = INK; g.lineWidth = w; g.stroke();
+  path(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
 };
 
 // ---------------- torso ----------------
@@ -336,7 +341,7 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
   // two tones: lit left, shade right (lit/shade ~ 1.6), soft terminator a little right of centre
   const gr = linG(g, -T_MAX, 0, T_MAX, 0);
   gr.addColorStop(0, mix(top, "#ffffff", 0.08)); gr.addColorStop(0.45, top); gr.addColorStop(0.75, mul(top, 0.84)); gr.addColorStop(1, mul(top, 0.7));   // ref slope -27 L*/W (ours was -37)
-  inkedVar(g, TORSO_PTS, gr, BODY_LIT, BODY_SHADE);
+  inkedVar(g, TORSO_PTS, gr, lk.bodyInk ? lk.bodyInk[0] * W : BODY_LIT, lk.bodyInk ? lk.bodyInk[1] * W : BODY_SHADE);
   g.save(); g.clip(path);
   { // 2.5D: a bean, not a flat strip - lit up-left of centre, darker toward the shoulders, the hem and the shade side
     const H0 = T_BOT - T_TOP, cxT = -LS * 0.12 * T_MAX, cyT = T_TOP + 0.4 * H0;
@@ -438,7 +443,7 @@ const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = f
     g.beginPath(); for (let i = 0; i <= 20; i++) { const y = T_TOP + (i / 20) * H; g.lineTo(wrapX(y, -0.32), y); } for (let i = 20; i >= 0; i--) { const y = T_TOP + (i / 20) * H; g.lineTo(wrapX(y, 0.32), y); }
     g.fillStyle = acc; g.fill(); seam(-0.32, SW, INK); seam(0.32, SW, INK);
   }
-  clothDetail(g, lk, wrapX, seam, SW, turn, back);
+  if (!lk.plainCloth) clothDetail(g, lk, wrapX, seam, SW, turn, back);
   if (lk.badge) { const y = CHIN + 70, x = wrapX(y, 0.5); g.fillStyle = lk.badge; g.fillRect(x - 26, y - 13, 52, 26); g.lineWidth = SW; g.strokeStyle = INK; g.strokeRect(x - 26, y - 13, 52, 26); }
   if (lk.quilt) {   // quilted armour: a diamond grid of stitched lines
     g.strokeStyle = mul(top, 0.62); g.lineWidth = SW * 0.8;
@@ -1160,7 +1165,7 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
 };
 
 // ---------------- the whole figure ----------------
-export const restHand = (side: number, turn = 0): P => [side * (0.4 * W) * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.76 * W * Math.min(BL, 1.15)];   // references: arms rarely hang dead straight; a slight bend, the hand just clear of the torso side   // references: the hand just clear of the torso side, at the torso bottom   // the arm hangs almost straight, the hand beside the torso's bottom (cop, blue-shirt man)
+export const restHand = (side: number, turn = 0): P => [side * (Math.abs(turn) > 0.25 && side === Math.sign(turn) ? 0.24 : 0.45) * W * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.76 * W * Math.min(BL, 1.15)];   // references: arms rarely hang dead straight; a slight bend, the hand just clear of the torso side   // references: the hand just clear of the torso side, at the torso bottom   // the arm hangs almost straight, the hand beside the torso's bottom (cop, blue-shirt man)
 /** shoulder: on the torso edge just under the chin, so the arm leaves the side of the bean (never crosses it) */
 export const shoulder = (side: number, turn = 0): P => { const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.75 * Math.abs(turn)) + turn * 0.04 * W, SH_Y]; };   // in profile both shoulders sit near the middle
 /** named hand targets (units from the sole centre); side -1 = screen-left hand */
@@ -1237,8 +1242,10 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   const hip = (s: number): P => [s * HIP_X * (1 - 0.8 * turn * turn), HIP_Y + bob];
   const footDef = (s: number): P => [s * (0.19 - 0.12 * clamp((Math.abs(turn) - 0.35) / 0.4, 0, 1)) * Math.max(1, BW) * W + turn * 10, 0];   // references: straight legs, hips a quarter of a head apart, ankles about 0.37; in profile they close up
   const legs: [number, P][] = [[-1, po.footL ?? [footDef(-1)[0], 0]], [1, po.footR ?? [footDef(1)[0], 0]]];
-  const order = turn > 0 ? legs : [...legs].reverse();
+  const farLeg = lk.farLegInk && Math.abs(turn) > 0.25 ? po.farLeg ?? Math.sign(turn) : 0;   // a paler far leg sits behind the near one
+  const order = farLeg ? [...legs].sort((q) => (q[0] === farLeg ? -1 : 1)) : turn > 0 ? legs : [...legs].reverse();
   for (const [s, f] of order) {
+    const legCol = s === farLeg ? lk.farLegInk! : INK;
     // the leg ends at the ankle (half a stroke above the sole) and bends straight into the foot: one ink line, same
     // thickness, round toe (reference feet are an L, not a separate bar); a lifted foot points its toe down
     const H = hip(s), F: P = [f[0], -f[1] - LW / 2 - Math.sin(8 * DEG) * FOOT], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : po.kneeIn === s ? -s : s;
@@ -1246,13 +1253,13 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     // hip to the foot with only a slight outward knee
     const dHF = Math.hypot(F[0] - H[0], F[1] - H[1]), fore = sitting && Math.abs(turn) <= 0.5;
     // reference legs are straight lines when standing: a near-stretched leg is drawn straight, a bent one keeps its knee
-    const LL = fore ? dHF * 0.56 : dHF > Math.min(0.86 * LEG, LEG - 46) ? dHF / 2 + 0.5 : LEG / 2;
-    const E: P = !fore && dHF > Math.min(0.86 * LEG, LEG - 46) ? [(H[0] + F[0]) / 2 + dirT * 0.006 * W, (H[1] + F[1]) / 2] : joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    const LL = fore ? dHF * 0.56 : !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? dHF / 2 + 0.5 : LEG / 2;
+    const E: P = !fore && !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? [(H[0] + F[0]) / 2 + dirT * 0.006 * W, (H[1] + F[1]) / 2] : joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
     const tq = Math.abs(turn) > 0.15 && Math.abs(turn) <= 0.4, near = s === Math.sign(turn);
     const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : tq ? (near ? Math.sign(turn) : Math.sign(turn) * 0.35) : s * 0.85, fl = tq && !near ? FOOT * 0.6 : FOOT, tilt = (8 + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
-    if (lk.suit) suitLimb(g, [H, E, F], 0.13 * W, lk.suit.color, lk.suit.kind); else limb(g, [H, E, F], LW * INKK);
-    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
+    if (lk.suit) suitLimb(g, [H, E, F], 0.13 * W, lk.suit.color, lk.suit.kind); else limb(g, [H, E, F], LW * INKK, legCol);
+    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = legCol; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
     const shoe = lk.shoes ?? (lk.suit ? { kind: "boots" as const, color: lk.suit.color } : undefined);
     if (shoe) drawShoe(g, shoe, H, F, toe);
     if (lk.suit?.kind === "plate") metalDisc(g, E, 0.085 * W, lk.suit.color);   // the knee cop
