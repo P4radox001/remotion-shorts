@@ -12,10 +12,20 @@ export const FACES: Face[] = ["deadpan", "smug", "dots", "shock", "worried", "cl
 /** our own haircuts (not traced from anyone): each is a hairline across the round head, the hair is everything above
  *  it, painted inside the head outline (hair never pokes out past the head) */
 export type Cut = "crop" | "fringe" | "swoop" | "curly" | "sides" | "part" | "bowl" | "quiff" | "spiky" | "combover" | "tufts" | "pompadour" | "afro" | "long" | "mullet" | "topknot";
+/** where things sit on the torso: x(u, y) for a point u radians round the body from the front, y down from the chin; both in rick2d units */
+export type TorsoFrame = { x: (u: number, y: number) => number; seen: (u: number) => boolean; chin: number; bottom: number; W: number; turn: number; back: boolean; top: string; light: number; shade: (q: Path2D) => void };   // shade: lays the body light on one garment piece, before its ink
 export type Look = {
+  // the measured flat finish (2026-12-22, STYLE_TEMPLATE.md): three flat zones across the cloth, no folds or seams, arms
+  // rooted inside the body, plain ink hands. Off by default, so older looks draw as before
+  clean?: boolean;
+  garment?: (g: CanvasRenderingContext2D, t: TorsoFrame) => void;   // clean only: flat garment shapes drawn on the cloth, under the light (template/garments.ts)
+  rim?: string;   // clean only: the pale line of a light behind the figure, inside the ink on the shade side
   plainCloth?: boolean;   // no seams, folds or hem: only the round shading (most reference tops)
   farLegInk?: string;   // paler ink for the far leg of a turned figure
   bodyInk?: [lit: number, shade: number];   // torso outline in W, for heads wider than the plain one
+  // Optional portrait in the local head frame. Origin at the face centre, chin at y=150.
+  portrait?: (g: CanvasRenderingContext2D, pose: Pose, turn: number) => void;
+  limbInk?: { arm: number; leg: number; angular?: boolean };  // per-look multipliers, independent of facial and garment lines
   top: string; topStyle?: "zip" | "vest" | "shirt" | "stripes" | "plain"; accent?: string; buttons?: number; badge?: string;
   hair?: string; hairStyle?: "short" | "side" | "bun" | "bob" | "bald"; glasses?: "cat" | "round" | "shades"; skin?: string;
   // head markers (research P063: 67 of 72 characters wear headwear; moustache/beard 33 of 72 and glasses 35 of 72 are
@@ -55,7 +65,10 @@ export type Look = {
   cut?: Cut;            // our own haircut, painted inside the measured round head (needs hairStyle "bald")
   build?: Build | "average" | "slim" | "heavy" | "small" | "long";   // body shape (BUILDS); the head never changes   // which traced head + hair cap (rickTraced.ts); default from hairStyle
 };
+/** a speaking mouth: opening, width and closed teeth, each 0..1; changes on every frame (template heads only) */
+export type Lip = { o: number; w: number; t: number };
 export type Pose = {
+  lip?: Lip;
   farLeg?: 1 | -1;   // which leg is the far one, when a crossing step has swapped the sides
   kneeIK?: boolean;   // always solve the knee from the leg length (stepping), never snap a nearly stretched leg straight
   armsFront?: boolean;   // both raised arms are drawn over the head (cheering); by default a hand above the head passes behind it
@@ -70,6 +83,8 @@ export type Pose = {
   bob?: number;         // body drop in units (+ = down)
   handL?: P | null; handR?: P | null;   // hand targets in units from the sole centre (y up is negative); null = rest
   footL?: P; footR?: P; // foot positions [x, lift]
+  kneeShift?: P; // horizontal pose offsets for the left and right knees
+  elbowsOut?: boolean; // stage raised arms outside the silhouette
   sweat?: boolean;
   mark?: "blush" | "question" | "vein" | "sparkle";   // face style d extras
   mouth?: number;
@@ -90,7 +105,7 @@ const HH = 300, W = HH / 0.95, RX = W / 2, RY = HH / 2;
 // the 0.25 W the torso lost, so the figure stands as tall as before
 // body build (research: torso 42 %..100 % of head width, 47-147 % of head height; figure 2.6-4.7 heads tall): the head
 // stays the same, the torso is scaled in width (w) and length (len), the legs in length (leg)
-export type Build = { w: number; len: number; leg: number };
+export type Build = { w: number; len: number; leg: number; pts?: number[] };   // pts: an own torso outline (x, y pairs like HAND_TORSO)
 export const BUILDS: Record<string, Build> = {
   average: { w: 1, len: 1, leg: 1 },
   slim: { w: 0.78, len: 1, leg: 1.1 },
@@ -164,12 +179,15 @@ const litX = (c: number, pts: P[]): P[] => (LS > 0 ? pts : pts.map(([x, y]): P =
 const inkW = (nx: number, ny: number, lit: number, shade: number) => {
   nx *= LS;
   const a = (Math.atan2(ny, nx) * 180) / Math.PI, d = Math.abs(((a - 55 + 540) % 360) - 180);
+  if (CLEAN) { const q = clamp((112 - d) / 92, 0, 1); return lit + (shade - lit) * q * q * (3 - 2 * q); }   // swells and thins without a corner
   return lit + (shade - lit) * clamp(1 - (d - 45) / 55, 0, 1);
 };
 /** fill a closed shape with the house outline: ink that is thin toward the light and heavy away from it */
 type Fill = string | CanvasGradient | ((g: CanvasRenderingContext2D, shape: Path2D) => void);
 /** line-weight multiplier for this drawing (set by drawRick from the figure's size on screen, see RickCard.autoInk) */
 let INKK = 1;
+/** the look being drawn uses the flat finish (Look.clean) */
+let CLEAN = false;
 const inkedVar = (g: CanvasRenderingContext2D, pts: P[], fill: Fill, lit: number, shade: number, only?: "ink" | "fill") => {
   lit *= INKK; shade *= INKK;
   // shapes already sampled finely (rounded rects) are used as they are: smoothing them overshoots at tight corners
@@ -219,11 +237,21 @@ const metalDisc = (g: CanvasRenderingContext2D, c: P, r: number, col: string) =>
   g.beginPath(); g.arc(c[0], c[1], r * 0.55, 0, 7); g.lineWidth = r * 0.12; g.strokeStyle = mul(col, 0.55); g.stroke();
   g.beginPath(); g.arc(c[0] - LS * r * 0.3, c[1] - r * 0.3, r * 0.22, 0, 7); g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
 };
-const limb = (g: CanvasRenderingContext2D, pts: P[], w: number, col: string = INK) => {
-  // rubber hose: a cubic whose handles run 85 % of the way to the joint, so the bend is a smooth round corner
-  const path = () => { g.beginPath(); g.moveTo(...pts[0]); if (pts.length === 3) { const [a, e, b] = pts, k = 0.85; g.bezierCurveTo(a[0] + (e[0] - a[0]) * k, a[1] + (e[1] - a[1]) * k, b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, b[0], b[1]); } else pts.slice(1).forEach((p) => g.lineTo(...p)); };
-  g.lineCap = "round"; g.lineJoin = "round";
-  path(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
+const limb = (g: CanvasRenderingContext2D, pts: P[], w: number, angular = false, col: string = INK) => {
+  g.beginPath(); g.moveTo(...pts[0]);
+  if (pts.length === 3) {
+    const [a,e,b]=pts;
+    if (angular) {
+      // Straight shafts and a small rounded joint, without the rubber-hose bow.
+      const r=CLEAN?.05:.14; g.lineTo(e[0]+(a[0]-e[0])*r,e[1]+(a[1]-e[1])*r);
+      g.quadraticCurveTo(e[0],e[1],e[0]+(b[0]-e[0])*r,e[1]+(b[1]-e[1])*r);
+      g.lineTo(...b);
+    } else {
+      const k=.85;
+      g.bezierCurveTo(a[0]+(e[0]-a[0])*k,a[1]+(e[1]-a[1])*k,b[0]+(e[0]-b[0])*k,b[1]+(e[1]-b[1])*k,b[0],b[1]);
+    }
+  } else pts.slice(1).forEach((p)=>g.lineTo(...p));
+  g.lineCap="round"; g.lineJoin="round"; g.strokeStyle=col; g.lineWidth=w; g.stroke();
 };
 
 // ---------------- torso ----------------
@@ -246,7 +274,8 @@ const setBuild = (b?: Build | keyof typeof BUILDS) => {
   HIP_Y = T_BOT - 30; HIP_X = 0.125 * W * B.w; SH_Y = CHIN - 0.01 * W;
   ARM = HH * (0.2 + 0.8 * Math.min(1.15, B.len)); LEG = -HIP_Y;   // the arm follows the torso: a hanging hand ends near the torso bottom
   TORSO_PTS = [];
-  for (let i = 0; i < HAND_TORSO.length; i += 2) { const y = HAND_TORSO[i + 1]; TORSO_PTS.push([HAND_TORSO[i] * W * B.w, CHIN + (y > 0 ? y * B.len : y) * W]); }
+  const T = B.pts ?? HAND_TORSO;
+  for (let i = 0; i < T.length; i += 2) { const y = T[i + 1]; TORSO_PTS.push([T[i] * W * B.w, CHIN + (y > 0 ? y * B.len : y) * W]); }
 };
 setBuild();
 /** a seat that bends the knees about square for this build (units from the floor) */
@@ -337,10 +366,69 @@ const clothDetail = (g: CanvasRenderingContext2D, lk: Look, wrapX: (y: number, u
   { const o: P[] = []; for (let i = 0; i <= 20; i++) { const y = CHIN + 0.05 * W + (hemY - CHIN) * (i / 20); o.push([wrapX(y, LS * 1.32), y]); }
     g.beginPath(); o.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.strokeStyle = "rgba(255,244,225,0.45)"; g.lineWidth = 0.014 * W; g.stroke(); }
 };
+/** ink with the pale line of a back light just inside its outer edge, on the shade side */
+export const rimInk = (g: CanvasRenderingContext2D, outer: Path2D, x0: number, x1: number, col: string, w: number) => {
+  const q = linG(g, x0, 0, x1, 0); q.addColorStop(0, "rgba(0,0,0,0)"); q.addColorStop(0.62, "rgba(0,0,0,0)"); q.addColorStop(0.74, col); q.addColorStop(1, col);
+  g.save(); g.clip(outer); g.strokeStyle = q; g.lineWidth = 2 * w * 2.6; g.stroke(outer); g.strokeStyle = INK; g.lineWidth = 2 * w; g.stroke(outer); g.restore();
+};
+/** the reference cloth, measured across six torsos: a light band on the lit edge that is gone by 14 % of the width, the flat
+ *  colour to 61 %, a soft step to the shade tone between 63 % and 83 %, flat again to the edge. Nothing else. */
+const cleanTorso = (g: CanvasRenderingContext2D, lk: Look, path: Path2D, turn: number, back: boolean) => {
+  const top = lk.top, shade = warmShade(top), L = lk.bodyInk ?? [0.024, 0.071];
+  const span = (y: number) => torsoSpan(clamp(y, T_TOP + 1, CHIN + 0.6 * T_LEN)), wrapX = (y: number, u: number) => { const [lo, hi] = span(y); return (lo + hi) / 2 + ((hi - lo) / 2) * Math.sin(clamp(u + turn * 0.9, -1.4, 1.4)); };
+  const [lo, hi] = span((T_TOP + T_BOT) / 2), gr = linG(g, lo, 0, hi, 0);
+  gr.addColorStop(0, mix(top, "#ffffff", 0.28)); gr.addColorStop(0.07, mix(top, "#ffffff", 0.12)); gr.addColorStop(0.14, top); gr.addColorStop(0.61, top);
+  gr.addColorStop(0.68, mix(top, shade, 0.3)); gr.addColorStop(0.76, mix(top, shade, 0.76)); gr.addColorStop(0.83, shade); gr.addColorStop(1, shade);
+  if (lk.rim) { const o = inkedVar(g, TORSO_PTS, gr, L[0] * W, L[1] * W, "ink"); void o; rimInk(g, outerOf(TORSO_PTS, L[0] * W, L[1] * W), lo, hi, lk.rim, 0.0115 * W); inkedVar(g, TORSO_PTS, gr, L[0] * W, L[1] * W, "fill"); }
+  else inkedVar(g, TORSO_PTS, gr, L[0] * W, L[1] * W);
+  g.save(); g.clip(path); g.lineJoin = "round"; g.lineCap = "round";
+  if (lk.garment) {
+    // the same three zones as the plain cloth, laid on every piece as it is filled: the ink lines stay pure black
+    const lit = linG(g, lo, 0, hi, 0); lit.addColorStop(0, "rgba(255,255,255,0.3)"); lit.addColorStop(0.07, "rgba(255,255,255,0.13)"); lit.addColorStop(0.14, "rgba(255,255,255,0)");
+    const sh = linG(g, lo, 0, hi, 0), S = (k: number) => `rgb(${Math.round(255 - 55 * k)},${Math.round(255 - 68 * k)},${Math.round(255 - 62 * k)})`;
+    sh.addColorStop(0, "#fff"); sh.addColorStop(0.61, "#fff"); sh.addColorStop(0.68, S(0.3)); sh.addColorStop(0.76, S(0.76)); sh.addColorStop(0.83, S(1)); sh.addColorStop(1, S(1));
+    const shade = (q: Path2D) => { g.save(); g.fillStyle = lit; g.fill(q); g.globalCompositeOperation = "multiply"; g.fillStyle = sh; g.fill(q); g.restore(); };
+    g.fillStyle = top; g.fill(path); shade(path);
+    lk.garment(g, { x: (u, y) => wrapX(CHIN + y, u), seen: (u) => Math.abs(u + turn * 0.9) < 1.32, chin: CHIN, bottom: T_BOT, W, turn, back, top, light: LS, shade });
+    g.restore(); return;
+  }
+  // garments are a few flat shapes: seams in a darker tone of the cloth, a collar and a tie in ink
+  const line = mul(top, 0.6), thin = 0.022 * W, H = T_BOT - CHIN, acc = lk.accent ?? "#f3ead8", st = lk.topStyle;
+  const along = (u: number, y0: number, y1: number) => { const q = new Path2D(); for (let i = 0; i <= 16; i++) { const y = y0 + ((y1 - y0) * i) / 16; i ? q.lineTo(wrapX(y, u), y) : q.moveTo(wrapX(y, u), y); } return q; };
+  const ink = (q: Path2D, col: string, w = thin) => { g.strokeStyle = col; g.lineWidth = w; g.stroke(q); };
+  if (st === "vest" && !back) {
+    const q = along(-0.3, T_TOP, T_BOT + W); for (let i = 16; i >= 0; i--) { const y = T_TOP + ((T_BOT + W - T_TOP) * i) / 16; q.lineTo(wrapX(y, 0.3), y); }
+    g.fillStyle = acc; g.fill(q); ink(along(-0.3, T_TOP, T_BOT + W), INK, thin * 1.1); ink(along(0.3, T_TOP, T_BOT + W), INK, thin * 1.1);
+  }
+  if (st === "zip") ink(along(0, CHIN, T_BOT + W), back ? "rgba(0,0,0,0)" : INK, thin * 1.1);
+  if ((st === "shirt" || st === "vest") && !back) {
+    const cx = wrapX(CHIN + 0.1 * W, 0);
+    if (st === "shirt" && !lk.tie) ink(along(0, CHIN, T_BOT + W), line, thin * 0.8);
+    if (lk.tie) {
+      const y0 = CHIN + 0.13 * W, y1 = CHIN + 0.62 * H, x0 = wrapX(y0, 0), x1 = wrapX(y1, 0), q = new Path2D(); q.moveTo(x0 - 0.035 * W, y0); q.lineTo(x0 + 0.035 * W, y0); q.lineTo(x1 + 0.068 * W, y1 - 0.07 * W); q.lineTo(x1, y1); q.lineTo(x1 - 0.068 * W, y1 - 0.07 * W); q.closePath();
+      ink(q, INK, thin * 2); g.fillStyle = lk.tie; g.fill(q); g.save(); g.clip(q); for (let k = 1; k < 5; k++) { const y = y0 + k * 0.105 * W, x = wrapX(y, 0); g.beginPath(); g.moveTo(x - 0.09 * W, y - 0.03 * W); g.lineTo(x + 0.09 * W, y + 0.035 * W); g.strokeStyle = mix(lk.tie, "#ffffff", 0.45); g.lineWidth = 0.014 * W; g.stroke(); } g.restore();
+    }
+    for (const s of [-1, 1]) { const q = new Path2D(); q.moveTo(cx + s * 0.012 * W, CHIN + 0.15 * W); q.lineTo(cx + s * 0.04 * W, CHIN + 0.0 * W); q.lineTo(cx + s * 0.2 * W, CHIN + 0.0 * W); q.lineTo(cx + s * 0.13 * W, CHIN + 0.2 * W); q.closePath(); g.fillStyle = st === "vest" || lk.tie ? acc : mix(top, "#ffffff", 0.2); g.fill(q); ink(q, INK, thin * 1.1); }
+    for (let i = 0; i < (lk.buttons ?? 0); i++) { const y = CHIN + (0.36 + i * 0.18) * W * Math.min(1, BL), x = wrapX(y, st === "vest" ? 0.44 : 0); g.beginPath(); g.arc(x, y, 0.021 * W, 0, 7); g.fillStyle = line; g.fill(); }
+  }
+  if ((st === "shirt" || st === "vest") && !back) { const y = CHIN + 0.28 * W, a = wrapX(y, 0.42), b = wrapX(y, 0.88); if (b - a > 0.05 * W) { const q = new Path2D(); q.rect(a, y, b - a, 0.15 * W); ink(q, line, thin); } }
+  if (lk.apron && !back) { const y = CHIN + 0.36 * W, q = along(-0.72, y, T_BOT + W); for (let i = 16; i >= 0; i--) { const yy = y + ((T_BOT + W - y) * i) / 16; q.lineTo(wrapX(yy, 0.72), yy); } q.closePath(); g.fillStyle = lk.apron; g.fill(q); ink(q, INK, thin * 1.1); }
+  g.restore();
+};
+/** the shade tone of a cloth: about three quarters of the light, a little less in the weaker channels, so it stays warm */
+const warmShade = (c: string) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), m = Math.max(...v); return `rgb(${v.map((x) => Math.round(x * (0.68 + 0.13 * (x / m)))).join(",")})`; };
+const outerOf = (pts: P[], lit: number, shade: number) => {
+  const d = dense(pts), n = d.length, q = new Path2D(); let area = 0; lit *= INKK; shade *= INKK;
+  for (let i = 0; i < n; i++) { const [x0, y0] = d[i], [x1, y1] = d[(i + 1) % n]; area += x0 * y1 - x1 * y0; }
+  const sg = area > 0 ? 1 : -1;
+  for (let i = 0; i < n; i++) { const [ax, ay] = d[(i - 2 + n) % n], [bx, by] = d[(i + 2) % n]; let nx = (by - ay) * sg, ny = -(bx - ax) * sg; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const t = inkW(nx, ny, lit, shade); i ? q.lineTo(d[i][0] + nx * t, d[i][1] + ny * t) : q.moveTo(d[i][0] + nx * t, d[i][1] + ny * t); }
+  q.closePath(); return q;
+};
 const drawTorso = (g: CanvasRenderingContext2D, lk: Look, turn: number, back = false) => {
   const path = torsoPath(), top = lk.top;
   // two tones: lit left, shade right (lit/shade ~ 1.6), soft terminator a little right of centre
   const gr = linG(g, -T_MAX, 0, T_MAX, 0);
+  if (lk.clean) { cleanTorso(g, lk, path, turn, back); return; }
   gr.addColorStop(0, mix(top, "#ffffff", 0.08)); gr.addColorStop(0.45, top); gr.addColorStop(0.75, mul(top, 0.84)); gr.addColorStop(1, mul(top, 0.7));   // ref slope -27 L*/W (ours was -37)
   inkedVar(g, TORSO_PTS, gr, lk.bodyInk ? lk.bodyInk[0] * W : BODY_LIT, lk.bodyInk ? lk.bodyInk[1] * W : BODY_SHADE);
   g.save(); g.clip(path);
@@ -613,10 +701,18 @@ const underHatHair = (g: CanvasRenderingContext2D, lk: Look, inner: Path2D, turn
   g.restore();
 };
 // the measured ring (tk) is heavy on its left (its source was lit from the right), so it is mirrored for light from the left
-const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number, turn = 0, back = false) => {
+export const baldHead = (g: CanvasRenderingContext2D, lk: Look, dx: number, sq: number, turn = 0, back = false, rim?: [lit: number, shade: number, outset?: number, temple?: number]) => {
   const { n, ri, tk, S, cy } = BALD_GEO, inner = new Path2D(), outer = new Path2D();
   for (let i = 0; i < n; i++) {
-    const a = (i * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), r1 = ri[i] * S, r2 = r1 + tk[LS < 0 ? i : (540 - i) % 360] * S * INKK;
+    const a = (i * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    const base = ri[i] * S;
+    // Carry both edges together from the temple into the cheek so the ink stays even.
+    const angle = i > 180 ? i - 360 : i;
+    const cheek = rim?.[3] && Math.abs(angle-12) < 46 ? rim[3]*(1+Math.cos((angle-12)*Math.PI/46))/2 : 0;
+    const r2 = base + (tk[rim || LS < 0 ? i : (540 - i) % 360] * S + (rim?.[2] ?? 0)) * INKK + cheek;
+    // light from the right: ease the weight in and out, or its corner shows as a dent in the chin (from the left the measured rim hides it)
+    const q = rim ? (inkW(c,s,rim[0],rim[1]) - rim[0]) / (rim[1] - rim[0]) : 0;
+    const r1 = rim ? r2 - (rim[0] + (rim[1] - rim[0]) * (LS > 0 ? q : q*q*(3 - 2*q)))*INKK : base;
     const pi: P = [dx + r1 * c * sq, cy + r1 * s], po: P = [dx + r2 * c * sq, cy + r2 * s];
     i ? inner.lineTo(...pi) : inner.moveTo(...pi); i ? outer.lineTo(...po) : outer.moveTo(...po);
   }
@@ -1166,9 +1262,13 @@ const drawFace = (g: CanvasRenderingContext2D, lk: Look, po: Pose) => {
 };
 
 // ---------------- the whole figure ----------------
-export const restHand = (side: number, turn = 0): P => [side * (Math.abs(turn) > 0.25 && side === Math.sign(turn) ? 0.24 : 0.45) * W * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.76 * W * Math.min(BL, 1.15)];   // references: arms rarely hang dead straight; a slight bend, the hand just clear of the torso side   // references: the hand just clear of the torso side, at the torso bottom   // the arm hangs almost straight, the hand beside the torso's bottom (cop, blue-shirt man)
+/** run fn with the body measures of this look (poses are worked out from the shoulder, chin and arm length) */
+export const forLook = <T>(lk: Look, fn: () => T): T => { setBuild(lk.build); CLEAN = !!lk.clean; try { return fn(); } finally { setBuild(); CLEAN = false; } };
+export const restHand = (side: number, turn = 0): P => CLEAN ? [side * (Math.abs(turn) > 0.25 && side === Math.sign(turn) ? (Math.abs(turn) > 0.6 ? 0.2 : 0.47) : 0.5) * W * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.96 * T_LEN] : [side * (Math.abs(turn) > 0.25 && side === Math.sign(turn) ? 0.24 : 0.45) * W * Math.max(1, 0.2 + 0.8 * BW) * (1 - 0.25 * Math.abs(turn)) + turn * 14, CHIN + 0.76 * W * Math.min(BL, 1.15)];   // references: arms rarely hang dead straight; a slight bend, the hand just clear of the torso side   // references: the hand just clear of the torso side, at the torso bottom   // the arm hangs almost straight, the hand beside the torso's bottom (cop, blue-shirt man)
 /** shoulder: on the torso edge just under the chin, so the arm leaves the side of the bean (never crosses it) */
-export const shoulder = (side: number, turn = 0): P => { const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.75 * Math.abs(turn)) + turn * 0.04 * W, SH_Y]; };   // in profile both shoulders sit near the middle
+export const shoulder = (side: number, turn = 0): P => {
+  if (CLEAN) { const [lo, hi] = torsoSpan(CHIN + 0.09 * W), m = (lo + hi) / 2; return [m + side * 0.66 * ((hi - lo) / 2) * (1 - 0.55 * Math.abs(turn)) + turn * 0.03 * W, CHIN + 0.085 * W]; }   // a round root inside the body, just under the chin line
+  const [lo, hi] = torsoSpan(SH_Y); return [(side < 0 ? lo : hi) * 0.92 * (1 - 0.75 * Math.abs(turn)) + turn * 0.04 * W, SH_Y]; };   // in profile both shoulders sit near the middle
 /** named hand targets (units from the sole centre); side -1 = screen-left hand */
 export const GEST = {
   hip: (s: number): P => [s * 0.28 * W, CHIN + 0.62 * W],
@@ -1220,7 +1320,7 @@ export const drawRick = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK =
   setBuild(lk.build); try { drawRickB(g, lk, po, inkK); } finally { setBuild(); }
 };
 const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) => {
-  setLight(po.light ?? lk.light);
+  setLight(po.light ?? lk.light); CLEAN = !!lk.clean;
   INKK = inkK; FL = 0.03 * W * Math.min(inkK, 1.15);   // face marks grow less than the contour, or brows and lids merge on small heads
   ANGER = po.tint?.kind === "anger" ? clamp(po.tint.k, 0, 1) : 0;
   if (po.tint) lk = { ...lk, skin: tintSkin(lk.skin ?? "#fcf6f1", po.tint) };
@@ -1232,10 +1332,12 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   // seated: the hips land on the seat (the bob drops the whole body), the feet rest on the floor in front of the seat,
   // the knees fold forward (side) or splay out (front); hands rest on the thighs unless posed
   const sitting = po.sit != null, sitDrop = sitting ? Math.max(0, -po.sit! - HIP_Y) : 0, bob = (po.bob ?? 0) + sitDrop;
+  // on the floor (a seat lower than a shin): the knees come up, the near foot is drawn in, the far leg reaches further out
+  const floorSit = sitting && po.sit! < 0.28 * LEG;
   if (sitting) {
     const side = Math.abs(turn) > 0.5, d = Math.sign(turn) || 1, reach = Math.max(0, Math.min(LEG * 0.92, Math.hypot(LEG / 2, LEG / 2)) - po.sit! * 0.55);
-    const ft = (s: number): P => side ? [d * (0.2 * W + reach * 0.75) + s * 0.05 * W, 0] : [s * (0.17 * W + 0.1 * W * Math.abs(turn)) + turn * 0.25 * W, 0];
-    const kneeHand = (s: number): P => side ? [d * (0.28 * W + reach * 0.35) + s * 0.03 * W, -po.sit! - 0.12 * W] : [s * 0.42 * W + turn * 0.15 * W, -po.sit! - 0.08 * W];
+    const ft = (s: number): P => floorSit ? [d * LEG * (s === -d ? 0.6 : 0.8) * (0.45 + 0.55 * Math.min(1, Math.abs(turn) * 1.8)), 0] : side ? [d * (0.2 * W + reach * 0.75) + s * 0.05 * W, 0] : [s * (0.17 * W + 0.1 * W * Math.abs(turn)) + turn * 0.25 * W, 0];
+    const kneeHand = (s: number): P => floorSit ? [d * LEG * (s === -d ? 0.3 : 0.4), -0.44 * LEG] : side ? [d * (0.28 * W + reach * 0.35) + s * 0.03 * W, -po.sit! - 0.12 * W] : [s * 0.42 * W + turn * 0.15 * W, -po.sit! - 0.08 * W];
     po = { ...po, footL: po.footL ?? ft(-1), footR: po.footR ?? ft(1), handL: po.handL === undefined ? kneeHand(-1) : po.handL, handR: po.handR === undefined ? kneeHand(1) : po.handR };
   }
   if (lk.cape && !po.back) drawCape(g, lk.cape, turn, bob, false);
@@ -1252,15 +1354,18 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
     const H = hip(s), F: P = [f[0], -f[1] - LW / 2 - Math.sin(8 * DEG) * FOOT], dirT = Math.abs(turn) > 0.4 ? Math.sign(turn) : po.kneeIn === s ? -s : s;
     // seated and seen from the front, the thighs point at the lens and are foreshortened away: the leg drops from the
     // hip to the foot with only a slight outward knee
-    const dHF = Math.hypot(F[0] - H[0], F[1] - H[1]), fore = sitting && Math.abs(turn) <= 0.5;
+    const dHF = Math.hypot(F[0] - H[0], F[1] - H[1]), fore = sitting && !floorSit && Math.abs(turn) <= 0.5;
     // reference legs are straight lines when standing: a near-stretched leg is drawn straight, a bent one keeps its knee
-    const LL = fore ? dHF * 0.56 : !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? dHF / 2 + 0.5 : LEG / 2;
-    const E: P = !fore && !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? [(H[0] + F[0]) / 2 + dirT * 0.006 * W, (H[1] + F[1]) / 2] : joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    const LL = fore ? dHF * 0.56 : !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? dHF / 2 + (lk.limbInk?.angular ? -0.48 : 0.5) : LEG / 2;
+    const E: P = floorSit ? joint(H, F, LEG / 2, LEG / 2 + 1, (j) => -j[1]) : !fore && !po.kneeIK && dHF > Math.min(0.86 * LEG, LEG - 46) ? [(H[0] + F[0]) / 2 + dirT * 0.006 * W, (H[1] + F[1]) / 2] : joint(H, F, LL, LL + 1, (j) => j[0] * dirT);   // knee forward (side) / outward (front)
+    if(po.kneeShift) E[0]+=po.kneeShift[s<0?0:1];
     const tq = Math.abs(turn) > 0.15 && Math.abs(turn) <= 0.4, near = s === Math.sign(turn);
-    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : tq ? (near ? Math.sign(turn) : Math.sign(turn) * 0.35) : s * 0.85, fl = tq && !near ? FOOT * 0.6 : FOOT, tilt = (8 + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
+    const fd = Math.abs(turn) > 0.4 ? Math.sign(turn) : tq ? (near ? Math.sign(turn) : Math.sign(turn) * 0.35) : s * 0.85, FT = CLEAN ? FOOT * 1.16 : FOOT, fl = tq && !near ? FT * 0.6 : FT, tilt = ((CLEAN ? 4 : 8) + clamp(f[1] / 60, 0, 1) * 47) * DEG;   // toe a little down
     const toe: P = [F[0] + fd * fl * Math.cos(tilt), F[1] + fl * Math.sin(tilt)];
-    if (lk.suit) suitLimb(g, [H, E, F], 0.13 * W, lk.suit.color, lk.suit.kind); else limb(g, [H, E, F], LW * INKK, legCol);
-    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = legCol; g.lineWidth = LW * INKK; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
+    const legInk = LW * INKK * (lk.limbInk?.leg ?? 1);
+    if (lk.suit) suitLimb(g, [H, E, F], 0.13 * W, lk.suit.color, lk.suit.kind); else limb(g, [H, E, F], legInk, lk.limbInk?.angular, legCol);
+    g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = legCol; g.lineWidth = legInk; g.beginPath(); g.moveTo(...F); g.lineTo(...toe); g.stroke();
+    if (CLEAN && lk.rim && !lk.suit) { const q = legInk * 0.24; g.save(); g.translate(LS * q, 0); limb(g, [H, E, [F[0], F[1] + q * 0.4]], legInk * 0.17, lk.limbInk?.angular, lk.rim); g.restore(); }
     const shoe = lk.shoes ?? (lk.suit ? { kind: "boots" as const, color: lk.suit.color } : undefined);
     if (shoe) drawShoe(g, shoe, H, F, toe);
     if (lk.suit?.kind === "plate") metalDisc(g, E, 0.085 * W, lk.suit.color);   // the knee cop
@@ -1269,20 +1374,23 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   g.save(); g.translate(0, bob); g.translate(0, HIP_Y); g.rotate(lean); g.translate(0, -HIP_Y);
   const arm = (s: number, t?: P | null) => {
     const S = shoulder(s, turn); let Hd: P = t ?? restHand(s, turn);
-    Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, ARM);
-    const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + 0.5 : ARM / 2;   // a hanging arm is a straight line
+    Hd = [Hd[0], Hd[1] - bob]; Hd = reachTo(S, Hd, CLEAN ? ARM * 1.12 : ARM);
+    const dSH = Math.hypot(Hd[0] - S[0], Hd[1] - S[1]), LA = dSH > 0.8 * ARM ? dSH / 2 + (CLEAN ? 5 : 0.5) : ARM / 2;   // a hanging arm is a straight line
+    // As the cup rises past the shoulder, keep the same downward bend.
+    const cup = lk.limbInk?.angular && po.prop?.hand === s && po.prop.kind === 'takeaway';
     const eb = s < 0 ? po.elbowL : po.elbowR;
-    const E: P = eb ? [eb[0], eb[1] - bob] : joint(S, Hd, LA, LA, Math.abs(turn) > 0.5 ? (j) => -j[0] * Math.sign(turn) : (j) => j[0] * s + 0.6 * j[1]);   // elbow out and down; in profile it points back
+    const E: P = eb ? [eb[0], eb[1] - bob] : joint(S, Hd, LA, LA, (j) => cup ? j[1] : po.elbowsOut ? j[0]*s + j[1]*.85 : Math.abs(turn) > 0.5 ? -j[0] * Math.sign(turn) : j[0] * s + 0.6 * j[1]);
     if (lk.suit) { suitLimb(g, [S, E, Hd], 0.12 * W, lk.suit.color, lk.suit.kind); if (lk.suit.kind === "plate") { metalDisc(g, E, 0.075 * W, lk.suit.color); metalDisc(g, [S[0], S[1] + 0.03 * W], 0.1 * W, lk.suit.color); } }   // elbow and shoulder cops
-    else limb(g, [S, E, Hd], AW * INKK);
+    else limb(g, [S, E, Hd], AW * INKK * (lk.limbInk?.arm ?? 1), lk.limbInk?.angular);
     const ps = Hd[0] * s < -0.1 * W ? -s : s;   // a hand that crossed to the other side holds the prop the way that side's hand would
     const one = po.prop && po.prop.hand === s && !po.back ? po.prop : undefined, grip = one ? PROP_GRIP[one.kind] : undefined;
     if (one && grip === "fist") drawProp(g, one, Hd, ps);   // the handle goes under the hand ball: it passes through the fist
     if (lk.suit) metalDisc(g, Hd, HAND * 1.35, lk.suit.kind === "plate" ? lk.suit.color : mul(lk.suit.color, 0.92));   // gauntlet / glove
     else {
-    g.beginPath(); g.arc(Hd[0], Hd[1], HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
+    g.beginPath(); g.arc(Hd[0], Hd[1], CLEAN ? HAND * 1.3 : HAND, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
+    if (!CLEAN) {
     g.beginPath(); g.ellipse(Hd[0] - LS * 0.28 * HAND, Hd[1] - 0.3 * HAND, 0.24 * HAND, 0.17 * HAND, -LS * 0.6, 0, Math.PI * 2); g.fillStyle = "rgba(236,226,232,0.75)"; g.fill();   // the light spot on the reference hand balls
-    }
+    } }
     if (one && grip !== "fist") drawProp(g, one, Hd, ps);   // flat things are drawn over the hand (it holds them from behind)
     hdAt[s] = Hd;
     
@@ -1299,7 +1407,7 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   // it) the arm passes behind the head instead of across the face
   // the far arm is behind the body, unless it holds a prop or its hand rests on the front of the torso
   const behind = (s: number) => { const h = hands[s]; return s === farSide && !po.armsFront && !(h && (po.prop?.hand === s || (!po.frontArm && Math.abs(turn) <= 0.5 && Math.abs(h[0]) < 0.34 * W * Math.max(1, BW) && h[1] > CHIN + 0.1 * W))); };
-  const overFace = (s: number) => { const h = hands[s]; return !!h && (po.armsFront || !behind(s) && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY); };
+  const overFace = (s: number) => { const h = hands[s]; return !!h && (po.armsFront || !(po.elbowsOut && Math.abs(h[0])>180) && !behind(s) && h[1] < CHIN + 0.1 * W && h[1] > HEAD_CY); };
   if (farSide && behind(farSide)) arm(farSide, hands[farSide]);
   drawTorso(g, lk, turn, !!po.back);
   for (const s of [-1, 1]) if (!behind(s) && !overFace(s)) arm(s, hands[s]);
@@ -1313,18 +1421,21 @@ const drawRickB = (g: CanvasRenderingContext2D, lk: Look, po: Pose, inkK = 1) =>
   }
   // head: tilt about the chin, startle throws it back
   g.save(); g.translate(0, HEAD_CY); g.translate(0, RY); g.rotate(((po.headTilt ?? 0) - (po.headBack ?? 0) * 15 * Math.sign(turn || 1)) * DEG); g.translate(0, -RY - (po.headBack ?? 0) * 10);
-  if (lk.hat) drawHatBack(g, lk, po, turn);
-  const longHair = (lk.cut === "long" || lk.cut === "mullet") && !lk.hat;
-  if (longHair && !po.back) drawLongHair(g, lk, turn, false);   // seen from the front it hangs behind the head
-  drawBun(g, lk, turn);
-  if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
-  if (longHair && po.back) drawLongHair(g, lk, turn, true);    // from behind it covers the back of the head
-  if (lk.cut === "topknot" && !lk.hat) {   // Edo chonmage: a small oiled tail folded forward onto the shaved top (outside the head line)
-    const { cy } = BALD_GEO, top = cy - BALD_GEO.ri[270] * BALD_GEO.S, kx = po.back ? 0 : turn * 0.12 * W, ky = top + 0.01 * W, d = po.back ? 0 : 1;
-    inkedVar(g, [[kx - 0.04 * W, ky + 0.03 * W], [kx - 0.05 * W, ky - 0.05 * W], [kx + 0.03 * W, ky - 0.08 * W], [kx + (0.1 + 0.06 * d) * W, ky - 0.06 * W], [kx + (0.12 + 0.06 * d) * W, ky - 0.02 * W], [kx + 0.03 * W, ky + 0.02 * W]], lk.hair ?? "#1c1a1a", 0.012 * W, 0.02 * W);
+  if (lk.portrait) lk.portrait(g, po, turn);
+  else {
+    if (lk.hat) drawHatBack(g, lk, po, turn);
+    const longHair = (lk.cut === "long" || lk.cut === "mullet") && !lk.hat;
+    if (longHair && !po.back) drawLongHair(g, lk, turn, false);   // seen from the front it hangs behind the head
+    drawBun(g, lk, turn);
+    if (!po.back && Math.abs(turn) < 0.3) drawHairFront(g, lk, turn); else drawHead(g, lk, po, turn);
+    if (longHair && po.back) drawLongHair(g, lk, turn, true);    // from behind it covers the back of the head
+    if (lk.cut === "topknot" && !lk.hat) {   // Edo chonmage: a small oiled tail folded forward onto the shaved top (outside the head line)
+      const { cy } = BALD_GEO, top = cy - BALD_GEO.ri[270] * BALD_GEO.S, kx = po.back ? 0 : turn * 0.12 * W, ky = top + 0.01 * W, d = po.back ? 0 : 1;
+      inkedVar(g, [[kx - 0.04 * W, ky + 0.03 * W], [kx - 0.05 * W, ky - 0.05 * W], [kx + 0.03 * W, ky - 0.08 * W], [kx + (0.1 + 0.06 * d) * W, ky - 0.06 * W], [kx + (0.12 + 0.06 * d) * W, ky - 0.02 * W], [kx + 0.03 * W, ky + 0.02 * W]], lk.hair ?? "#1c1a1a", 0.012 * W, 0.02 * W);
+    }
+    if (!po.back) drawFace(g, lk, po);
+    if (lk.hat) drawHat(g, lk, po, turn);
   }
-  if (!po.back) drawFace(g, lk, po);
-  if (lk.hat) drawHat(g, lk, po, turn);
   g.restore();
   if (lk.gorget && !po.back) for (let k = 2; k >= 0; k--) {   // stacked rings under the chin, the lowest widest
     const y = CHIN + 0.0 * W + k * 0.07 * W, rx = (0.25 + 0.045 * k) * W, ry = 0.07 * W, cx = turn * 0.08 * W, col = lk.suit?.color ?? "#b4bcc6";   // narrow bulbous rings (reference c26)
@@ -1359,7 +1470,7 @@ export const WALK_STRIDE = 0.6 * W;   // long steps: the legs open to a wide V a
 /** a walk cycle pose: phase 0..1 per two steps, turn = facing; feet planted while in contact (shading_walk_report.md):
  *  wide stride, head bob 0.18 W peak to peak (highest at the wide stride, lowest at passing), the rear foot kicks up
  *  behind, the arms swing ~38 deg opposite the legs (the back arm straight, the front one a little bent), lean 7 deg */
-export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE, legK = 1): Pose => {
+export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE, legK = 1, kick = 0.5): Pose => {   // kick: how high the rear foot comes up (0.3 = an easy stroll)
   // studied frame by frame on a side walk (cowboy, Second Draw 22.3-23.9 s, 30 fps, 11-12 f per step): the body stays
   // upright, the stride is long and the front foot lands on a straight leg; the swinging foot first kicks up behind
   // (heel near knee height) and then reaches forward; the arms swing from the shoulder with the elbow bent, beside the
@@ -1370,7 +1481,7 @@ export const walkPose = (phase: number, turn: number, stride = WALK_STRIDE, legK
     const d = Math.sign(turn);
     if (p < 0.5) return [d * st * (1 - 4 * p), 0];                               // planted: slides back as the body moves on
     const u = (p - 0.5) * 2, e = u * u * (3 - 2 * u);
-    return [d * st * (-1 + 2 * e), 0.5 * W * legK * Math.sin(Math.PI * u ** 0.45)];   // kicks up behind early, then reaches
+    return [d * st * (-1 + 2 * e), kick * W * legK * Math.sin(Math.PI * u ** 0.45)];   // kicks up behind early, then reaches
   };
   const a = foot(ph), b = foot((ph + 0.5) % 1);
   const fx = (s: number) => (side ? 0 : s * 0.15 * W);
@@ -1518,6 +1629,7 @@ const hatVolume = (g: CanvasRenderingContext2D, path: Path2D, x0: number, y0: nu
 };
 const streak = (g: CanvasRenderingContext2D, pts: P[], w: number, a = 0.6) => { g.save(); g.filter = "blur(1.5px)"; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.lineCap = "round"; g.stroke(); g.restore(); };
 /** the far half of a wide brim, drawn before the head so the head covers its middle */
+export {drawHatBack,drawHat,drawLongHair,drawFace}
 const drawHatBack = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) => {
   const h = lk.hat; if (!h) return;
   const cx = turn * 0.05 * W, col = h.color, B = BRIM_Y;
@@ -1710,7 +1822,7 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
     case "beret": {   // a soft flat disc worn tilted to one side, a short stalk on top
       const q: P[] = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, x = 0.56 * W * Math.cos(a), y = 0.17 * W * Math.sin(a) - (Math.sin(a) < 0 ? 0.08 * W * Math.sin(a) : 0); const r = -0.17; q.push([cx + 0.06 * W + x * Math.cos(r) - y * Math.sin(r), B - 0.2 * W + x * Math.sin(r) + y * Math.cos(r)]); }
       const d = ink(q, shade(B - 0.4 * W, B - 0.05 * W)); hatVolume(g, d, cx - 0.5 * W, B - 0.42 * W, cx + 0.62 * W, B, "dome", "felt"); rim(d, 1);
-      line([[cx + 0.06 * W, B - 0.36 * W], [cx + 0.08 * W, B - 0.43 * W]], 0.025 * W, INK);
+      line([[cx + 0.06 * W, B - 0.29 * W], [cx + 0.08 * W, B - 0.36 * W]], 0.025 * W, INK);
       break;
     }
     case "bucket": {   // a soft round crown and a short brim sloping down all round, stitched rows
@@ -1805,10 +1917,10 @@ const drawHat = (g: CanvasRenderingContext2D, lk: Look, po: Pose, turn: number) 
 //   "fist":  things with a handle or a stick (magnifier, mug handle, dynamite, tools) pass through the fist: the hand
 //            ball is drawn over the handle and the handle sticks out on both sides.
 //   "both":  big flat things (clipboard, newspaper, box) are held with both hands at their lower sides, in front.
-export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "magnifier" | "wallet" | "camera" | "money" | "dynamite" | "newspaper" | "box" | "umbrella" | "umbrellaOpen";
+export type PropKind = "ticket" | "clipboard" | "phone" | "mug" | "takeaway" | "magnifier" | "wallet" | "camera" | "money" | "dynamite" | "newspaper" | "box" | "umbrella" | "umbrellaOpen";
 export const PROP_GRIP: Record<PropKind, "front" | "fist" | "both"> = {
   ticket: "front", phone: "front", money: "front", wallet: "front", camera: "front",
-  mug: "fist", magnifier: "fist", dynamite: "fist", clipboard: "both", newspaper: "both", box: "both",
+  takeaway: "fist", mug: "fist", magnifier: "fist", dynamite: "fist", clipboard: "both", newspaper: "both", box: "both",
   umbrella: "fist", umbrellaOpen: "fist",
 };
 /** where the hand(s) go to show or carry a prop: in front of the chest, the item rising to the chin */
@@ -1831,6 +1943,15 @@ const drawProp = (g: CanvasRenderingContext2D, pr: NonNullable<Pose["prop"]>, at
   const line = (x0: number, y0: number, x1: number, y1: number, w: number, c0: string) => { g.beginPath(); g.moveTo(ix(x0), y0 * W); g.lineTo(ix(x1), y1 * W); g.lineWidth = w * W; g.strokeStyle = c0; g.lineCap = "round"; g.stroke(); };
   const ell = (x: number, y: number, rx: number, ry: number, fill: Fill, k = 1) => inkedVar(g, ellPts(ix(x), y * W, rx * W, ry * W), fill, L * k, D * k);
   switch (pr.kind) {
+    case "takeaway": {
+      // The grip is on the near edge of the cardboard sleeve.
+      const cn: P[] = [[ix(.025),-.19*W],[ix(-.25),-.19*W],[ix(-.225),.19*W],[ix(-.005),.19*W]];
+      // extra points beside each corner keep the smoothed outline a straight tapered cup, not a barrel
+      inkedVar(g, cn.flatMap((a, i): P[] => { const b = cn[(i + 1) % 4]; return [.06, .35, .65, .94].map((u): P => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }),paint("#f6e9cb",.23),L,D);
+      box(-.244,-.067,.018,.071,.006,paint(pr.color ?? "#97583c",.18),.65);
+      box(-.273,-.218,.044,-.166,.013,"#463139",.72);
+      break;
+    }
     // ---- front grips: the hand is at (0,0), behind the lower outer corner
     case "umbrella": case "umbrellaOpen": {   // our story umbrella: mustard yellow, one red band, a wooden J handle, a paper price tag
       const Y = pr.color ?? "#f2c230", R = "#d2463a", WOOD = "#8a5530", open = pr.kind === "umbrellaOpen";
